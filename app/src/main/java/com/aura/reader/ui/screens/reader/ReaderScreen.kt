@@ -273,6 +273,7 @@ fun ReaderScreen(
     }
 
     val nextBookInSeries by viewModel.nextBookInSeries.collectAsState()
+    val openError by viewModel.openError.collectAsState()
     var showNextInSeriesDialog by remember { mutableStateOf(false) }
     var showControls by remember { mutableStateOf(true) }
     var showBookInfoDialog by remember { mutableStateOf(false) }
@@ -870,20 +871,38 @@ fun ReaderScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-                            LoadingIndicator(
-                                modifier = Modifier.size(44.dp),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Text(
-                                text = strings.loadingBook,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
+                        if (openError != null) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.padding(horizontal = 32.dp)
+                            ) {
+                                Text(
+                                    text = openError ?: "",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.error,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Button(onClick = onNavigateBack) {
+                                    Text(strings.back)
+                                }
+                            }
+                        } else {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                                LoadingIndicator(
+                                    modifier = Modifier.size(44.dp),
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = strings.loadingBook,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
                         }
                     }
                 }

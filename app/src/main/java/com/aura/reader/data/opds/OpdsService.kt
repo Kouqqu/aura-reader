@@ -555,36 +555,37 @@ object OpdsService {
                 .header("User-Agent", USER_AGENT)
                 .build()
 
-            val response = client.newCall(request).execute()
-            if (!response.isSuccessful) {
-                return@withContext Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
-            }
-
-            val contentType = response.header("Content-Type").orEmpty()
-            val body = response.body ?: return@withContext Result.failure(Exception("Пустой ответ при скачивании"))
-            val contentLength = body.contentLength()
-
             val tempDownload = File(context.cacheDir, "opds_dl_${System.currentTimeMillis()}.tmp")
-            val buffer = ByteArray(16384)
-            var bytesReadTotal = 0L
+            val contentType = client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
+                }
 
-            body.byteStream().use { input ->
-                tempDownload.outputStream().use { output ->
-                    var read = input.read(buffer)
-                    while (read != -1) {
-                        if (!currentCoroutineContext().isActive) {
-                            tempDownload.delete()
-                            throw CancellationException("Download cancelled")
+                val ct = response.header("Content-Type").orEmpty()
+                val body = response.body ?: return@withContext Result.failure(Exception("Пустой ответ при скачивании"))
+                val contentLength = body.contentLength()
+                val buffer = ByteArray(16384)
+                var bytesReadTotal = 0L
+
+                body.byteStream().use { input ->
+                    tempDownload.outputStream().use { output ->
+                        var read = input.read(buffer)
+                        while (read != -1) {
+                            if (!currentCoroutineContext().isActive) {
+                                tempDownload.delete()
+                                throw CancellationException("Download cancelled")
+                            }
+                            output.write(buffer, 0, read)
+                            bytesReadTotal += read
+                            if (contentLength > 0) {
+                                val progress = ((bytesReadTotal * 90) / contentLength).toInt().coerceIn(0, 90)
+                                onProgress(progress)
+                            }
+                            read = input.read(buffer)
                         }
-                        output.write(buffer, 0, read)
-                        bytesReadTotal += read
-                        if (contentLength > 0) {
-                            val progress = ((bytesReadTotal * 90) / contentLength).toInt().coerceIn(0, 90)
-                            onProgress(progress)
-                        }
-                        read = input.read(buffer)
                     }
                 }
+                ct
             }
 
             // Check if downloaded file is ZIP (PK.. header: 0x50 0x4B 0x03 0x04)
@@ -596,13 +597,15 @@ object OpdsService {
 
             // Detect HTML error pages returned with HTTP 200 (common on Flibusta when EPUB conversion fails or book is restricted)
             val looksLikeHtml = !isZip && format != BookFormat.HTML && format != BookFormat.TXT && run {
-                val isHtmlMime = contentType.contains("text/html", ignoreCase = true)
                 val headStr = tempDownload.inputStream().use { stream ->
                     val probe = ByteArray(256)
                     val n = stream.read(probe).coerceAtLeast(0)
                     String(probe, 0, n, Charsets.UTF_8).trimStart().lowercase(Locale.ROOT)
                 }
-                isHtmlMime || headStr.startsWith("<!doctype html") || headStr.startsWith("<html")
+                val isXmlBook = headStr.startsWith("<?xml") || headStr.startsWith("<fictionbook")
+                val isHtmlDoc = headStr.startsWith("<!doctype html") || headStr.startsWith("<html")
+                val isHtmlMime = contentType.contains("text/html", ignoreCase = true)
+                !isXmlBook && (isHtmlDoc || isHtmlMime)
             }
             if (looksLikeHtml) {
                 tempDownload.delete()

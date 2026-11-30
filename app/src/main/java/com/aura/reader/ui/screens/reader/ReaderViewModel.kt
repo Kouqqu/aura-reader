@@ -165,8 +165,12 @@ class ReaderViewModel(
         }
     }
 
+    private val _openError = MutableStateFlow<String?>(null)
+    val openError: StateFlow<String?> = _openError.asStateFlow()
+
     fun openBook(book: Book) {
         isAtBookEnd = false
+        _openError.value = null
         _currentChapterIndex.value = book.currentChapterIndex
         _savedScrollOffset.value = book.currentScrollOffset
         _savedTextOffset.value = book.currentBlockTextOffset
@@ -179,12 +183,15 @@ class ReaderViewModel(
                 _savedScrollOffset.value = opened.currentScrollOffset
                 _savedTextOffset.value = opened.currentBlockTextOffset
                 _savedPixelOffset.value = opened.currentScrollPixelOffset
+            }.onFailure { err ->
+                _openError.value = err.localizedMessage ?: "Не удалось открыть книгу"
             }
         }
     }
 
     fun openBookAtWord(book: Book, savedWord: com.aura.reader.data.model.SavedWord) {
         isAtBookEnd = false
+        _openError.value = null
         val initialChapter = savedWord.chapterIndex.coerceAtLeast(0)
         _currentChapterIndex.value = initialChapter
         _savedScrollOffset.value = 0
@@ -225,6 +232,8 @@ class ReaderViewModel(
                         _highlightedWord.value = null
                     }
                 }
+            }.onFailure { err ->
+                _openError.value = err.localizedMessage ?: "Не удалось открыть книгу"
             }
         }
     }
