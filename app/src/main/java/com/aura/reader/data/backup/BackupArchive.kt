@@ -125,6 +125,8 @@ internal class BackupArchive private constructor(
                 }
 
                 // 1. Prefer ZipFile (reads Central Directory reliably on Android).
+                // If an individual book entry has a corrupted ZLIB stream, skip only that entry
+                // so all other intact books in the archive are still restored!
                 val openedWithZipFile = try {
                     ZipFile(tempArchive).use { zipFile ->
                         val entries = zipFile.entries()
@@ -139,19 +141,30 @@ internal class BackupArchive private constructor(
                                 val bytesLimit = minOf(limit, MAX_TOTAL_BYTES - total)
                                 var written = 0L
                                 val file = resolveTargetFile(name)
-                                zipFile.getInputStream(entry).use { entryIn ->
-                                    file.outputStream().use { output ->
-                                        while (true) {
-                                            val n = entryIn.read(buffer)
-                                            if (n == -1) break
-                                            written += n
-                                            require(written <= bytesLimit) { "Backup exceeds size limit" }
-                                            output.write(buffer, 0, n)
+                                val entryOk = try {
+                                    zipFile.getInputStream(entry).use { entryIn ->
+                                        file.outputStream().use { output ->
+                                            while (true) {
+                                                val n = entryIn.read(buffer)
+                                                if (n == -1) break
+                                                written += n
+                                                require(written <= bytesLimit) { "Backup exceeds size limit" }
+                                                output.write(buffer, 0, n)
+                                            }
                                         }
                                     }
+                                    true
+                                } catch (e: EOFException) {
+                                    file.delete()
+                                    if (name == "manifest.json") throw e else false
+                                } catch (e: ZipException) {
+                                    file.delete()
+                                    if (name == "manifest.json") throw e else false
                                 }
-                                total += written
-                                registerExtractedFile(name, file, written)
+                                if (entryOk) {
+                                    total += written
+                                    registerExtractedFile(name, file, written)
+                                }
                             }
                         }
                     }
