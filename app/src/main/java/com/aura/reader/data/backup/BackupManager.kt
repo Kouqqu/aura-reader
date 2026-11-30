@@ -30,7 +30,8 @@ class BackupManager(
     ): Result<Int> = withContext(Dispatchers.IO) {
         preferencesManager.libraryMutex.withLock {
             try {
-                val zipOut = ZipOutputStream(outputStream)
+                val bufferedOut = java.io.BufferedOutputStream(outputStream, 65536)
+                val zipOut = ZipOutputStream(bufferedOut)
 
                 // 1. Collect all metadata
                 val recentBooksJson = preferencesManager.recentBooksJson.first() ?: "[]"
@@ -127,6 +128,7 @@ class BackupManager(
                             put("contextText", w.contextText)
                             put("chapterIndex", w.chapterIndex)
                             put("timestamp", w.timestamp)
+                            put("isMastered", w.isMastered)
                         })
                     }
                     put("savedWords", savedWordsArr)
@@ -215,7 +217,8 @@ class BackupManager(
 
                 zipOut.finish()
                 zipOut.flush()
-                try { outputStream.flush() } catch (e: Exception) {}
+                bufferedOut.flush()
+                try { outputStream.flush() } catch (_: Exception) {}
 
                 val booksArray = try { JSONArray(recentBooksJson) } catch (e: Exception) { JSONArray() }
                 val count = maxOf(booksArray.length(), bookFilesCount)

@@ -432,6 +432,12 @@ class OpdsViewModel(
                             map + (bookId to (currentList + loadedBook))
                         }
                         onComplete?.invoke(loadedBook)
+                    }.onFailure { err ->
+                        runCatching { file.delete() }
+                        _uiState.value = OpdsUiState.Error(
+                            message = "Не удалось открыть скачанный ${format.name}: ${err.localizedMessage ?: "файл повреждён"}",
+                            isConnectionError = false
+                        )
                     }
                 }.onFailure { e ->
                     if (e !is kotlinx.coroutines.CancellationException) {

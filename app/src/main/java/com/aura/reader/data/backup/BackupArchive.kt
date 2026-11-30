@@ -2,9 +2,14 @@ package com.aura.reader.data.backup
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedInputStream
+import java.io.EOFException
 import java.io.File
+import java.io.FileInputStream
 import java.io.InputStream
 import java.io.IOException
+import java.util.zip.ZipException
+import java.util.zip.ZipFile
 import java.util.zip.ZipInputStream
 import com.aura.reader.data.model.BookFormat
 import com.aura.reader.data.model.ReaderFontFamily
@@ -69,54 +74,161 @@ internal class BackupArchive private constructor(
             val stage = File(stagingParent, "restore_" + java.util.UUID.randomUUID()).apply {
                 check(mkdirs()) { "Cannot create restore staging directory" }
             }
+            val tempArchive = File(stage, "_archive.tmp")
             try {
+                // Buffer the whole stream to a local temp file first so SAF / Google Drive /
+                // Telegram content:// streams cannot stall or break sequential ZLIB reads.
+                var archiveBytes = 0L
+                val copyBuf = ByteArray(16384)
+                tempArchive.outputStream().use { out ->
+                    while (true) {
+                        val n = input.read(copyBuf)
+                        if (n == -1) break
+                        archiveBytes += n
+                        require(archiveBytes <= MAX_TOTAL_BYTES) { "Backup exceeds size limit" }
+                        out.write(copyBuf, 0, n)
+                    }
+                }
+
                 var manifestText: String? = null
                 val books = mutableListOf<File>()
                 val fonts = mutableListOf<File>()
                 val seen = mutableSetOf<String>()
                 var total = 0L
                 var count = 0
-                ZipInputStream(input).use { zip ->
-                    var entry = zip.nextEntry
-                    while (entry != null) {
-                        require(++count <= MAX_ENTRIES) { "Too many backup entries" }
-                        if (!entry.isDirectory) {
-                            val name = entry.name
-                            require(seen.add(name.lowercase(java.util.Locale.ROOT))) { "Duplicate backup entry" }
-                            val limit = if (name == "manifest.json") MAX_MANIFEST_BYTES else MAX_BOOK_BYTES
-                            val bytesLimit = minOf(limit, MAX_TOTAL_BYTES - total)
-                            var written = 0L
-                            val buffer = ByteArray(8192)
-                            val file = if (name == "manifest.json") File(stage, "manifest.json") else {
-                                require(name.startsWith("books/") || name.startsWith("fonts/")) { "Unexpected backup entry" }
-                                val isFont = name.startsWith("fonts/")
-                                val leaf = if (isFont) name.removePrefix("fonts/") else name.removePrefix("books/")
-                                require(leaf.isNotBlank() && leaf != "." && leaf != ".." &&
-                                    leaf.none { it == '/' || it == '\\' || it == ':' || it == '\u0000' } &&
-                                    !leaf.endsWith('.') && !leaf.endsWith(' ')) { "Invalid book filename" }
-                                if (isFont) {
-                                    File(File(stage, "fonts").apply { mkdirs() }, leaf).also { fonts.add(it) }
-                                } else {
-                                    File(File(stage, "books").apply { mkdirs() }, leaf).also { books.add(it) }
-                                }
-                            }
-                            file.outputStream().use { output ->
-                                while (true) {
-                                    val n = zip.read(buffer)
-                                    if (n == -1) break
-                                    written += n
-                                    require(written <= bytesLimit) { "Backup exceeds size limit" }
-                                    output.write(buffer, 0, n)
-                                }
-                            }
-                            total += written
-                            if (name == "manifest.json") manifestText = file.readText(Charsets.UTF_8)
-                            else require(written > 0) { "Empty book in backup" }
+
+                fun resolveTargetFile(name: String): File {
+                    return if (name == "manifest.json") {
+                        File(stage, "manifest.json")
+                    } else {
+                        require(name.startsWith("books/") || name.startsWith("fonts/")) { "Unexpected backup entry" }
+                        val isFont = name.startsWith("fonts/")
+                        val leaf = if (isFont) name.removePrefix("fonts/") else name.removePrefix("books/")
+                        require(leaf.isNotBlank() && leaf != "." && leaf != ".." &&
+                            leaf.none { it == '/' || it == '\\' || it == ':' || it == '\u0000' } &&
+                            !leaf.endsWith('.') && !leaf.endsWith(' ')) { "Invalid book filename" }
+                        if (isFont) {
+                            File(File(stage, "fonts").apply { mkdirs() }, leaf)
+                        } else {
+                            File(File(stage, "books").apply { mkdirs() }, leaf)
                         }
-                        zip.closeEntry()
-                        entry = zip.nextEntry
                     }
                 }
+
+                fun registerExtractedFile(name: String, file: File, written: Long) {
+                    if (name == "manifest.json") {
+                        manifestText = file.readText(Charsets.UTF_8)
+                    } else {
+                        require(written > 0) { "Empty book in backup" }
+                        if (name.startsWith("fonts/")) fonts.add(file) else books.add(file)
+                    }
+                }
+
+                // 1. Prefer ZipFile (reads Central Directory reliably on Android).
+                val openedWithZipFile = try {
+                    ZipFile(tempArchive).use { zipFile ->
+                        val entries = zipFile.entries()
+                        val buffer = ByteArray(8192)
+                        while (entries.hasMoreElements()) {
+                            val entry = entries.nextElement()
+                            require(++count <= MAX_ENTRIES) { "Too many backup entries" }
+                            if (!entry.isDirectory) {
+                                val name = entry.name
+                                require(seen.add(name.lowercase(java.util.Locale.ROOT))) { "Duplicate backup entry" }
+                                val limit = if (name == "manifest.json") MAX_MANIFEST_BYTES else MAX_BOOK_BYTES
+                                val bytesLimit = minOf(limit, MAX_TOTAL_BYTES - total)
+                                var written = 0L
+                                val file = resolveTargetFile(name)
+                                zipFile.getInputStream(entry).use { entryIn ->
+                                    file.outputStream().use { output ->
+                                        while (true) {
+                                            val n = entryIn.read(buffer)
+                                            if (n == -1) break
+                                            written += n
+                                            require(written <= bytesLimit) { "Backup exceeds size limit" }
+                                            output.write(buffer, 0, n)
+                                        }
+                                    }
+                                }
+                                total += written
+                                registerExtractedFile(name, file, written)
+                            }
+                        }
+                    }
+                    true
+                } catch (e: ZipException) {
+                    // Archive may be truncated (missing Central Directory) -> fall back to streaming recovery below.
+                    false
+                } catch (e: EOFException) {
+                    false
+                }
+
+                // 2. Resilient streaming fallback: recovers manifest.json + all intact entries
+                // even if the tail of the backup file was truncated during cloud upload/download.
+                if (!openedWithZipFile) {
+                    manifestText = null
+                    books.clear()
+                    fonts.clear()
+                    seen.clear()
+                    total = 0L
+                    count = 0
+                    File(stage, "books").deleteRecursively()
+                    File(stage, "fonts").deleteRecursively()
+                    File(stage, "manifest.json").delete()
+
+                    ZipInputStream(BufferedInputStream(FileInputStream(tempArchive))).use { zip ->
+                        val buffer = ByteArray(8192)
+                        while (true) {
+                            val entry = try {
+                                zip.nextEntry
+                            } catch (e: EOFException) {
+                                if (!manifestText.isNullOrBlank()) break else throw e
+                            } catch (e: ZipException) {
+                                if (!manifestText.isNullOrBlank()) break else throw e
+                            } ?: break
+
+                            require(++count <= MAX_ENTRIES) { "Too many backup entries" }
+                            if (!entry.isDirectory) {
+                                val name = entry.name
+                                require(seen.add(name.lowercase(java.util.Locale.ROOT))) { "Duplicate backup entry" }
+                                val limit = if (name == "manifest.json") MAX_MANIFEST_BYTES else MAX_BOOK_BYTES
+                                val bytesLimit = minOf(limit, MAX_TOTAL_BYTES - total)
+                                var written = 0L
+                                val file = resolveTargetFile(name)
+                                val entryOk = try {
+                                    file.outputStream().use { output ->
+                                        while (true) {
+                                            val n = zip.read(buffer)
+                                            if (n == -1) break
+                                            written += n
+                                            require(written <= bytesLimit) { "Backup exceeds size limit" }
+                                            output.write(buffer, 0, n)
+                                        }
+                                    }
+                                    true
+                                } catch (e: EOFException) {
+                                    file.delete()
+                                    if (!manifestText.isNullOrBlank()) false else throw e
+                                } catch (e: ZipException) {
+                                    file.delete()
+                                    if (!manifestText.isNullOrBlank()) false else throw e
+                                }
+                                if (!entryOk) break
+                                total += written
+                                registerExtractedFile(name, file, written)
+                            }
+                            try {
+                                zip.closeEntry()
+                            } catch (e: EOFException) {
+                                if (!manifestText.isNullOrBlank()) break else throw e
+                            } catch (e: ZipException) {
+                                if (!manifestText.isNullOrBlank()) break else throw e
+                            }
+                        }
+                    }
+                }
+                tempArchive.delete()
+
                 require(!manifestText.isNullOrBlank()) { "Backup has no manifest.json" }
                 val manifest = JSONObject(manifestText)
                 validate(manifest)

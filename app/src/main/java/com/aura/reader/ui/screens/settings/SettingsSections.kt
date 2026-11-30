@@ -703,48 +703,46 @@ ExpressiveSettingsGroup {
     Column(modifier = Modifier.padding(16.dp)) {
         val isChecking = updateCheckState is UpdateCheckState.Checking
         Row(
-            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onVersionTap() }
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f).padding(end = 12.dp)
-            ) {
-                SettingsIconBox(Icons.Rounded.SystemUpdate)
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = strings.currentVersion(currentAppVersion),
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clickable { onVersionTap() }
+            SettingsIconBox(Icons.Rounded.SystemUpdate)
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = strings.currentVersion(currentAppVersion),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = onCheckUpdates,
+            enabled = !isChecking,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            if (isChecking) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(14.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Rounded.SystemUpdate,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
                 )
             }
-            OutlinedButton(
-                onClick = onCheckUpdates,
-                enabled = !isChecking,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                if (isChecking) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(14.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.SystemUpdate,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    if (isChecking) strings.checkingUpdates else strings.checkUpdatesNow,
-                    maxLines = 1
-                )
-            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                if (isChecking) strings.checkingUpdates else strings.checkUpdatesNow,
+                maxLines = 1
+            )
         }
 
         // The result lives right under the button: a quiet check mark for "up to
