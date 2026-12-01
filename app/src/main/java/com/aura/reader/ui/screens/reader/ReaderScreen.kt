@@ -227,6 +227,7 @@ fun ReaderScreen(
         }
     }
     val currentChapterIndex by viewModel.currentChapterIndex.collectAsState()
+    val openError by viewModel.openError.collectAsState()
     val savedOffset by viewModel.savedScrollOffset.collectAsState()
     val tapZonesHintShown by viewModel.tapZonesHintShown.collectAsState()
     val savedTextOffset by viewModel.savedTextOffset.collectAsState()
@@ -291,6 +292,7 @@ fun ReaderScreen(
 
     DisposableEffect(Unit) {
         onDispose {
+            viewModel.flushPendingProgress()
             AmbientSoundPlayer.stop()
             com.aura.reader.util.GraphicPageDimensionsCache.clear()
         }
@@ -773,7 +775,11 @@ fun ReaderScreen(
                             LaunchedEffect(currentChapterIndex) {
                                 if (!isScreenActive) return@LaunchedEffect
                                 if (pagerState.currentPage != currentChapterIndex && currentChapterIndex in chapters.indices) {
-                                    pagerState.animateScrollToPage(currentChapterIndex)
+                                    if (kotlin.math.abs(pagerState.currentPage - currentChapterIndex) > 1) {
+                                        pagerState.scrollToPage(currentChapterIndex)
+                                    } else {
+                                        pagerState.animateScrollToPage(currentChapterIndex)
+                                    }
                                 }
                             }
 
@@ -850,20 +856,38 @@ fun ReaderScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(36.dp),
-                                color = MaterialTheme.colorScheme.primary,
-                                strokeWidth = 3.dp
-                            )
-                            Text(
-                                text = strings.loadingBook,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
+                        if (openError != null) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier.padding(horizontal = 32.dp)
+                            ) {
+                                Text(
+                                    text = openError ?: "",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.error,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Button(onClick = onNavigateBack) {
+                                    Text(strings.back)
+                                }
+                            }
+                        } else {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(36.dp),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    strokeWidth = 3.dp
+                                )
+                                Text(
+                                    text = strings.loadingBook,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
                         }
                     }
                 }
@@ -1295,13 +1319,21 @@ fun ReaderScreen(
             }
 
             if (showChaptersSheet) {
+                val isGraphicChapters = remember(chapters) {
+                    chapters.isNotEmpty() && chapters.all { it.blocks.size == 1 && it.blocks[0].type == BlockType.IMAGE }
+                }
                 ChaptersBottomSheet(
                     chapters = chapters,
                     currentChapterIndex = currentChapterIndex,
                     onChapterSelected = { selected ->
                         viewModel.setChapter(selected)
-                        requestPagingPage = selected
-                        viewModel.requestScrollToBlock(selected)
+                        if (isGraphicChapters) {
+                            requestPagingPage = selected
+                            viewModel.requestScrollToBlock(selected)
+                        } else {
+                            requestPagingPage = if (settings.pagingMode) 0 else null
+                            viewModel.requestScrollToBlock(0)
+                        }
                     },
                     onDismiss = { showChaptersSheet = false }
                 )

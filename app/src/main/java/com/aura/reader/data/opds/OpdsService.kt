@@ -522,8 +522,19 @@ object OpdsService {
             val destFile = File(booksDir, "${safeBaseName}_${safeBookId}.$ext")
 
             if (destFile.exists() && destFile.length() > 0) {
-                onProgress(100)
-                return@withContext Result.success(destFile)
+                val cachedValid = if (format == BookFormat.EPUB || format == BookFormat.CBZ) {
+                    destFile.length() >= 4 && run {
+                        val h = ByteArray(4)
+                        destFile.inputStream().use { it.read(h) }
+                        h[0] == 0x50.toByte() && h[1] == 0x4B.toByte() && h[2] == 0x03.toByte() && h[3] == 0x04.toByte()
+                    }
+                } else true
+                if (cachedValid) {
+                    onProgress(100)
+                    return@withContext Result.success(destFile)
+                } else {
+                    destFile.delete()
+                }
             }
 
             val request = Request.Builder()
@@ -531,35 +542,37 @@ object OpdsService {
                 .header("User-Agent", USER_AGENT)
                 .build()
 
-            val response = client.newCall(request).execute()
-            if (!response.isSuccessful) {
-                return@withContext Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
-            }
-
-            val body = response.body ?: return@withContext Result.failure(Exception("Пустой ответ при скачивании"))
-            val contentLength = body.contentLength()
-
             val tempDownload = File(context.cacheDir, "opds_dl_${System.currentTimeMillis()}.tmp")
-            val buffer = ByteArray(16384)
-            var bytesReadTotal = 0L
+            val contentType = client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
+                }
 
-            body.byteStream().use { input ->
-                tempDownload.outputStream().use { output ->
-                    var read = input.read(buffer)
-                    while (read != -1) {
-                        if (!currentCoroutineContext().isActive) {
-                            tempDownload.delete()
-                            throw CancellationException("Download cancelled")
+                val ct = response.header("Content-Type").orEmpty()
+                val body = response.body ?: return@withContext Result.failure(Exception("Пустой ответ при скачивании"))
+                val contentLength = body.contentLength()
+                val buffer = ByteArray(16384)
+                var bytesReadTotal = 0L
+
+                body.byteStream().use { input ->
+                    tempDownload.outputStream().use { output ->
+                        var read = input.read(buffer)
+                        while (read != -1) {
+                            if (!currentCoroutineContext().isActive) {
+                                tempDownload.delete()
+                                throw CancellationException("Download cancelled")
+                            }
+                            output.write(buffer, 0, read)
+                            bytesReadTotal += read
+                            if (contentLength > 0) {
+                                val progress = ((bytesReadTotal * 90) / contentLength).toInt().coerceIn(0, 90)
+                                onProgress(progress)
+                            }
+                            read = input.read(buffer)
                         }
-                        output.write(buffer, 0, read)
-                        bytesReadTotal += read
-                        if (contentLength > 0) {
-                            val progress = ((bytesReadTotal * 90) / contentLength).toInt().coerceIn(0, 90)
-                            onProgress(progress)
-                        }
-                        read = input.read(buffer)
                     }
                 }
+                ct
             }
 
             // Check if downloaded file is ZIP (PK.. header: 0x50 0x4B 0x03 0x04)
@@ -567,6 +580,32 @@ object OpdsService {
                 val header = ByteArray(4)
                 tempDownload.inputStream().use { it.read(header) }
                 header[0] == 0x50.toByte() && header[1] == 0x4B.toByte() && header[2] == 0x03.toByte() && header[3] == 0x04.toByte()
+            }
+
+            // Detect HTML error pages returned with HTTP 200 (common on Flibusta when EPUB conversion fails or book is restricted)
+            val looksLikeHtml = !isZip && format != BookFormat.HTML && format != BookFormat.TXT && run {
+                val headStr = tempDownload.inputStream().use { stream ->
+                    val probe = ByteArray(256)
+                    val n = stream.read(probe).coerceAtLeast(0)
+                    String(probe, 0, n, Charsets.UTF_8).trimStart().lowercase(java.util.Locale.ROOT)
+                }
+                val isXmlBook = headStr.startsWith("<?xml") || headStr.startsWith("<fictionbook")
+                val isHtmlDoc = headStr.startsWith("<!doctype html") || headStr.startsWith("<html")
+                val isHtmlMime = contentType.contains("text/html", ignoreCase = true)
+                !isXmlBook && (isHtmlDoc || isHtmlMime)
+            }
+            if (looksLikeHtml) {
+                tempDownload.delete()
+                return@withContext Result.failure(
+                    Exception("Каталог вернул страницу ошибки вместо ${format.name} (возможно, этот формат недоступен или не сконвертировался — попробуйте FB2)")
+                )
+            }
+
+            if (format == BookFormat.EPUB && !isZip) {
+                tempDownload.delete()
+                return@withContext Result.failure(
+                    Exception("Получен повреждённый EPUB-файл от каталога — попробуйте скачать в FB2")
+                )
             }
 
             if (isZip && format != BookFormat.EPUB && format != BookFormat.CBZ) {
