@@ -824,6 +824,11 @@ fun ChapterTransitionSpread(
             isDark = isDark,
             modifier = Modifier.matchParentSize()
         )
+        com.aura.reader.ui.components.SeasonalHolidayChapterTransitionOverlay(
+            holidaySeason = holidaySeason,
+            isDark = isDark,
+            modifier = Modifier.matchParentSize()
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()

@@ -93,6 +93,10 @@ import com.aura.reader.data.model.HolidaySeason
 import com.aura.reader.data.model.LocalHolidaySeason
 import com.aura.reader.ui.components.ChristmasLogoDecoration
 import com.aura.reader.ui.components.ChristmasTopBarOverlay
+import com.aura.reader.ui.components.SeasonalHolidayLogoDecoration
+import com.aura.reader.ui.components.SeasonalHolidayTopBarOverlay
+import com.aura.reader.ui.components.hasAnyCanvasEffects
+import com.aura.reader.ui.components.hasSeasonalCanvasEffects
 import com.aura.reader.ui.components.hasWinterEffects
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.platform.LocalDensity
@@ -296,6 +300,13 @@ AnimatedContent(
                     isThemeDark = isThemeDark,
                     modifier = Modifier.matchParentSize()
                 )
+            } else if (holidaySeason.hasSeasonalCanvasEffects()) {
+                SeasonalHolidayTopBarOverlay(
+                    holidaySeason = holidaySeason,
+                    scrollAlpha = topBarScrollAlpha,
+                    isThemeDark = isThemeDark,
+                    modifier = Modifier.matchParentSize()
+                )
             }
             LargeTopAppBar(
                 modifier = Modifier.graphicsLayer {
@@ -318,7 +329,7 @@ AnimatedContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(titleSpacing)
                         ) {
-                            val hasLogoOrnament = holidaySeason.hasWinterEffects()
+                            val hasLogoOrnament = holidaySeason.hasAnyCanvasEffects()
                             val ornamentTopPad = if (hasLogoOrnament) (if (isSmallTitle) 5.dp else 9.dp) else 0.dp
                             val ornamentEndPad = if (hasLogoOrnament) (if (isSmallTitle) 4.dp else 7.dp) else 0.dp
                             Box(contentAlignment = Alignment.BottomStart) {
@@ -342,8 +353,16 @@ AnimatedContent(
                                         )
                                     }
                                 }
-                                if (hasLogoOrnament) {
+                                if (holidaySeason.hasWinterEffects()) {
                                     ChristmasLogoDecoration(
+                                        holidaySeason = holidaySeason,
+                                        isSmallTitle = isSmallTitle,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(if (isSmallTitle) 15.dp else 24.dp)
+                                    )
+                                } else if (holidaySeason.hasSeasonalCanvasEffects()) {
+                                    SeasonalHolidayLogoDecoration(
                                         holidaySeason = holidaySeason,
                                         isSmallTitle = isSmallTitle,
                                         modifier = Modifier

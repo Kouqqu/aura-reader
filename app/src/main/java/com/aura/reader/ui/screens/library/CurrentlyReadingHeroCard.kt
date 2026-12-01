@@ -412,6 +412,11 @@ fun CurrentlyReadingHeroCard(
                 isDark = isDark,
                 modifier = Modifier.matchParentSize()
             )
+            com.aura.reader.ui.components.SeasonalHolidayHeroCardDecoration(
+                holidaySeason = holidaySeason,
+                isDark = isDark,
+                modifier = Modifier.matchParentSize()
+            )
         }
     }
 }

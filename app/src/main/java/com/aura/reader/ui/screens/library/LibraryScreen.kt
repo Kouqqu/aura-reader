@@ -2128,6 +2128,15 @@ fun LibraryScreen(
                 origin = burstOrigin,
                 holidaySeason = holidaySeason
             )
+        } else if (holidaySeason == com.aura.reader.data.model.HolidaySeason.HALLOWEEN ||
+            holidaySeason == com.aura.reader.data.model.HolidaySeason.VALENTINE ||
+            holidaySeason == com.aura.reader.data.model.HolidaySeason.EASTER
+        ) {
+            com.aura.reader.ui.components.SeasonalHolidayTapBurst(
+                triggerKey = holidayBurstKey,
+                origin = burstOrigin,
+                holidaySeason = holidaySeason
+            )
         } else {
             PixelFullScreenBurst(
                 triggerKey = holidayBurstKey,
