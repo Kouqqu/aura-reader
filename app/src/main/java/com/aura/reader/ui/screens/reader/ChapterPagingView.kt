@@ -741,13 +741,7 @@ fun ChapterPagingView(
         }
         val minutesLeft = (remainingWords / userWpm.coerceAtLeast(80f)).roundToInt().coerceAtLeast(1)
 
-        var lastSoundPage by remember(chapter.id) { mutableIntStateOf(pagerState.currentPage) }
-        val isEInkMode = com.aura.reader.ui.theme.LocalEInkMode.current
         LaunchedEffect(pagerState.currentPage) {
-            if (!isEInkMode && pagerState.currentPage != lastSoundPage) {
-                lastSoundPage = pagerState.currentPage
-                com.aura.reader.util.PageTurnSoundPlayer.play(settings.pageTurnSound)
-            }
             val pageBlocks = if (isTwoColumn) {
                 val p1 = contentSpreadForProgress * 2
                 val p2 = p1 + 1

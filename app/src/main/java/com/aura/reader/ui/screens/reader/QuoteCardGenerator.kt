@@ -200,11 +200,13 @@ object QuoteCardGenerator {
 
         // Vertical centering of quote + footer block
         val coverBitmap = decodeCover(coverBase64)
-        val footerHeight = if (coverBitmap != null) 148f else 96f
+        val coverW = if (isStory) 168f else 150f
+        val coverH = if (isStory) 250f else 224f
+        val footerHeight = if (coverBitmap != null) coverH else 120f
         val markHeight = if (isStory) 95f else 75f
-        val dividerGap = 54f
+        val dividerGap = 64f
         val totalBlockHeight = markHeight + quoteLayout.height + dividerGap + footerHeight
-        val startY = ((h - totalBlockHeight) / 2f).coerceAtLeast(110f)
+        val startY = ((h - totalBlockHeight) / 2f).coerceAtLeast(100f)
 
         // Draw opening quote mark
         canvas.drawText("«", padX - 8f, startY + markHeight * 0.72f, quoteMarkPaint)
@@ -217,55 +219,69 @@ object QuoteCardGenerator {
         canvas.restore()
 
         // 4. Accent divider line
-        val dividerY = quoteTop + quoteLayout.height + dividerGap * 0.55f
+        val dividerY = quoteTop + quoteLayout.height + dividerGap * 0.48f
         val dividerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.accentColor
-            alpha = 160
-            strokeWidth = 4f
+            alpha = 165
+            strokeWidth = 4.5f
             strokeCap = Paint.Cap.ROUND
         }
-        canvas.drawLine(padX, dividerY, padX + 96f, dividerY, dividerPaint)
+        canvas.drawLine(padX, dividerY, padX + 120f, dividerY, dividerPaint)
 
         // 5. Book cover + Title + Author footer
-        val footerTop = dividerY + 34f
+        val footerTop = dividerY + 38f
         var textStartX = padX
         if (coverBitmap != null) {
-            val coverW = 86f
-            val coverH = 128f
             val dstRect = RectF(padX, footerTop, padX + coverW, footerTop + coverH)
+            // Subtle cover elevation shadow
+            val shadowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = 0x40000000
+                setShadowLayer(18f, 0f, 8f, 0x55000000)
+            }
+            canvas.drawRoundRect(dstRect, 20f, 20f, shadowPaint)
+
             val saveCount = canvas.save()
             val clipPath = android.graphics.Path().apply {
-                addRoundRect(dstRect, 14f, 14f, android.graphics.Path.Direction.CW)
+                addRoundRect(dstRect, 20f, 20f, android.graphics.Path.Direction.CW)
             }
             canvas.clipPath(clipPath)
             val srcRect = centerCropRect(coverBitmap.width, coverBitmap.height, coverW / coverH)
             canvas.drawBitmap(coverBitmap, srcRect, dstRect, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
             canvas.restoreToCount(saveCount)
             coverBitmap.recycle()
-            textStartX = padX + coverW + 28f
+            textStartX = padX + coverW + 38f
         }
 
-        val metaWidth = (w - padX - textStartX).toInt().coerceAtLeast(200)
+        val metaWidth = (w - padX - textStartX).toInt().coerceAtLeast(220)
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.textColor
-            textSize = 32f
+            textSize = if (isStory) 46f else 42f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
         val titleLayout = StaticLayout.Builder
             .obtain(bookTitle.ifBlank { "Aura Reader" }, 0, bookTitle.ifBlank { "Aura Reader" }.length, titlePaint, metaWidth)
             .setMaxLines(2)
+            .setLineSpacing(6f, 1f)
             .setEllipsize(android.text.TextUtils.TruncateAt.END)
             .build()
 
         val authorClean = bookAuthor.trim()
         val authorPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.metaColor
-            textSize = 26f
+            textSize = if (isStory) 36f else 33f
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
 
-        val metaCenterY = if (textStartX > padX) footerTop + 64f else footerTop + 36f
-        val totalMetaH = titleLayout.height + if (authorClean.isNotEmpty()) 38 else 0
+        val authorLayout = if (authorClean.isNotEmpty()) {
+            StaticLayout.Builder
+                .obtain(authorClean, 0, authorClean.length, authorPaint, metaWidth)
+                .setMaxLines(2)
+                .setEllipsize(android.text.TextUtils.TruncateAt.END)
+                .build()
+        } else null
+
+        val metaCenterY = if (textStartX > padX) footerTop + coverH / 2f else footerTop + 48f
+        val totalMetaH = titleLayout.height + (if (authorLayout != null) authorLayout.height + 14 else 0)
         val titleY = metaCenterY - totalMetaH / 2f
 
         canvas.save()
@@ -273,14 +289,9 @@ object QuoteCardGenerator {
         titleLayout.draw(canvas)
         canvas.restore()
 
-        if (authorClean.isNotEmpty()) {
-            val authorLayout = StaticLayout.Builder
-                .obtain(authorClean, 0, authorClean.length, authorPaint, metaWidth)
-                .setMaxLines(1)
-                .setEllipsize(android.text.TextUtils.TruncateAt.END)
-                .build()
+        if (authorLayout != null) {
             canvas.save()
-            canvas.translate(textStartX, titleY + titleLayout.height + 8f)
+            canvas.translate(textStartX, titleY + titleLayout.height + 14f)
             authorLayout.draw(canvas)
             canvas.restore()
         }
@@ -288,13 +299,13 @@ object QuoteCardGenerator {
         // 6. Subtle bottom brand mark
         val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.metaColor
-            alpha = 135
-            textSize = 22f
+            alpha = 145
+            textSize = 26f
             letterSpacing = 0.14f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
         }
-        canvas.drawText("AURA READER", w / 2f, h - 78f, brandPaint)
+        canvas.drawText("AURA READER", w / 2f, h - 76f, brandPaint)
 
         return bitmap
     }

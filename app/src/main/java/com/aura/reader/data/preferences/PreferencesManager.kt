@@ -124,7 +124,6 @@ class PreferencesManager(private val context: Context) {
         val BOOK_PAGING_MODES_KEY = stringPreferencesKey("book_paging_modes_json")
         val SAVED_WORDS_KEY = stringPreferencesKey("saved_words_json")
         val EINK_MODE_ENABLED_KEY = booleanPreferencesKey("eink_mode_enabled")
-        val PAGE_TURN_SOUND_KEY = stringPreferencesKey("page_turn_sound")
         val PARAGRAPH_SPACING_DP_KEY = floatPreferencesKey("paragraph_spacing_dp")
         val HORIZONTAL_MARGIN_DP_KEY = floatPreferencesKey("horizontal_margin_dp")
         val TEXT_ALIGN_KEY = stringPreferencesKey("reader_text_align")
@@ -408,13 +407,6 @@ class PreferencesManager(private val context: Context) {
 
         val bottomProgressMode = prefs[BOTTOM_PROGRESS_MODE_KEY] ?: 0
         val mangaModeRtl = prefs[MANGA_MODE_RTL_KEY] ?: false
-        val pageTurnSound = try {
-            com.aura.reader.data.model.PageTurnSoundStyle.valueOf(
-                prefs[PAGE_TURN_SOUND_KEY] ?: com.aura.reader.data.model.PageTurnSoundStyle.OFF.name
-            )
-        } catch (_: Exception) {
-            com.aura.reader.data.model.PageTurnSoundStyle.OFF
-        }
         val paragraphSpacingDp = (prefs[PARAGRAPH_SPACING_DP_KEY] ?: 8f).coerceIn(2f, 24f)
         val horizontalMarginDp = (prefs[HORIZONTAL_MARGIN_DP_KEY] ?: 24f).coerceIn(8f, 44f)
         val textAlign = try {
@@ -447,7 +439,6 @@ class PreferencesManager(private val context: Context) {
             glassClarity = prefs[GLASS_CLARITY_KEY] ?: 0.85f,
             bottomProgressMode = bottomProgressMode,
             mangaModeRtl = mangaModeRtl,
-            pageTurnSound = pageTurnSound,
             paragraphSpacingDp = paragraphSpacingDp,
             horizontalMarginDp = horizontalMarginDp,
             textAlign = textAlign
@@ -676,12 +667,6 @@ class PreferencesManager(private val context: Context) {
     suspend fun updateHapticFeedbackEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs ->
             prefs[HAPTIC_FEEDBACK_KEY] = enabled
-        }
-    }
-
-    suspend fun updatePageTurnSound(style: com.aura.reader.data.model.PageTurnSoundStyle) {
-        context.dataStore.edit { prefs ->
-            prefs[PAGE_TURN_SOUND_KEY] = style.name
         }
     }
 

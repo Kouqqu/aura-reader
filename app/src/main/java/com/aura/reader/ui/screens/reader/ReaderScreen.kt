@@ -1339,7 +1339,6 @@ fun ReaderScreen(
                     onFontNameChange = { viewModel.setFontName(it) },
                     onResetReadingSpeed = { viewModel.resetReadingSpeed() },
                     onMangaModeRtlChange = { viewModel.setMangaModeRtl(it) },
-                    onPageTurnSoundChange = { viewModel.setPageTurnSound(it) },
                     onParagraphSpacingChange = { viewModel.setParagraphSpacing(it) },
                     onHorizontalMarginChange = { viewModel.setHorizontalMargin(it) },
                     onTextAlignChange = { viewModel.setTextAlign(it) },

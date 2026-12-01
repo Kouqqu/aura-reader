@@ -114,7 +114,6 @@ fun ReaderSettingsBottomSheet(
     onFontNameChange: (String) -> Unit = {},
     onResetReadingSpeed: (() -> Unit)? = null,
     onMangaModeRtlChange: (Boolean) -> Unit = {},
-    onPageTurnSoundChange: (com.aura.reader.data.model.PageTurnSoundStyle) -> Unit = {},
     onParagraphSpacingChange: (Float) -> Unit = {},
     onHorizontalMarginChange: (Float) -> Unit = {},
     onTextAlignChange: (com.aura.reader.data.model.ReaderTextAlign) -> Unit = {},
@@ -835,39 +834,6 @@ fun ReaderSettingsBottomSheet(
                             colors = chipColors,
                             border = chipBorder
                         )
-                    }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Text(
-                        text = "Звук перелистывания",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = sectionTitleColor
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(
-                            com.aura.reader.data.model.PageTurnSoundStyle.OFF to "Выкл",
-                            com.aura.reader.data.model.PageTurnSoundStyle.SOFT to "Лёгкий",
-                            com.aura.reader.data.model.PageTurnSoundStyle.NORMAL to "Обычный",
-                            com.aura.reader.data.model.PageTurnSoundStyle.OLD_BOOK to "Старая книга"
-                        ).forEach { (style, label) ->
-                            FilterChip(
-                                selected = settings.pageTurnSound == style,
-                                onClick = {
-                                    onPageTurnSoundChange(style)
-                                    if (style != com.aura.reader.data.model.PageTurnSoundStyle.OFF) {
-                                        com.aura.reader.util.PageTurnSoundPlayer.play(style)
-                                    }
-                                },
-                                label = { Text(label, maxLines = 1, softWrap = false) },
-                                colors = chipColors,
-                                border = chipBorder
-                            )
-                        }
                     }
                 }
                 }

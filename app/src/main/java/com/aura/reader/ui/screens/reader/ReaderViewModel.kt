@@ -430,12 +430,6 @@ class ReaderViewModel(
         }
     }
 
-    fun setPageTurnSound(style: com.aura.reader.data.model.PageTurnSoundStyle) {
-        viewModelScope.launch {
-            preferencesManager.updatePageTurnSound(style)
-        }
-    }
-
     fun setParagraphSpacing(dp: Float) {
         viewModelScope.launch {
             preferencesManager.updateParagraphSpacingDp(dp)
