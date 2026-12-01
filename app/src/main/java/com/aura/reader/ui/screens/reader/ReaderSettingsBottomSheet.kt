@@ -113,7 +113,12 @@ fun ReaderSettingsBottomSheet(
     onHapticFeedbackChange: (Boolean) -> Unit = {},
     onFontNameChange: (String) -> Unit = {},
     onResetReadingSpeed: (() -> Unit)? = null,
-    onMangaModeRtlChange: (Boolean) -> Unit = {}
+    onMangaModeRtlChange: (Boolean) -> Unit = {},
+    onPageTurnSoundChange: (com.aura.reader.data.model.PageTurnSoundStyle) -> Unit = {},
+    onParagraphSpacingChange: (Float) -> Unit = {},
+    onHorizontalMarginChange: (Float) -> Unit = {},
+    onTextAlignChange: (com.aura.reader.data.model.ReaderTextAlign) -> Unit = {},
+    onImportCustomFont: ((android.net.Uri) -> Unit)? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val strings = LocalAppStrings.current
@@ -606,6 +611,25 @@ fun ReaderSettingsBottomSheet(
                     }
                 }
 
+                if (onImportCustomFont != null) {
+                    val fontPickerLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                        contract = androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+                    ) { uri ->
+                        if (uri != null) {
+                            onImportCustomFont(uri)
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = { fontPickerLauncher.launch(arrayOf("*/*")) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 8.dp)
+                    ) {
+                        Text("+ Загрузить свой шрифт (.ttf / .otf)", maxLines = 1)
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // --- Line Height ---
@@ -641,6 +665,92 @@ fun ReaderSettingsBottomSheet(
                         selected = settings.lineHeightMultiplier == 1.8f,
                         onClick = { onLineHeightChange(1.8f) },
                         label = { Text("1.8x", maxLines = 1, softWrap = false) },
+                        colors = chipColors,
+                        border = chipBorder
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // --- Paragraph Spacing ---
+                Text(
+                    text = "Отступ абзацев",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = sectionTitleColor
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(4f to "Узкий", 8f to "Обычный", 12f to "Широкий", 16f to "Большой").forEach { (dpVal, label) ->
+                        FilterChip(
+                            selected = kotlin.math.abs(settings.paragraphSpacingDp - dpVal) < 0.5f,
+                            onClick = { onParagraphSpacingChange(dpVal) },
+                            label = { Text(label, maxLines = 1, softWrap = false) },
+                            colors = chipColors,
+                            border = chipBorder
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // --- Horizontal Margins ---
+                Text(
+                    text = "Поля страницы",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = sectionTitleColor
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(12f to "Узкие", 18f to "Средние", 24f to "Обычные", 32f to "Широкие").forEach { (dpVal, label) ->
+                        FilterChip(
+                            selected = kotlin.math.abs(settings.horizontalMarginDp - dpVal) < 0.5f,
+                            onClick = { onHorizontalMarginChange(dpVal) },
+                            label = { Text(label, maxLines = 1, softWrap = false) },
+                            colors = chipColors,
+                            border = chipBorder
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // --- Text Alignment ---
+                Text(
+                    text = "Выравнивание текста",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = sectionTitleColor
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = settings.textAlign == com.aura.reader.data.model.ReaderTextAlign.JUSTIFY,
+                        onClick = { onTextAlignChange(com.aura.reader.data.model.ReaderTextAlign.JUSTIFY) },
+                        label = { Text("По ширине", maxLines = 1, softWrap = false) },
+                        colors = chipColors,
+                        border = chipBorder
+                    )
+                    FilterChip(
+                        selected = settings.textAlign == com.aura.reader.data.model.ReaderTextAlign.START,
+                        onClick = { onTextAlignChange(com.aura.reader.data.model.ReaderTextAlign.START) },
+                        label = { Text("По левому краю", maxLines = 1, softWrap = false) },
                         colors = chipColors,
                         border = chipBorder
                     )
@@ -725,6 +835,39 @@ fun ReaderSettingsBottomSheet(
                             colors = chipColors,
                             border = chipBorder
                         )
+                    }
+
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "Звук перелистывания",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = sectionTitleColor
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf(
+                            com.aura.reader.data.model.PageTurnSoundStyle.OFF to "Выкл",
+                            com.aura.reader.data.model.PageTurnSoundStyle.SOFT to "Лёгкий",
+                            com.aura.reader.data.model.PageTurnSoundStyle.NORMAL to "Обычный",
+                            com.aura.reader.data.model.PageTurnSoundStyle.OLD_BOOK to "Старая книга"
+                        ).forEach { (style, label) ->
+                            FilterChip(
+                                selected = settings.pageTurnSound == style,
+                                onClick = {
+                                    onPageTurnSoundChange(style)
+                                    if (style != com.aura.reader.data.model.PageTurnSoundStyle.OFF) {
+                                        com.aura.reader.util.PageTurnSoundPlayer.play(style)
+                                    }
+                                },
+                                label = { Text(label, maxLines = 1, softWrap = false) },
+                                colors = chipColors,
+                                border = chipBorder
+                            )
+                        }
                     }
                 }
                 }

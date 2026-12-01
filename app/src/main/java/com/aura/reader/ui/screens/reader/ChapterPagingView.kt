@@ -167,13 +167,14 @@ fun ChapterPagingView(
             topPaddingDp,
             bottomPaddingDp,
             isTwoColumn,
+            settings.horizontalMarginDp,
             density
         ) {
             with(density) {
                 val topPx = topPaddingDp.roundToPx()
                 val bottomPx = bottomPaddingDp.roundToPx()
                 val usableHeightPx = (maxRootHeightPx - topPx - bottomPx).coerceAtLeast(100)
-                val horizontalPadPx = 24.dp.roundToPx()
+                val horizontalPadPx = settings.horizontalMarginDp.dp.roundToPx()
                 val colWidthPx = if (isTwoColumn) {
                     val gapPx = 24.dp.roundToPx()
                     val dividerPx = 1.dp.roundToPx()
@@ -193,6 +194,9 @@ fun ChapterPagingView(
             settings.fontName,
             settings.autoHyphenation,
             settings.twoColumnMode,
+            settings.paragraphSpacingDp,
+            settings.horizontalMarginDp,
+            settings.textAlign,
             resolvedFontFamily,
             baseTextStyle,
             contentHeightPx,
@@ -576,7 +580,7 @@ fun ChapterPagingView(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 24.dp)
+                                        .padding(horizontal = settings.horizontalMarginDp.dp)
                                         .padding(top = topPaddingDp, bottom = bottomPaddingDp),
                                     horizontalArrangement = Arrangement.spacedBy(24.dp)
                                 ) {
@@ -675,7 +679,7 @@ fun ChapterPagingView(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = if (isSingleImagePage) 0.dp else 24.dp)
+                                        .padding(horizontal = if (isSingleImagePage) 0.dp else settings.horizontalMarginDp.dp)
                                         .padding(
                                             top = if (isSingleImagePage) 0.dp else topPaddingDp,
                                             bottom = if (isSingleImagePage) 0.dp else bottomPaddingDp
@@ -737,7 +741,13 @@ fun ChapterPagingView(
         }
         val minutesLeft = (remainingWords / userWpm.coerceAtLeast(80f)).roundToInt().coerceAtLeast(1)
 
+        var lastSoundPage by remember(chapter.id) { mutableIntStateOf(pagerState.currentPage) }
+        val isEInkMode = com.aura.reader.ui.theme.LocalEInkMode.current
         LaunchedEffect(pagerState.currentPage) {
+            if (!isEInkMode && pagerState.currentPage != lastSoundPage) {
+                lastSoundPage = pagerState.currentPage
+                com.aura.reader.util.PageTurnSoundPlayer.play(settings.pageTurnSound)
+            }
             val pageBlocks = if (isTwoColumn) {
                 val p1 = contentSpreadForProgress * 2
                 val p2 = p1 + 1

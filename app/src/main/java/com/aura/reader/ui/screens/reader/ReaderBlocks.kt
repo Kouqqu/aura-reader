@@ -169,6 +169,10 @@ internal fun readerParagraphTextStyle(
         lineHeight = (settings.fontSizeSp * settings.lineHeightMultiplier).sp,
         fontFamily = resolvedFontFamily,
         color = color,
+        textAlign = when (settings.textAlign) {
+            com.aura.reader.data.model.ReaderTextAlign.JUSTIFY -> TextAlign.Justify
+            com.aura.reader.data.model.ReaderTextAlign.START -> TextAlign.Start
+        },
         textIndent = if (isContinuation) TextIndent.None else TextIndent(firstLine = (settings.fontSizeSp * 1.2f).sp),
         hyphens = if (settings.autoHyphenation) Hyphens.Auto else Hyphens.None,
         lineBreak = if (settings.autoHyphenation) LineBreak.Paragraph else LineBreak.Simple
@@ -759,7 +763,7 @@ fun RenderBlock(
                 onNavigateToChapter = onNavigateToChapter,
                 onToggleControls = onToggleControls,
                 onSaveQuote = onSaveQuote,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = settings.paragraphSpacingDp.dp)
             )
         }
     }

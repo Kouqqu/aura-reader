@@ -2087,6 +2087,9 @@ fun LibraryScreen(
                 showReadingStatsSheet = false
                 viewModel.resetReadingStats()
             },
+            onToggleStreakFreeze = {
+                viewModel.toggleTodayStreakFreeze()
+            },
             isLiquidGlass = isGlass,
             isDark = isThemeDark
         )
@@ -2318,6 +2321,31 @@ fun LibraryScreen(
                 scope.launch {
                     snackbarHostState.showSnackbar(strings.metadataSaved)
                 }
+            },
+            onSaveExtended = { title, author, series, seriesNumber, genres, description, userNote, writeToFile ->
+                viewModel.updateBookMetadata(
+                    bookId = book.id,
+                    title = title,
+                    author = author,
+                    series = series,
+                    seriesNumber = seriesNumber,
+                    genres = genres,
+                    description = description,
+                    userNote = userNote,
+                    updateUserNote = true,
+                    writeToFile = writeToFile,
+                    onResult = { ok ->
+                        scope.launch {
+                            val msg = if (writeToFile && ok) {
+                                "${strings.metadataSaved} (и записано в файл)"
+                            } else {
+                                strings.metadataSaved
+                            }
+                            snackbarHostState.showSnackbar(msg)
+                        }
+                    }
+                )
+                selectedBookForProfile = null
             },
             onOpenBook = {
                 val target = book

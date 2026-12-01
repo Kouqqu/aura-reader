@@ -65,6 +65,37 @@ class ReaderViewModel(
     val appLanguage: StateFlow<com.aura.reader.ui.theme.AppLanguage> = preferencesManager.appLanguage
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.aura.reader.ui.theme.AppLanguage.RU)
 
+    val bookCharacters: StateFlow<List<com.aura.reader.data.model.BookCharacter>> = combine(
+        preferencesManager.bookCharacters,
+        bookRepository.currentBook
+    ) { all, book ->
+        val id = book?.id ?: return@combine emptyList()
+        all.filter { it.bookId == id }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun saveBookCharacter(name: String, role: String, notes: String, existingId: String? = null) {
+        val book = currentBook.value ?: return
+        val chapterIdx = _currentChapterIndex.value
+        viewModelScope.launch {
+            preferencesManager.saveBookCharacter(
+                com.aura.reader.data.model.BookCharacter(
+                    id = existingId ?: java.util.UUID.randomUUID().toString(),
+                    bookId = book.id,
+                    name = name,
+                    role = role,
+                    notes = notes,
+                    firstChapterIndex = chapterIdx
+                )
+            )
+        }
+    }
+
+    fun removeBookCharacter(id: String) {
+        viewModelScope.launch {
+            preferencesManager.removeBookCharacter(id)
+        }
+    }
+
     val tapZonesHintShown: StateFlow<Boolean> = preferencesManager.readerTapZonesHintShown
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
 
@@ -396,6 +427,40 @@ class ReaderViewModel(
     fun setFontName(name: String) {
         viewModelScope.launch {
             preferencesManager.updateFontName(name)
+        }
+    }
+
+    fun setPageTurnSound(style: com.aura.reader.data.model.PageTurnSoundStyle) {
+        viewModelScope.launch {
+            preferencesManager.updatePageTurnSound(style)
+        }
+    }
+
+    fun setParagraphSpacing(dp: Float) {
+        viewModelScope.launch {
+            preferencesManager.updateParagraphSpacingDp(dp)
+        }
+    }
+
+    fun setHorizontalMargin(dp: Float) {
+        viewModelScope.launch {
+            preferencesManager.updateHorizontalMarginDp(dp)
+        }
+    }
+
+    fun setTextAlign(align: com.aura.reader.data.model.ReaderTextAlign) {
+        viewModelScope.launch {
+            preferencesManager.updateTextAlign(align)
+        }
+    }
+
+    fun importCustomReaderFont(uri: android.net.Uri, onResult: (Result<String>) -> Unit = {}) {
+        viewModelScope.launch {
+            val res = preferencesManager.importCustomFont(uri)
+            res.onSuccess { fileName ->
+                preferencesManager.updateFontName("CUSTOM:$fileName")
+            }
+            onResult(res)
         }
     }
 

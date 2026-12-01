@@ -34,6 +34,18 @@ enum class AppDesignStyle {
     LIQUID_GLASS    // Apple-style Frosted Liquid Glass
 }
 
+enum class PageTurnSoundStyle {
+    OFF,
+    SOFT,
+    NORMAL,
+    OLD_BOOK
+}
+
+enum class ReaderTextAlign {
+    JUSTIFY,
+    START
+}
+
 @Immutable
 data class ReaderSettings(
     val fontSizeSp: Float = 18f,
@@ -56,5 +68,10 @@ data class ReaderSettings(
     val appDesignStyle: AppDesignStyle = AppDesignStyle.LIQUID_GLASS,
     val glassClarity: Float = 0.85f,
     val bottomProgressMode: Int = 0,
-    val mangaModeRtl: Boolean = false
+    val mangaModeRtl: Boolean = false,
+    val pageTurnSound: PageTurnSoundStyle = PageTurnSoundStyle.OFF,
+    val paragraphSpacingDp: Float = 8f,
+    val horizontalMarginDp: Float = 24f,
+    val textAlign: ReaderTextAlign = ReaderTextAlign.JUSTIFY,
+    val customFontPath: String = ""
 )

@@ -290,6 +290,14 @@ class LibraryViewModel(
         viewModelScope.launch { preferencesManager.resetReadingStats() }
     }
 
+    fun toggleTodayStreakFreeze() {
+        viewModelScope.launch {
+            val todayStr = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                .format(java.util.Calendar.getInstance().time)
+            preferencesManager.toggleStreakFreezeDate(todayStr)
+        }
+    }
+
     val appFont: StateFlow<String> = preferencesManager.appFont
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "GOOGLE_SANS")
 
@@ -896,18 +904,26 @@ class LibraryViewModel(
         series: String?,
         seriesNumber: Int?,
         genres: List<String>,
-        description: String?
+        description: String?,
+        userNote: String? = null,
+        updateUserNote: Boolean = false,
+        writeToFile: Boolean = false,
+        onResult: ((Boolean) -> Unit)? = null
     ) {
         viewModelScope.launch {
-            bookRepository.updateBookMetadata(
+            val ok = bookRepository.updateBookMetadata(
                 bookId = bookId,
                 title = title,
                 author = author,
                 series = series,
                 seriesNumber = seriesNumber,
                 genres = genres,
-                description = description
+                description = description,
+                userNote = userNote,
+                updateUserNote = updateUserNote,
+                writeToFile = writeToFile
             )
+            onResult?.invoke(ok)
         }
     }
 

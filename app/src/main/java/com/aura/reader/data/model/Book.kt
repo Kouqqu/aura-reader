@@ -78,7 +78,8 @@ data class Book(
     val description: String? = null,
     val genres: List<String> = emptyList(),
     val charCount: Long = 0L,
-    val wordCount: Int = 0
+    val wordCount: Int = 0,
+    val userNote: String? = null
 )
 
 fun Book.withComputedVolume(): Book {
@@ -162,6 +163,17 @@ data class SavedWord(
     val chapterIndex: Int = 0,
     val timestamp: Long = System.currentTimeMillis(),
     val isMastered: Boolean = false
+)
+
+@Immutable
+data class BookCharacter(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val bookId: String,
+    val name: String,
+    val role: String = "",
+    val notes: String = "",
+    val firstChapterIndex: Int = 0,
+    val timestamp: Long = System.currentTimeMillis()
 )
 
 val Book.isReadingStarted: Boolean

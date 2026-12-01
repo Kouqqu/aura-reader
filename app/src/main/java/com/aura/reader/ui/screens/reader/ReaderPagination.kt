@@ -37,7 +37,7 @@ internal fun paginateBlocks(
     // Minimal margin for font descender overhang and antialiasing
     val safetyBufferPx = with(density) { 2.dp.roundToPx() }
     val maxHeightPx = (contentHeightPx - safetyBufferPx).coerceAtLeast(100)
-    val paragraphSpacingPx = with(density) { 8.dp.roundToPx() }
+    val paragraphSpacingPx = with(density) { settings.paragraphSpacingDp.dp.roundToPx() }
 
     val pages = mutableListOf<List<Pair<Int, FormattedBlock>>>()
     var currentPage = mutableListOf<Pair<Int, FormattedBlock>>()

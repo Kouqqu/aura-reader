@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -77,9 +78,21 @@ fun BookmarksAndQuotesBottomSheet(
     onQuoteClick: (Quote) -> Unit = {},
     savedWords: List<com.aura.reader.data.model.SavedWord> = emptyList(),
     onDeleteSavedWord: (id: String) -> Unit = {},
-    onWordClick: (com.aura.reader.data.model.SavedWord) -> Unit = {}
+    onWordClick: (com.aura.reader.data.model.SavedWord) -> Unit = {},
+    bookAuthor: String = "",
+    bookCoverBase64: String? = null
 ) {
     val context = LocalContext.current
+    var quoteForCardShare by remember { mutableStateOf<Quote?>(null) }
+
+    quoteForCardShare?.let { q ->
+        ShareQuoteCardDialog(
+            quote = q,
+            bookAuthor = bookAuthor,
+            coverBase64 = bookCoverBase64,
+            onDismiss = { quoteForCardShare = null }
+        )
+    }
     val strings = LocalAppStrings.current
     val clipboardManager = LocalClipboardManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -352,6 +365,13 @@ fun BookmarksAndQuotesBottomSheet(
                                                 )
                                             }
 
+                                            IconButton(onClick = { quoteForCardShare = quote }) {
+                                                Icon(
+                                                    androidx.compose.material.icons.Icons.Rounded.Share,
+                                                    contentDescription = "Карточка цитаты",
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
                                             IconButton(onClick = { onDeleteQuote(quote.id) }) {
                                                 Icon(
                                                     Icons.Rounded.Delete,

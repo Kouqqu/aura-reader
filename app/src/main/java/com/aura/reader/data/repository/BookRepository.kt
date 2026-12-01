@@ -60,6 +60,7 @@ class BookRepository(
                     val description = if (obj.has("description") && !obj.isNull("description")) obj.getString("description") else null
                     val charCount = obj.optLong("charCount", 0L)
                     val wordCount = obj.optInt("wordCount", 0)
+                    val userNote = if (obj.has("userNote") && !obj.isNull("userNote")) obj.getString("userNote") else null
 
                     list.add(
                         Book(
@@ -87,7 +88,8 @@ class BookRepository(
                             description = description,
                             genres = genresList,
                             charCount = charCount,
-                            wordCount = wordCount
+                            wordCount = wordCount,
+                            userNote = userNote
                         )
                     )
                 }
@@ -142,6 +144,9 @@ class BookRepository(
                 }
                 if (b.wordCount > 0) {
                     put("wordCount", b.wordCount)
+                }
+                if (b.userNote != null) {
+                    put("userNote", b.userNote)
                 }
                 val gArr = JSONArray()
                 for (g in b.genres) gArr.put(g)
@@ -757,19 +762,29 @@ class BookRepository(
         series: String?,
         seriesNumber: Int?,
         genres: List<String>,
-        description: String?
-    ) = withLibraryLock {
+        description: String?,
+        userNote: String? = null,
+        updateUserNote: Boolean = false,
+        writeToFile: Boolean = false
+    ): Boolean = withLibraryLock {
         val currentList = _recentBooks.value.toMutableList()
         val index = currentList.indexOfFirst { it.id == bookId }
         if (index >= 0) {
             val old = currentList[index]
+            val cleanTitle = title.trim()
+            val cleanAuthor = author.trim()
+            val cleanSeries = series?.trim()?.ifBlank { null }
+            val cleanDesc = description?.trim()?.ifBlank { null }
+            val cleanNote = if (updateUserNote) userNote?.trim()?.ifBlank { null } else old.userNote
+
             val updated = old.copy(
-                title = title.trim(),
-                author = author.trim(),
-                series = series?.trim()?.ifBlank { null },
+                title = cleanTitle,
+                author = cleanAuthor,
+                series = cleanSeries,
                 seriesNumber = seriesNumber,
                 genres = genres,
-                description = description?.trim()?.ifBlank { null }
+                description = cleanDesc,
+                userNote = cleanNote
             )
             currentList[index] = updated
             saveRecentBooks(currentList)
@@ -780,10 +795,36 @@ class BookRepository(
                     series = updated.series,
                     seriesNumber = updated.seriesNumber,
                     genres = updated.genres,
-                    description = updated.description
+                    description = updated.description,
+                    userNote = updated.userNote
                 )
             }
             com.aura.reader.widget.BookAppWidgetProvider.updateAllWidgets(context, updated)
+
+            if (writeToFile && (updated.format == BookFormat.EPUB || updated.format == BookFormat.FB2)) {
+                val uri = Uri.parse(updated.uriString)
+                val localFile = if (uri.scheme == "file" && uri.path != null) {
+                    java.io.File(uri.path!!)
+                } else {
+                    java.io.File(context.filesDir, "saved_books/${updated.id}.${updated.format.name.lowercase()}")
+                }
+                if (localFile.exists()) {
+                    return@withLibraryLock withContext(Dispatchers.IO) {
+                        com.aura.reader.data.parser.BookFileMetadataWriter.writeMetadata(
+                            file = localFile,
+                            format = updated.format,
+                            title = cleanTitle,
+                            author = cleanAuthor,
+                            series = cleanSeries,
+                            seriesNumber = seriesNumber,
+                            description = cleanDesc
+                        ).isSuccess
+                    }
+                }
+            }
+            true
+        } else {
+            false
         }
     }
 }

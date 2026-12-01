@@ -45,7 +45,15 @@ data class ReadingStatsData(
     val totalMinutes: Int = 0,
     val currentStreakDays: Int = 0,
     val dailyAverageMinutes: Int = 0,
-    val weeklyStats: List<DayReadingStat> = emptyList()
+    val weeklyStats: List<DayReadingStat> = emptyList(),
+    val activeDaysCount: Int = 0,
+    val longestStreakDays: Int = 0,
+    val bestDayMinutes: Int = 0,
+    val bestDayDate: String = "",
+    val last28Days: List<DayReadingStat> = emptyList(),
+    val heatmap84Days: List<DayReadingStat> = emptyList(),
+    val frozenDates: Set<String> = emptySet(),
+    val isTodayFrozen: Boolean = false
 )
 
 class PreferencesManager(private val context: Context) {
@@ -116,6 +124,12 @@ class PreferencesManager(private val context: Context) {
         val BOOK_PAGING_MODES_KEY = stringPreferencesKey("book_paging_modes_json")
         val SAVED_WORDS_KEY = stringPreferencesKey("saved_words_json")
         val EINK_MODE_ENABLED_KEY = booleanPreferencesKey("eink_mode_enabled")
+        val PAGE_TURN_SOUND_KEY = stringPreferencesKey("page_turn_sound")
+        val PARAGRAPH_SPACING_DP_KEY = floatPreferencesKey("paragraph_spacing_dp")
+        val HORIZONTAL_MARGIN_DP_KEY = floatPreferencesKey("horizontal_margin_dp")
+        val TEXT_ALIGN_KEY = stringPreferencesKey("reader_text_align")
+        val BOOK_CHARACTERS_KEY = stringPreferencesKey("book_characters_json")
+        val STREAK_FREEZE_DATES_KEY = stringPreferencesKey("streak_freeze_dates_json")
     }
 
     val hasCompletedOnboarding: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -394,6 +408,22 @@ class PreferencesManager(private val context: Context) {
 
         val bottomProgressMode = prefs[BOTTOM_PROGRESS_MODE_KEY] ?: 0
         val mangaModeRtl = prefs[MANGA_MODE_RTL_KEY] ?: false
+        val pageTurnSound = try {
+            com.aura.reader.data.model.PageTurnSoundStyle.valueOf(
+                prefs[PAGE_TURN_SOUND_KEY] ?: com.aura.reader.data.model.PageTurnSoundStyle.OFF.name
+            )
+        } catch (_: Exception) {
+            com.aura.reader.data.model.PageTurnSoundStyle.OFF
+        }
+        val paragraphSpacingDp = (prefs[PARAGRAPH_SPACING_DP_KEY] ?: 8f).coerceIn(2f, 24f)
+        val horizontalMarginDp = (prefs[HORIZONTAL_MARGIN_DP_KEY] ?: 24f).coerceIn(8f, 44f)
+        val textAlign = try {
+            com.aura.reader.data.model.ReaderTextAlign.valueOf(
+                prefs[TEXT_ALIGN_KEY] ?: com.aura.reader.data.model.ReaderTextAlign.JUSTIFY.name
+            )
+        } catch (_: Exception) {
+            com.aura.reader.data.model.ReaderTextAlign.JUSTIFY
+        }
 
         ReaderSettings(
             fontSizeSp = fontSize,
@@ -416,7 +446,11 @@ class PreferencesManager(private val context: Context) {
             appDesignStyle = appDesignStyle,
             glassClarity = prefs[GLASS_CLARITY_KEY] ?: 0.85f,
             bottomProgressMode = bottomProgressMode,
-            mangaModeRtl = mangaModeRtl
+            mangaModeRtl = mangaModeRtl,
+            pageTurnSound = pageTurnSound,
+            paragraphSpacingDp = paragraphSpacingDp,
+            horizontalMarginDp = horizontalMarginDp,
+            textAlign = textAlign
         )
     }
 
@@ -645,6 +679,30 @@ class PreferencesManager(private val context: Context) {
         }
     }
 
+    suspend fun updatePageTurnSound(style: com.aura.reader.data.model.PageTurnSoundStyle) {
+        context.dataStore.edit { prefs ->
+            prefs[PAGE_TURN_SOUND_KEY] = style.name
+        }
+    }
+
+    suspend fun updateParagraphSpacingDp(dp: Float) {
+        context.dataStore.edit { prefs ->
+            prefs[PARAGRAPH_SPACING_DP_KEY] = dp.coerceIn(2f, 24f)
+        }
+    }
+
+    suspend fun updateHorizontalMarginDp(dp: Float) {
+        context.dataStore.edit { prefs ->
+            prefs[HORIZONTAL_MARGIN_DP_KEY] = dp.coerceIn(8f, 44f)
+        }
+    }
+
+    suspend fun updateTextAlign(align: com.aura.reader.data.model.ReaderTextAlign) {
+        context.dataStore.edit { prefs ->
+            prefs[TEXT_ALIGN_KEY] = align.name
+        }
+    }
+
     // --- Reading Time Stats ---
     val readingStatsJson: Flow<String?> = context.dataStore.data.map { prefs ->
         prefs[READING_STATS_KEY]
@@ -687,8 +745,15 @@ class PreferencesManager(private val context: Context) {
 
     val readingStatsData: Flow<ReadingStatsData> = context.dataStore.data.map { prefs ->
         val json = prefs[READING_STATS_KEY] ?: "{}"
+        val frozenRaw = prefs[STREAK_FREEZE_DATES_KEY] ?: "[]"
         try {
             val obj = JSONObject(json)
+            val frozenDates = mutableSetOf<String>()
+            try {
+                val fArr = JSONArray(frozenRaw)
+                for (i in 0 until fArr.length()) frozenDates.add(fArr.getString(i))
+            } catch (_: Exception) {}
+
             val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             val todayCal = Calendar.getInstance()
             val todayStr = sdf.format(todayCal.time)
@@ -697,6 +762,9 @@ class PreferencesManager(private val context: Context) {
 
             var totalSecs = 0L
             var activeDays = 0
+            var bestDaySecs = 0L
+            var bestDayDate = ""
+            val activeDateSet = mutableSetOf<String>()
             val keys = obj.keys()
             while (keys.hasNext()) {
                 val k = keys.next()
@@ -704,66 +772,93 @@ class PreferencesManager(private val context: Context) {
                 if (s > 0) {
                     totalSecs += s
                     activeDays++
+                    activeDateSet.add(k)
+                    if (s > bestDaySecs) {
+                        bestDaySecs = s
+                        bestDayDate = k
+                    }
                 }
             }
             val totalMins = (totalSecs / 60).toInt()
             val avgMins = if (activeDays > 0) (totalMins / activeDays) else todayMins
 
+            fun hasCredit(dateStr: String): Boolean =
+                obj.optLong(dateStr, 0L) > 0 || dateStr in frozenDates
+
             var streak = 0
             val checkCal = Calendar.getInstance()
-            val todayHasReading = todaySeconds > 0
-            if (!todayHasReading) {
+            if (!hasCredit(todayStr)) {
                 checkCal.add(Calendar.DAY_OF_YEAR, -1)
-                val yestStr = sdf.format(checkCal.time)
-                if (obj.optLong(yestStr, 0L) > 0) {
-                    streak = 1
+            }
+            while (true) {
+                val dStr = sdf.format(checkCal.time)
+                if (hasCredit(dStr)) {
+                    streak++
                     checkCal.add(Calendar.DAY_OF_YEAR, -1)
-                    while (true) {
-                        val dStr = sdf.format(checkCal.time)
-                        if (obj.optLong(dStr, 0L) > 0) {
-                            streak++
-                            checkCal.add(Calendar.DAY_OF_YEAR, -1)
-                        } else {
-                            break
-                        }
-                    }
-                }
-            } else {
-                streak = 1
-                checkCal.add(Calendar.DAY_OF_YEAR, -1)
-                while (true) {
-                    val dStr = sdf.format(checkCal.time)
-                    if (obj.optLong(dStr, 0L) > 0) {
-                        streak++
-                        checkCal.add(Calendar.DAY_OF_YEAR, -1)
-                    } else {
-                        break
-                    }
+                } else {
+                    break
                 }
             }
 
-            val weekly = mutableListOf<DayReadingStat>()
-            for (offset in 6 downTo 0) {
-                val dayCal = Calendar.getInstance()
-                dayCal.add(Calendar.DAY_OF_YEAR, -offset)
-                val dStr = sdf.format(dayCal.time)
-                val s = obj.optLong(dStr, 0L)
-                weekly.add(
-                    DayReadingStat(
-                        dateStr = dStr,
-                        dayOfWeek = dayCal.get(Calendar.DAY_OF_WEEK),
-                        minutes = (s / 60).toInt(),
-                        isToday = (offset == 0)
-                    )
-                )
+            // Longest streak across all recorded + frozen days
+            val allCredited = (activeDateSet + frozenDates).sorted()
+            var longestStreak = streak
+            if (allCredited.isNotEmpty()) {
+                var run = 1
+                var prevMs = sdf.parse(allCredited[0])?.time
+                for (i in 1 until allCredited.size) {
+                    val curMs = sdf.parse(allCredited[i])?.time
+                    if (prevMs != null && curMs != null) {
+                        val diffDays = kotlin.math.round((curMs - prevMs).toDouble() / 86_400_000.0).toInt()
+                        if (diffDays == 1) {
+                            run++
+                        } else if (diffDays > 1) {
+                            if (run > longestStreak) longestStreak = run
+                            run = 1
+                        }
+                    }
+                    prevMs = curMs
+                }
+                if (run > longestStreak) longestStreak = run
             }
+
+            fun buildRange(daysBack: Int): List<DayReadingStat> {
+                val out = ArrayList<DayReadingStat>(daysBack)
+                for (offset in (daysBack - 1) downTo 0) {
+                    val dayCal = Calendar.getInstance()
+                    dayCal.add(Calendar.DAY_OF_YEAR, -offset)
+                    val dStr = sdf.format(dayCal.time)
+                    val s = obj.optLong(dStr, 0L)
+                    out.add(
+                        DayReadingStat(
+                            dateStr = dStr,
+                            dayOfWeek = dayCal.get(Calendar.DAY_OF_WEEK),
+                            minutes = (s / 60).toInt(),
+                            isToday = (offset == 0)
+                        )
+                    )
+                }
+                return out
+            }
+
+            val heatmap84 = buildRange(84)
+            val last28 = heatmap84.takeLast(28)
+            val weekly = heatmap84.takeLast(7)
 
             ReadingStatsData(
                 todayMinutes = todayMins,
                 totalMinutes = totalMins,
                 currentStreakDays = streak,
                 dailyAverageMinutes = avgMins,
-                weeklyStats = weekly
+                weeklyStats = weekly,
+                activeDaysCount = activeDays,
+                longestStreakDays = longestStreak,
+                bestDayMinutes = (bestDaySecs / 60).toInt(),
+                bestDayDate = bestDayDate,
+                last28Days = last28,
+                heatmap84Days = heatmap84,
+                frozenDates = frozenDates,
+                isTodayFrozen = todayStr in frozenDates
             )
         } catch (e: Exception) {
             ReadingStatsData()
@@ -1479,6 +1574,124 @@ class PreferencesManager(private val context: Context) {
             for (id in current) out.put(id)
             prefs[PRIVATE_BOOK_IDS_KEY] = out.toString()
         }
+    }
+
+    // --- Per-Book Characters Directory ---
+
+    val bookCharacters: Flow<List<com.aura.reader.data.model.BookCharacter>> = context.dataStore.data.map { prefs ->
+        val raw = prefs[BOOK_CHARACTERS_KEY] ?: "[]"
+        try {
+            val arr = JSONArray(raw)
+            val list = mutableListOf<com.aura.reader.data.model.BookCharacter>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                list.add(
+                    com.aura.reader.data.model.BookCharacter(
+                        id = obj.optString("id", java.util.UUID.randomUUID().toString()),
+                        bookId = obj.getString("bookId"),
+                        name = obj.getString("name"),
+                        role = obj.optString("role", ""),
+                        notes = obj.optString("notes", ""),
+                        firstChapterIndex = obj.optInt("firstChapterIndex", 0),
+                        timestamp = obj.optLong("timestamp", System.currentTimeMillis())
+                    )
+                )
+            }
+            list.sortedBy { it.name.lowercase() }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun saveBookCharacter(character: com.aura.reader.data.model.BookCharacter) {
+        context.dataStore.edit { prefs ->
+            val raw = prefs[BOOK_CHARACTERS_KEY] ?: "[]"
+            val list = mutableListOf<com.aura.reader.data.model.BookCharacter>()
+            try {
+                val arr = JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    list.add(
+                        com.aura.reader.data.model.BookCharacter(
+                            id = obj.optString("id", java.util.UUID.randomUUID().toString()),
+                            bookId = obj.getString("bookId"),
+                            name = obj.getString("name"),
+                            role = obj.optString("role", ""),
+                            notes = obj.optString("notes", ""),
+                            firstChapterIndex = obj.optInt("firstChapterIndex", 0),
+                            timestamp = obj.optLong("timestamp", System.currentTimeMillis())
+                        )
+                    )
+                }
+            } catch (_: Exception) {}
+            val idx = list.indexOfFirst { it.id == character.id }
+            if (idx >= 0) list[idx] = character else list.add(character)
+            val out = JSONArray()
+            for (c in list) {
+                out.put(JSONObject().apply {
+                    put("id", c.id)
+                    put("bookId", c.bookId)
+                    put("name", c.name)
+                    put("role", c.role)
+                    put("notes", c.notes)
+                    put("firstChapterIndex", c.firstChapterIndex)
+                    put("timestamp", c.timestamp)
+                })
+            }
+            prefs[BOOK_CHARACTERS_KEY] = out.toString()
+        }
+    }
+
+    suspend fun removeBookCharacter(id: String) {
+        context.dataStore.edit { prefs ->
+            val raw = prefs[BOOK_CHARACTERS_KEY] ?: "[]"
+            val out = JSONArray()
+            try {
+                val arr = JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val obj = arr.getJSONObject(i)
+                    if (obj.optString("id") != id) out.put(obj)
+                }
+            } catch (_: Exception) {}
+            prefs[BOOK_CHARACTERS_KEY] = out.toString()
+        }
+    }
+
+    // --- Streak Freeze Dates (YYYY-MM-DD) ---
+
+    val streakFreezeDates: Flow<Set<String>> = context.dataStore.data.map { prefs ->
+        val raw = prefs[STREAK_FREEZE_DATES_KEY] ?: "[]"
+        try {
+            val arr = JSONArray(raw)
+            val set = mutableSetOf<String>()
+            for (i in 0 until arr.length()) set.add(arr.getString(i))
+            set
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    suspend fun toggleStreakFreezeDate(dateKey: String): Boolean {
+        var added = false
+        context.dataStore.edit { prefs ->
+            val raw = prefs[STREAK_FREEZE_DATES_KEY] ?: "[]"
+            val set = mutableSetOf<String>()
+            try {
+                val arr = JSONArray(raw)
+                for (i in 0 until arr.length()) set.add(arr.getString(i))
+            } catch (_: Exception) {}
+            if (dateKey in set) {
+                set.remove(dateKey)
+                added = false
+            } else {
+                set.add(dateKey)
+                added = true
+            }
+            val out = JSONArray()
+            for (d in set.sorted()) out.put(d)
+            prefs[STREAK_FREEZE_DATES_KEY] = out.toString()
+        }
+        return added
     }
 
     // --- Reader Tap Zones Tutorial ---

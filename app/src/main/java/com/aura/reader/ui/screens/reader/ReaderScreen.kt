@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.PauseCircle
 import com.aura.reader.ui.components.PixelFullScreenBurst
@@ -282,6 +283,8 @@ fun ReaderScreen(
     val isTtsHighlightActive = ttsState.isServiceRunning && !showTtsSheet && ttsState.isPlaying
     var showChaptersSheet by remember { mutableStateOf(false) }
     var showBookmarksQuotesSheet by remember { mutableStateOf(false) }
+    var showCharactersSheet by remember { mutableStateOf(false) }
+    val bookCharacters by viewModel.bookCharacters.collectAsState()
     var showReaderMenu by remember { mutableStateOf(false) }
     var showAmbientSoundSheet by remember { mutableStateOf(false) }
     val currentAmbientSound by AmbientSoundPlayer.currentSound.collectAsState()
@@ -1045,6 +1048,16 @@ fun ReaderScreen(
                                 }
                             )
                             LiquidGlassMenuItem(
+                                text = "Персонажи книги",
+                                leadingIcon = {
+                                    Icon(androidx.compose.material.icons.Icons.Rounded.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                },
+                                onClick = {
+                                    showReaderMenu = false
+                                    showCharactersSheet = true
+                                }
+                            )
+                            LiquidGlassMenuItem(
                                 text = strings.fontAndTheme,
                                 leadingIcon = {
                                     Icon(Icons.Rounded.FormatSize, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -1325,7 +1338,17 @@ fun ReaderScreen(
                     onHapticFeedbackChange = { viewModel.setHapticFeedbackEnabled(it) },
                     onFontNameChange = { viewModel.setFontName(it) },
                     onResetReadingSpeed = { viewModel.resetReadingSpeed() },
-                    onMangaModeRtlChange = { viewModel.setMangaModeRtl(it) }
+                    onMangaModeRtlChange = { viewModel.setMangaModeRtl(it) },
+                    onPageTurnSoundChange = { viewModel.setPageTurnSound(it) },
+                    onParagraphSpacingChange = { viewModel.setParagraphSpacing(it) },
+                    onHorizontalMarginChange = { viewModel.setHorizontalMargin(it) },
+                    onTextAlignChange = { viewModel.setTextAlign(it) },
+                    onImportCustomFont = { uri ->
+                        viewModel.importCustomReaderFont(uri) { res ->
+                            val msg = if (res.isSuccess) "Шрифт добавлен" else "Не удалось загрузить шрифт (.ttf/.otf)"
+                            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 )
             }
 
@@ -1377,7 +1400,29 @@ fun ReaderScreen(
                     onDeleteQuote = { viewModel.removeQuote(it) },
                     savedWords = savedWords,
                     onDeleteSavedWord = { viewModel.removeSavedWord(it) },
-                    onWordClick = { word -> viewModel.navigateToSavedWord(word) }
+                    onWordClick = { word -> viewModel.navigateToSavedWord(word) },
+                    bookAuthor = currentBook.author,
+                    bookCoverBase64 = currentBook.coverBase64
+                )
+            }
+
+            if (showCharactersSheet && currentBook != null) {
+                CharactersBottomSheet(
+                    characters = bookCharacters,
+                    bookTitle = currentBook.title,
+                    isDark = isThemeDark,
+                    onSaveCharacter = { name, role, notes, existingId ->
+                        viewModel.saveBookCharacter(name, role, notes, existingId)
+                    },
+                    onDeleteCharacter = { id ->
+                        viewModel.removeBookCharacter(id)
+                    },
+                    onSearchInBook = { name ->
+                        showControls = true
+                        isSearchActive = true
+                        viewModel.performSearch(name)
+                    },
+                    onDismiss = { showCharactersSheet = false }
                 )
             }
 

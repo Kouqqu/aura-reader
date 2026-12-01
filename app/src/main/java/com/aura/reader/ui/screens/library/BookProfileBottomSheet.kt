@@ -108,6 +108,7 @@ fun BookProfileBottomSheet(
     book: Book,
     onDismiss: () -> Unit,
     onSave: (title: String, author: String, series: String?, seriesNumber: Int?, genres: List<String>, description: String?) -> Unit,
+    onSaveExtended: ((title: String, author: String, series: String?, seriesNumber: Int?, genres: List<String>, description: String?, userNote: String?, writeToFile: Boolean) -> Unit)? = null,
     onOpenBook: () -> Unit = {},
     onInspectCover: () -> Unit = {},
     onChangeCover: () -> Unit = {},
@@ -126,16 +127,40 @@ fun BookProfileBottomSheet(
     var seriesNumber by remember(book) { mutableStateOf(book.seriesNumber?.toString().orEmpty()) }
     var genres by remember(book) { mutableStateOf(book.genres) }
     var description by remember(book) { mutableStateOf(book.description.orEmpty()) }
+    var userNote by remember(book) { mutableStateOf(book.userNote.orEmpty()) }
+    var writeToFile by remember(book) {
+        mutableStateOf(
+            book.format == com.aura.reader.data.model.BookFormat.EPUB ||
+                book.format == com.aura.reader.data.model.BookFormat.FB2
+        )
+    }
+    val supportsFileMetadataWrite = book.format == com.aura.reader.data.model.BookFormat.EPUB ||
+        book.format == com.aura.reader.data.model.BookFormat.FB2
     var showAddGenreDialog by remember { mutableStateOf(false) }
 
+    fun saveAll() {
+        val cleanTitle = title.trim()
+        val cleanAuthor = author.trim()
+        val cleanSeries = series.trim().ifBlank { null }
+        val cleanSeriesNum = seriesNumber.trim().toIntOrNull()
+        val cleanDesc = description.trim().ifBlank { null }
+        val cleanNote = userNote.trim().ifBlank { null }
+        if (onSaveExtended != null) {
+            onSaveExtended(cleanTitle, cleanAuthor, cleanSeries, cleanSeriesNum, genres, cleanDesc, cleanNote, supportsFileMetadataWrite && writeToFile)
+        } else {
+            onSave(cleanTitle, cleanAuthor, cleanSeries, cleanSeriesNum, genres, cleanDesc)
+        }
+    }
+
     // Data loss protection
-    val hasUnsavedChanges = remember(title, author, series, seriesNumber, genres, description, book) {
+    val hasUnsavedChanges = remember(title, author, series, seriesNumber, genres, description, userNote, book) {
         title.trim() != book.title ||
             author.trim() != book.author ||
             series.trim() != book.series.orEmpty() ||
             seriesNumber.trim() != (book.seriesNumber?.toString().orEmpty()) ||
             genres != book.genres ||
-            description.trim() != book.description.orEmpty()
+            description.trim() != book.description.orEmpty() ||
+            userNote.trim() != book.userNote.orEmpty()
     }
     var showDiscardConfirmDialog by remember { mutableStateOf(false) }
     var pendingDismissAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -560,6 +585,56 @@ fun BookProfileBottomSheet(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Personal Book Note Card (always visible in view mode, tap edit to write)
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = cardBg,
+                    border = if (isGlass) BorderStroke(0.6.dp, cardBorder) else null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { isEditMode = true }
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Edit,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "Личная заметка",
+                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = titleColor
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        if (userNote.isNotBlank()) {
+                            Text(
+                                text = userNote,
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                                color = bodyColor
+                            )
+                        } else {
+                            Text(
+                                text = "Нажмите, чтобы добавить впечатления или заметку о книге…",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontStyle = FontStyle.Italic,
+                                color = subtitleColor
+                            )
+                        }
+                    }
+                }
+
                 if (genres.isEmpty() && description.isBlank()) {
                     Spacer(modifier = Modifier.height(10.dp))
                     OutlinedButton(
@@ -722,14 +797,7 @@ fun BookProfileBottomSheet(
 
                     Button(
                         onClick = {
-                            onSave(
-                                title.trim(),
-                                author.trim(),
-                                series.trim().ifBlank { null },
-                                seriesNumber.trim().toIntOrNull(),
-                                genres,
-                                description.trim().ifBlank { null }
-                            )
+                            saveAll()
                             isEditMode = false
                         },
                         shape = RoundedCornerShape(12.dp)
@@ -1006,6 +1074,73 @@ fun BookProfileBottomSheet(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Personal Note Edit Card
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = cardBg,
+                    border = if (isGlass) BorderStroke(0.6.dp, cardBorder) else null,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Личная заметка",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        OutlinedTextField(
+                            value = userNote,
+                            onValueChange = { userNote = it },
+                            placeholder = { Text("Ваши мысли, впечатления или заметка о книге…") },
+                            minLines = 3,
+                            maxLines = 8,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                if (supportsFileMetadataWrite) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = cardBg,
+                        border = if (isGlass) BorderStroke(0.6.dp, cardBorder) else null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { writeToFile = !writeToFile }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text(
+                                    text = "Записать метаданные в файл (${book.format.name})",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = titleColor
+                                )
+                                Text(
+                                    text = "Обновит название, автора, серию и аннотацию прямо внутри файла книги",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = subtitleColor
+                                )
+                            }
+                            androidx.compose.material3.Switch(
+                                checked = writeToFile,
+                                onCheckedChange = { writeToFile = it }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -1019,14 +1154,7 @@ fun BookProfileBottomSheet(
             confirmButton = {
                 Button(
                     onClick = {
-                        onSave(
-                            title.trim(),
-                            author.trim(),
-                            series.trim().ifBlank { null },
-                            seriesNumber.trim().toIntOrNull(),
-                            genres,
-                            description.trim().ifBlank { null }
-                        )
+                        saveAll()
                         showDiscardConfirmDialog = false
                         isEditMode = false
                         pendingDismissAction?.invoke()

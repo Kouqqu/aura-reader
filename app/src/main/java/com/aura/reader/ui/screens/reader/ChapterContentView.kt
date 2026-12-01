@@ -227,8 +227,8 @@ fun ChapterContentView(
                             onToggleControls()
                         },
                     contentPadding = PaddingValues(
-                        start = if (isComicOrManga) 0.dp else 22.dp,
-                        end = if (isComicOrManga) 0.dp else 22.dp,
+                        start = if (isComicOrManga) 0.dp else settings.horizontalMarginDp.dp,
+                        end = if (isComicOrManga) 0.dp else settings.horizontalMarginDp.dp,
                         top = topPaddingDp,
                         bottom = if (isComicOrManga) 80.dp else 140.dp
                     )
