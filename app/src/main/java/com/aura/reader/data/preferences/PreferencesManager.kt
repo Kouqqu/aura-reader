@@ -411,10 +411,10 @@ class PreferencesManager(private val context: Context) {
         val horizontalMarginDp = (prefs[HORIZONTAL_MARGIN_DP_KEY] ?: 24f).coerceIn(8f, 44f)
         val textAlign = try {
             com.aura.reader.data.model.ReaderTextAlign.valueOf(
-                prefs[TEXT_ALIGN_KEY] ?: com.aura.reader.data.model.ReaderTextAlign.JUSTIFY.name
+                prefs[TEXT_ALIGN_KEY] ?: com.aura.reader.data.model.ReaderTextAlign.START.name
             )
         } catch (_: Exception) {
-            com.aura.reader.data.model.ReaderTextAlign.JUSTIFY
+            com.aura.reader.data.model.ReaderTextAlign.START
         }
 
         ReaderSettings(

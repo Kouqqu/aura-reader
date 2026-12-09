@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
+import androidx.core.content.res.ResourcesCompat
+import com.aura.reader.R
 import com.aura.reader.data.model.Quote
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -123,6 +125,7 @@ enum class QuoteCardFormat(val label: String, val width: Int, val height: Int, v
 object QuoteCardGenerator {
 
     fun renderBitmap(
+        context: Context,
         quoteText: String,
         bookTitle: String,
         bookAuthor: String,
@@ -252,11 +255,16 @@ object QuoteCardGenerator {
             textStartX = padX + coverW + 38f
         }
 
+        val googleSansBase = runCatching {
+            ResourcesCompat.getFont(context, R.font.google_sans_regular)
+        }.getOrNull() ?: Typeface.SANS_SERIF
+        val googleSansBold = Typeface.create(googleSansBase, Typeface.BOLD)
+
         val metaWidth = (w - padX - textStartX).toInt().coerceAtLeast(220)
         val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.textColor
             textSize = if (isStory) 46f else 42f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            typeface = googleSansBold
         }
         val titleLayout = StaticLayout.Builder
             .obtain(bookTitle.ifBlank { "Aura Reader" }, 0, bookTitle.ifBlank { "Aura Reader" }.length, titlePaint, metaWidth)
@@ -269,7 +277,7 @@ object QuoteCardGenerator {
         val authorPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = theme.metaColor
             textSize = if (isStory) 36f else 33f
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            typeface = googleSansBase
         }
 
         val authorLayout = if (authorClean.isNotEmpty()) {
@@ -303,7 +311,7 @@ object QuoteCardGenerator {
             textSize = 26f
             letterSpacing = 0.14f
             textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            typeface = googleSansBase
         }
         canvas.drawText("AURA READER", w / 2f, h - 76f, brandPaint)
 
@@ -373,6 +381,7 @@ fun ShareQuoteCardDialog(
     LaunchedEffect(quote.id, selectedTheme, selectedFormat) {
         previewBitmap = withContext(Dispatchers.Default) {
             QuoteCardGenerator.renderBitmap(
+                context = context,
                 quoteText = quote.text,
                 bookTitle = quote.bookTitle,
                 bookAuthor = bookAuthor,

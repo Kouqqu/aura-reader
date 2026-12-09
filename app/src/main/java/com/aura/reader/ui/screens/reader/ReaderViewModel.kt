@@ -570,7 +570,23 @@ class ReaderViewModel(
         _searchResults.value = results
         _currentSearchIndex.value = 0
         if (results.isNotEmpty()) {
-            jumpToMatch(results[0])
+            // Save original reading position once so user can jump back after searching
+            val first = results[0]
+            val curCh = _currentChapterIndex.value
+            val curBlk = _savedScrollOffset.value
+            if (_navReturnStack.value.isEmpty() && (curCh != first.chapterIndex || kotlin.math.abs(curBlk - first.blockIndex) > 1)) {
+                val curTitle = book.chapters.getOrNull(curCh)?.title ?: "Глава ${curCh + 1}"
+                _navReturnStack.value = listOf(
+                    NavReturnPoint(
+                        chapterIndex = curCh,
+                        blockIndex = curBlk,
+                        textOffset = _savedTextOffset.value,
+                        pixelOffset = _savedPixelOffset.value,
+                        chapterTitle = curTitle
+                    )
+                )
+            }
+            jumpToMatch(first)
         }
     }
 

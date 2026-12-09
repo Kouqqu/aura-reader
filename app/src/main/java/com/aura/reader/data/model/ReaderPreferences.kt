@@ -64,6 +64,6 @@ data class ReaderSettings(
     val mangaModeRtl: Boolean = false,
     val paragraphSpacingDp: Float = 8f,
     val horizontalMarginDp: Float = 24f,
-    val textAlign: ReaderTextAlign = ReaderTextAlign.JUSTIFY,
+    val textAlign: ReaderTextAlign = ReaderTextAlign.START,
     val customFontPath: String = ""
 )

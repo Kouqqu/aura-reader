@@ -140,14 +140,17 @@ object OpdsService {
                 resp.body?.string() ?: return emptyList<OpdsBook>() to emptyList()
             }
             val doc = Jsoup.parse(html)
+            // Strictly scope to #main search results area — never scrape sidebar/footer links!
+            val mainContent = doc.selectFirst("#main") ?: return emptyList<OpdsBook>() to emptyList()
             val seriesHints = mutableListOf<OpdsBook>()
             val authorHints = mutableListOf<OpdsBook>()
             val seenSeries = HashSet<String>()
             val seenAuthors = HashSet<String>()
 
-            for (a in doc.select("a[href]")) {
-                val href = a.attr("href").trim()
-                val text = a.text().trim()
+            for (li in mainContent.select("ul > li")) {
+                val link = li.selectFirst("a[href]") ?: continue
+                val href = link.attr("href").trim()
+                val text = link.text().trim()
                 if (text.length < 2) continue
 
                 val sMatch = Regex("""^/s/(\d+)$""").matchEntire(href)
@@ -161,7 +164,7 @@ object OpdsService {
                                 isCategory = true,
                                 isSeries = true,
                                 categoryPath = "$cleanOpdsBase/sequencebooks/$sid",
-                                itemCount = 25 // popularity hint boost
+                                itemCount = null
                             )
                         )
                     }
@@ -179,7 +182,7 @@ object OpdsService {
                                 isCategory = true,
                                 isAuthorCategory = true,
                                 categoryPath = "$cleanOpdsBase/author/$aid",
-                                itemCount = 25
+                                itemCount = null
                             )
                         )
                     }
