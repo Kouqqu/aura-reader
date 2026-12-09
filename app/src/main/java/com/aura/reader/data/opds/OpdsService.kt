@@ -90,6 +90,9 @@ object OpdsService {
     }
 
     suspend fun fetchNextPage(nextUrl: String): Result<Pair<List<OpdsBook>, String?>> = withContext(Dispatchers.IO) {
+        if (nextUrl.startsWith(FlibustaWebService.PREFIX_SEARCH_PAGE)) {
+            return@withContext FlibustaWebService.fetchSearchNextPage(nextUrl)
+        }
         runCatching { executeFetchFeedWithNext(nextUrl) }
     }
 
@@ -292,7 +295,7 @@ object OpdsService {
             // Popularity / completeness signals
             if (isCategory) {
                 val count = item.itemCount ?: 0
-                s += minOf(count, 60)
+                s += minOf(count, 80) * 2
                 // Prefer concise canonical series/author names over long fanfic sub-series
                 if (normTitle.length > normQuery.length + 25) s -= 15
             } else {
@@ -327,6 +330,16 @@ object OpdsService {
                 return@withContext Result.success(OpdsSearchResult(query = ""))
             }
             val encodedQuery = URLEncoder.encode(trimmedQuery, "UTF-8")
+
+            // For Flibusta, prefer direct /booksearch HTML parser (50 books/page, real series counts,
+            // zero sidebar junk, and native grouped author/series navigation). Falls back to OPDS on error.
+            if (FlibustaWebService.isFlibustaOpdsBase(cleanBase)) {
+                val webRoot = FlibustaWebService.webRootFromOpds(cleanBase)
+                val webRes = FlibustaWebService.search(webRoot, trimmedQuery, searchType, page = 0)
+                if (webRes.isSuccess) {
+                    return@withContext webRes
+                }
+            }
 
             when (searchType) {
                 OpdsSearchType.BOOKS -> {
@@ -500,7 +513,32 @@ object OpdsService {
 
     suspend fun getCategory(path: String, baseUrl: String = DEFAULT_BASE_URL): Result<List<OpdsBook>> = withContext(Dispatchers.IO) {
         try {
+            if (path.startsWith(FlibustaWebService.PREFIX_AUTHOR)) {
+                return@withContext FlibustaWebService.fetchAuthorPage(path.removePrefix(FlibustaWebService.PREFIX_AUTHOR))
+            }
+            if (path.startsWith(FlibustaWebService.PREFIX_SERIES)) {
+                return@withContext FlibustaWebService.fetchSeriesPage(path.removePrefix(FlibustaWebService.PREFIX_SERIES))
+            }
+
             val cleanBase = baseUrl.trimEnd('/')
+            if (FlibustaWebService.isFlibustaOpdsBase(cleanBase)) {
+                val webRoot = FlibustaWebService.webRootFromOpds(cleanBase)
+                val opdsAuthorMatch = Regex("""/opds/author/(\d+)$""", RegexOption.IGNORE_CASE).find(path.trimEnd('/'))
+                if (opdsAuthorMatch != null) {
+                    val webAuthor = FlibustaWebService.fetchAuthorPage("$webRoot/a/${opdsAuthorMatch.groupValues[1]}")
+                    if (webAuthor.isSuccess && webAuthor.getOrNull()?.isNotEmpty() == true) {
+                        return@withContext webAuthor
+                    }
+                }
+                val opdsSeriesMatch = Regex("""/opds/sequencebooks/(\d+)$""", RegexOption.IGNORE_CASE).find(path.trimEnd('/'))
+                if (opdsSeriesMatch != null) {
+                    val webSeries = FlibustaWebService.fetchSeriesPage("$webRoot/s/${opdsSeriesMatch.groupValues[1]}")
+                    if (webSeries.isSuccess && webSeries.getOrNull()?.isNotEmpty() == true) {
+                        return@withContext webSeries
+                    }
+                }
+            }
+
             val targetUrl = if (path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true)) {
                 path
             } else {
@@ -515,14 +553,15 @@ object OpdsService {
                 .header("User-Agent", USER_AGENT)
                 .build()
 
-            val response = client.newCall(request).execute()
-            if (!response.isSuccessful) {
-                return@withContext Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
-            }
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
+                }
 
-            val body = response.body ?: return@withContext Result.failure(Exception("Пустой ответ от сервера"))
-            val list = parseFeed(body.byteStream(), targetUrl)
-            Result.success(list)
+                val body = response.body ?: return@withContext Result.failure(Exception("Пустой ответ от сервера"))
+                val list = parseFeed(body.byteStream(), targetUrl)
+                Result.success(list)
+            }
         } catch (e: Exception) {
             Result.failure(e)
         }

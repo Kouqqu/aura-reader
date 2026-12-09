@@ -740,8 +740,15 @@ fun OpdsScreen(
                             val sortedSearchResultBooks = remember(res?.books, sortOption) {
                                 if (res != null) viewModel.getSortedBooks(res.books, sortOption, preserveDefaultOrder = true) else emptyList()
                             }
-                            val sortedStateBooks = remember(state.books, sortOption, res) {
-                                viewModel.getSortedBooks(state.books, sortOption, preserveDefaultOrder = res != null)
+                            val isFlibustaStructuredList = remember(state.books) {
+                                state.books.any { it.id.startsWith("flibusta_") }
+                            }
+                            val sortedStateBooks = remember(state.books, sortOption, res, isFlibustaStructuredList) {
+                                viewModel.getSortedBooks(
+                                    state.books,
+                                    sortOption,
+                                    preserveDefaultOrder = res != null || isFlibustaStructuredList
+                                )
                             }
 
                             LazyColumn(

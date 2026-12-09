@@ -73,18 +73,15 @@ class OpdsViewModel(
         option: CatalogSortOption,
         preserveDefaultOrder: Boolean = false
     ): List<OpdsBook> {
+        if (option == CatalogSortOption.DEFAULT && preserveDefaultOrder) {
+            // Preserve exact relevance order or Flibusta author-page series grouping (Series Header -> Books -> Next Series...)
+            return books
+        }
         val cats = books.filter { it.isCategory }
         val nonCats = books.filter { !it.isCategory }
 
         val sortedNonCats = when (option) {
-            CatalogSortOption.DEFAULT -> if (preserveDefaultOrder) {
-                nonCats
-            } else {
-                nonCats.sortedWith(
-                    compareByDescending<OpdsBook> { it.downloadsCount }
-                        .thenBy { it.title.lowercase() }
-                )
-            }
+            CatalogSortOption.DEFAULT,
             CatalogSortOption.POPULAR_DESC -> nonCats.sortedWith(
                 compareByDescending<OpdsBook> { it.downloadsCount }
                     .thenBy { it.title.lowercase() }
