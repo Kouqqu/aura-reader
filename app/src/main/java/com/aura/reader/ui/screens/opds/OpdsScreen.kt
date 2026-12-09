@@ -57,6 +57,8 @@ import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -743,6 +745,10 @@ fun OpdsScreen(
                             val isFlibustaStructuredList = remember(state.books) {
                                 state.books.any { it.id.startsWith("flibusta_") }
                             }
+                            var seriesExpanded by remember(res?.query) { mutableStateOf(false) }
+                            var seriesCollapsed by remember(res?.query) { mutableStateOf(false) }
+                            var authorsExpanded by remember(res?.query) { mutableStateOf(false) }
+                            var authorsCollapsed by remember(res?.query) { mutableStateOf(false) }
                             val sortedStateBooks = remember(state.books, sortOption, res, isFlibustaStructuredList) {
                                 viewModel.getSortedBooks(
                                     state.books,
@@ -771,79 +777,133 @@ fun OpdsScreen(
                                 }
 
                                 if (isAllSearch && res != null) {
-                                    // 1. Found Series Section
+                                    // 1. Found Series Section (collapsible + top 3 preview by default)
                                     if (res.series.isNotEmpty()) {
                                         item(key = "header_found_series") {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(top = 8.dp, bottom = 4.dp),
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable { seriesCollapsed = !seriesCollapsed }
+                                                    .padding(vertical = 6.dp, horizontal = 4.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.AutoStories,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Text(
+                                                        text = strings.foundSeriesCount(res.series.size),
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
                                                 Icon(
-                                                    imageVector = Icons.Rounded.AutoStories,
+                                                    imageVector = if (seriesCollapsed) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
                                                     contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Text(
-                                                    text = strings.foundSeriesCount(res.series.size),
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary
+                                                    tint = MaterialTheme.colorScheme.primary
                                                 )
                                             }
                                         }
 
-                                        items(res.series, key = { "series_${it.id}_${it.title}" }) { seriesItem ->
-                                            OpdsCategoryItemCard(
-                                                item = seriesItem,
-                                                isSeries = true,
-                                                onClick = {
-                                                    if (seriesItem.categoryPath != null) {
-                                                        viewModel.loadCategory(seriesItem.categoryPath, seriesItem.title)
+                                        if (!seriesCollapsed) {
+                                            val visibleSeries = if (seriesExpanded || res.series.size <= 3) res.series else res.series.take(3)
+                                            items(visibleSeries, key = { "series_${it.id}_${it.title}" }) { seriesItem ->
+                                                OpdsCategoryItemCard(
+                                                    item = seriesItem,
+                                                    isSeries = true,
+                                                    onClick = {
+                                                        if (seriesItem.categoryPath != null) {
+                                                            viewModel.loadCategory(seriesItem.categoryPath, seriesItem.title)
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                            if (res.series.size > 3) {
+                                                item(key = "toggle_all_series") {
+                                                    TextButton(
+                                                        onClick = { seriesExpanded = !seriesExpanded },
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Text(
+                                                            text = if (seriesExpanded) "Свернуть серии" else "Показать все серии (${res.series.size})"
+                                                        )
                                                     }
                                                 }
-                                            )
+                                            }
                                         }
                                     }
 
-                                    // 2. Found Authors Section
+                                    // 2. Found Authors Section (collapsible + top 3 preview by default)
                                     if (res.authors.isNotEmpty()) {
                                         item(key = "header_found_authors") {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(top = 12.dp, bottom = 4.dp),
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable { authorsCollapsed = !authorsCollapsed }
+                                                    .padding(vertical = 6.dp, horizontal = 4.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Person,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Text(
+                                                        text = strings.foundAuthorsCount(res.authors.size),
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
                                                 Icon(
-                                                    imageVector = Icons.Rounded.Person,
+                                                    imageVector = if (authorsCollapsed) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
                                                     contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Text(
-                                                    text = strings.foundAuthorsCount(res.authors.size),
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary
+                                                    tint = MaterialTheme.colorScheme.primary
                                                 )
                                             }
                                         }
 
-                                        items(res.authors, key = { "author_${it.id}_${it.title}" }) { authorItem ->
-                                            OpdsCategoryItemCard(
-                                                item = authorItem,
-                                                isSeries = false,
-                                                onClick = {
-                                                    if (authorItem.categoryPath != null) {
-                                                        viewModel.loadCategory(authorItem.categoryPath, authorItem.title)
+                                        if (!authorsCollapsed) {
+                                            val visibleAuthors = if (authorsExpanded || res.authors.size <= 3) res.authors else res.authors.take(3)
+                                            items(visibleAuthors, key = { "author_${it.id}_${it.title}" }) { authorItem ->
+                                                OpdsCategoryItemCard(
+                                                    item = authorItem,
+                                                    isSeries = false,
+                                                    onClick = {
+                                                        if (authorItem.categoryPath != null) {
+                                                            viewModel.loadCategory(authorItem.categoryPath, authorItem.title)
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                            if (res.authors.size > 3) {
+                                                item(key = "toggle_all_authors") {
+                                                    TextButton(
+                                                        onClick = { authorsExpanded = !authorsExpanded },
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Text(
+                                                            text = if (authorsExpanded) "Свернуть авторов" else "Показать всех авторов (${res.authors.size})"
+                                                        )
                                                     }
                                                 }
-                                            )
+                                            }
                                         }
                                     }
 
@@ -997,6 +1057,16 @@ fun OpdsBookCard(
     onCancelDownload: (() -> Unit)? = null
 ) {
     val strings = LocalAppStrings.current
+    var lazyCoverUrl by remember(book.id, book.coverUrl) { mutableStateOf(book.coverUrl) }
+    LaunchedEffect(book.id, book.coverUrl) {
+        if (lazyCoverUrl.isNullOrBlank() && !book.isCategory && book.id.startsWith("flibusta_b_")) {
+            val hintUrl = book.fb2Url ?: book.epubUrl ?: book.mobiUrl ?: book.pdfUrl ?: ""
+            val resolved = com.aura.reader.data.opds.FlibustaWebService.resolveCoverUrl(book.id, hintUrl)
+            if (!resolved.isNullOrBlank()) {
+                lazyCoverUrl = resolved
+            }
+        }
+    }
 
     Card(
         modifier = Modifier
@@ -1034,10 +1104,10 @@ fun OpdsBookCard(
                             modifier = Modifier.size(28.dp)
                         )
                     }
-                } else if (!book.coverUrl.isNullOrBlank()) {
+                } else if (!lazyCoverUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(LocalContext.current)
-                            .data(book.coverUrl)
+                            .data(lazyCoverUrl)
                             .crossfade(true)
                             .build(),
                         contentDescription = book.title,

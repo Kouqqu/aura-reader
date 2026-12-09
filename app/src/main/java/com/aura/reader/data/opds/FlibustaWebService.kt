@@ -4,6 +4,8 @@ import com.aura.reader.data.model.OpdsBook
 import com.aura.reader.data.model.OpdsSearchResult
 import com.aura.reader.data.model.OpdsSearchType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -13,6 +15,7 @@ import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 import java.net.URLEncoder
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -285,9 +288,41 @@ object FlibustaWebService {
         }
     }
 
+    private val coverCache = ConcurrentHashMap<String, String>()
+    private val coverSemaphore = Semaphore(4)
+
     /**
-     * Parses Flibusta's flat inline DOM inside `#main form[action^="/a/"]` or `#main form[action^="/s/"]`.
-     * Each book entry starts at `<input type="checkbox" name="bchk{bookId}">` and runs until `<br>` or the next `<input>`.
+     * Lazily resolves the real cover image URL for a Flibusta book (/b/{bid})
+     * with an in-memory cache and concurrency limit of 4 parallel requests.
+     */
+    suspend fun resolveCoverUrl(bookId: String, fb2OrBaseUrl: String): String? = withContext(Dispatchers.IO) {
+        val bid = bookId.removePrefix("flibusta_b_")
+        if (bid.isBlank() || !bid.all { it.isDigit() }) return@withContext null
+        coverCache[bid]?.let { cached -> return@withContext cached.ifEmpty { null } }
+
+        val webRoot = fb2OrBaseUrl.substringBefore("/b/").substringBefore("/opds").trimEnd('/')
+        if (!webRoot.startsWith("http")) return@withContext null
+
+        coverSemaphore.withPermit {
+            coverCache[bid]?.let { cached -> return@withPermit cached.ifEmpty { null } }
+            val html = httpGet("$webRoot/b/$bid")
+            if (html == null) return@withPermit null
+            val doc = Jsoup.parse(html)
+            val main = doc.selectFirst("#main") ?: doc
+            val img = main.selectFirst("img[alt*=Cover], img[title*=Cover], img[src^=/i/]")
+            val src = img?.attr("src")?.trim().orEmpty()
+            val resolved = if (src.isNotBlank() && !src.contains("znak")) {
+                if (src.startsWith("http")) src else "$webRoot$src"
+            } else ""
+            coverCache[bid] = resolved
+            resolved.ifEmpty { null }
+        }
+    }
+
+    /**
+     * Parses Flibusta's flat inline DOM inside `#main` on `/a/{id}` or `/s/{id}`.
+     * Uses the actual parent container of `input[name^=bchk]` (handles both direct children of
+     * `<form>` and nested wrapper `<div>`s), plus a fallback scan of `<a href="/b/{id}">` links.
      */
     internal fun parseAuthorOrSeriesHtml(
         html: String,
@@ -300,15 +335,15 @@ object FlibustaWebService {
             main.selectFirst("h1")?.text()?.trim().orEmpty()
         } else ""
 
-        // Locate the form containing bchk book checkboxes
-        val form = main.select("form").firstOrNull { it.selectFirst("input[name^=bchk]") != null }
-            ?: return emptyList()
+        // Locate the actual parent element containing bchk checkboxes (works whether inside <form>, <div>, or #main)
+        val firstBchk = main.selectFirst("input[name^=bchk]")
+        val container = firstBchk?.parent() ?: main
 
         val result = mutableListOf<OpdsBook>()
         val seenBookIds = HashSet<String>()
         val seenSeriesIds = HashSet<String>()
 
-        val nodes: List<Node> = form.childNodes()
+        val nodes: List<Node> = container.childNodes()
         var i = 0
         while (i < nodes.size) {
             val node = nodes[i]
@@ -343,7 +378,6 @@ object FlibustaWebService {
                 node.attr("name").startsWith("bchk")
             ) {
                 val bid = node.attr("name").removePrefix("bchk").trim()
-                // Collect sibling nodes until <br> or next bchk input or next series header
                 val lineNodes = mutableListOf<Node>()
                 var j = i + 1
                 while (j < nodes.size) {
@@ -373,6 +407,29 @@ object FlibustaWebService {
             }
 
             i++
+        }
+
+        // Fallback: if bchk structure wasn't present (e.g. mobile/alternate Flibusta layout),
+        // extract direct /b/{id} links inside #main so the page is never empty!
+        if (result.none { !it.isCategory }) {
+            for (a in main.select("a[href^=/b/]")) {
+                val href = a.attr("href").trim()
+                val m = Regex("""^/b/(\d+)$""").matchEntire(href) ?: continue
+                val bid = m.groupValues[1]
+                val title = a.text().trim()
+                if (title.isBlank() || !seenBookIds.add(bid)) continue
+                result.add(
+                    OpdsBook(
+                        id = "flibusta_b_$bid",
+                        title = title,
+                        author = pageAuthorName,
+                        fb2Url = "$webRoot/b/$bid/fb2",
+                        epubUrl = "$webRoot/b/$bid/epub",
+                        mobiUrl = "$webRoot/b/$bid/mobi",
+                        isCategory = false
+                    )
+                )
+            }
         }
 
         return result

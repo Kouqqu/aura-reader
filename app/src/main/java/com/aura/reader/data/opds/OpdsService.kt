@@ -514,10 +514,32 @@ object OpdsService {
     suspend fun getCategory(path: String, baseUrl: String = DEFAULT_BASE_URL): Result<List<OpdsBook>> = withContext(Dispatchers.IO) {
         try {
             if (path.startsWith(FlibustaWebService.PREFIX_AUTHOR)) {
-                return@withContext FlibustaWebService.fetchAuthorPage(path.removePrefix(FlibustaWebService.PREFIX_AUTHOR))
+                val authorUrl = path.removePrefix(FlibustaWebService.PREFIX_AUTHOR)
+                val webRes = FlibustaWebService.fetchAuthorPage(authorUrl)
+                if (webRes.isSuccess && webRes.getOrNull()?.isNotEmpty() == true) {
+                    return@withContext webRes
+                }
+                // Fallback to OPDS author feed if web HTML was empty/unavailable
+                val aid = Regex("""/a/(\d+)""").find(authorUrl)?.groupValues?.get(1)
+                if (aid != null) {
+                    val opdsUrl = "${baseUrl.trimEnd('/')}/author/$aid/alphabet"
+                    return@withContext Result.success(executeFetchFeed(opdsUrl))
+                }
+                return@withContext webRes
             }
             if (path.startsWith(FlibustaWebService.PREFIX_SERIES)) {
-                return@withContext FlibustaWebService.fetchSeriesPage(path.removePrefix(FlibustaWebService.PREFIX_SERIES))
+                val seriesUrl = path.removePrefix(FlibustaWebService.PREFIX_SERIES)
+                val webRes = FlibustaWebService.fetchSeriesPage(seriesUrl)
+                if (webRes.isSuccess && webRes.getOrNull()?.isNotEmpty() == true) {
+                    return@withContext webRes
+                }
+                // Fallback to OPDS sequencebooks feed if web HTML was empty/unavailable
+                val sid = Regex("""/(?:s|sequence)/(\d+)""").find(seriesUrl)?.groupValues?.get(1)
+                if (sid != null) {
+                    val opdsUrl = "${baseUrl.trimEnd('/')}/sequencebooks/$sid"
+                    return@withContext Result.success(executeFetchFeed(opdsUrl))
+                }
+                return@withContext webRes
             }
 
             val cleanBase = baseUrl.trimEnd('/')
