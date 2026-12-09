@@ -18,19 +18,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,13 +54,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aura.reader.data.model.BookCharacter
+import com.aura.reader.data.model.Chapter
+import com.aura.reader.data.parser.CharacterAutoDiscovery
+import com.aura.reader.data.parser.DiscoveredCharacter
 import com.aura.reader.ui.components.SyncBottomSheetSystemBars
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CharactersBottomSheet(
     characters: List<BookCharacter>,
     bookTitle: String,
+    bookAuthor: String = "",
+    bookSeries: String? = null,
+    chapters: List<Chapter> = emptyList(),
     isDark: Boolean,
     initialNamePrefill: String = "",
     onSaveCharacter: (name: String, role: String, notes: String, existingId: String?) -> Unit,
@@ -64,12 +77,25 @@ fun CharactersBottomSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     SyncBottomSheetSystemBars(isThemeDark = isDark)
+    val scope = rememberCoroutineScope()
 
     var editingCharacter by remember { mutableStateOf<BookCharacter?>(null) }
     var showEditorDialog by remember { mutableStateOf(initialNamePrefill.isNotBlank()) }
     var nameInput by remember(initialNamePrefill) { mutableStateOf(initialNamePrefill) }
     var roleInput by remember { mutableStateOf("") }
     var notesInput by remember { mutableStateOf("") }
+
+    var discoveredCandidates by remember { mutableStateOf<List<DiscoveredCharacter>>(emptyList()) }
+    var isDiscoveringWiki by remember { mutableStateOf(false) }
+    var isDiscoveringLocal by remember { mutableStateOf(false) }
+    var discoveryStatus by remember { mutableStateOf<String?>(null) }
+
+    val existingNamesLower = remember(characters) {
+        characters.map { it.name.trim().lowercase() }.toSet()
+    }
+    val visibleCandidates = remember(discoveredCandidates, existingNamesLower) {
+        discoveredCandidates.filter { it.name.trim().lowercase() !in existingNamesLower }
+    }
 
     if (showEditorDialog) {
         AlertDialog(
@@ -190,13 +216,93 @@ fun CharactersBottomSheet(
                 ) {
                     Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Добавить")
+                    Text("Вручную")
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            if (characters.isEmpty()) {
+            // Auto-discovery buttons (Wikipedia + Offline text analyzer)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        if (isDiscoveringWiki || isDiscoveringLocal) return@OutlinedButton
+                        isDiscoveringWiki = true
+                        discoveryStatus = null
+                        scope.launch {
+                            val res = CharacterAutoDiscovery.discoverFromWikipedia(
+                                bookTitle = bookTitle,
+                                bookAuthor = bookAuthor,
+                                bookSeries = bookSeries
+                            )
+                            isDiscoveringWiki = false
+                            val list = res.getOrDefault(emptyList())
+                            if (list.isNotEmpty()) {
+                                discoveredCandidates = list
+                                discoveryStatus = "Найдено в Википедии: ${list.size}"
+                            } else {
+                                discoveryStatus = "В Википедии список героев не найден — попробуйте «Из текста»"
+                            }
+                        }
+                    },
+                    enabled = !isDiscoveringWiki && !isDiscoveringLocal,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (isDiscoveringWiki) {
+                        CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Из Википедии", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        if (isDiscoveringWiki || isDiscoveringLocal) return@OutlinedButton
+                        isDiscoveringLocal = true
+                        discoveryStatus = null
+                        scope.launch {
+                            val list = CharacterAutoDiscovery.discoverFromBookText(chapters)
+                            isDiscoveringLocal = false
+                            if (list.isNotEmpty()) {
+                                discoveredCandidates = list
+                                discoveryStatus = "Найдено в тексте книги: ${list.size}"
+                            } else {
+                                discoveryStatus = "Частые имена в тексте не обнаружены"
+                            }
+                        }
+                    },
+                    enabled = !isDiscoveringWiki && !isDiscoveringLocal && chapters.isNotEmpty(),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (isDiscoveringLocal) {
+                        CircularProgressIndicator(modifier = Modifier.size(15.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Из текста", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+
+            discoveryStatus?.let { status ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = status,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            if (characters.isEmpty() && visibleCandidates.isEmpty()) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
@@ -220,7 +326,7 @@ fun CharactersBottomSheet(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Сохраняйте героев, чтобы не путаться в именах, и ищите все упоминания по книге в один тап.",
+                            text = "Нажмите «Из Википедии» или «Из текста», чтобы найти героев автоматически, или добавьте вручную.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -232,6 +338,92 @@ fun CharactersBottomSheet(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    if (visibleCandidates.isNotEmpty()) {
+                        item(key = "candidates_header") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Найденные герои (${visibleCandidates.size})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(
+                                        onClick = {
+                                            visibleCandidates.forEach { c ->
+                                                onSaveCharacter(c.name, c.role, c.notes, null)
+                                            }
+                                            discoveredCandidates = emptyList()
+                                            discoveryStatus = null
+                                        }
+                                    ) {
+                                        Text("Добавить всех")
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            discoveredCandidates = emptyList()
+                                            discoveryStatus = null
+                                        },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+
+                        items(visibleCandidates, key = { "cand_${it.name}" }) { cand ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = cand.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        if (cand.role.isNotBlank()) {
+                                            Text(
+                                                text = cand.role,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        if (cand.notes.isNotBlank()) {
+                                            Text(
+                                                text = cand.notes,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    FilledTonalButton(
+                                        onClick = {
+                                            onSaveCharacter(cand.name, cand.role, cand.notes, null)
+                                        },
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     items(characters, key = { it.id }) { character ->
                         Surface(
                             shape = RoundedCornerShape(16.dp),

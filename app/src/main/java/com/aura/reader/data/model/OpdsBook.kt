@@ -11,7 +11,8 @@ data class OpdsSearchResult(
     val query: String,
     val books: List<OpdsBook> = emptyList(),
     val series: List<OpdsBook> = emptyList(),
-    val authors: List<OpdsBook> = emptyList()
+    val authors: List<OpdsBook> = emptyList(),
+    val nextPageUrl: String? = null
 ) {
     val totalCount: Int
         get() = books.size + series.size + authors.size

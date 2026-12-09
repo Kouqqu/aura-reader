@@ -70,20 +70,103 @@ object OpdsService {
         }
     }
 
-    fun executeFetchFeed(url: String): List<OpdsBook> {
+    fun executeFetchFeed(url: String): List<OpdsBook> = executeFetchFeedWithNext(url).first
+
+    fun executeFetchFeedWithNext(url: String): Pair<List<OpdsBook>, String?> {
         return try {
-            val httpUrl = url.toHttpUrlOrNull() ?: return emptyList()
+            val httpUrl = url.toHttpUrlOrNull() ?: return emptyList<OpdsBook>() to null
             val request = Request.Builder()
                 .url(httpUrl)
                 .header("User-Agent", USER_AGENT)
                 .build()
-            val response = client.newCall(request).execute()
-            if (!response.isSuccessful) return emptyList()
-            val body = response.body ?: return emptyList()
-            parseFeed(body.byteStream(), url)
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return emptyList<OpdsBook>() to null
+                val body = response.body ?: return emptyList<OpdsBook>() to null
+                parseFeedWithNext(body.byteStream(), url)
+            }
         } catch (e: Exception) {
-            emptyList()
+            emptyList<OpdsBook>() to null
         }
+    }
+
+    suspend fun fetchNextPage(nextUrl: String): Result<Pair<List<OpdsBook>, String?>> = withContext(Dispatchers.IO) {
+        runCatching { executeFetchFeedWithNext(nextUrl) }
+    }
+
+    private fun normalizeSearchText(s: String): String =
+        s.trim().lowercase(Locale.ROOT).replace('ё', 'е')
+
+    internal fun rankSearchItems(
+        items: List<OpdsBook>,
+        query: String,
+        isCategory: Boolean
+    ): List<OpdsBook> {
+        if (items.size <= 1) return items
+        val normQuery = normalizeSearchText(query)
+        if (normQuery.isEmpty()) return items
+        val tokens = normQuery.split(Regex("""\s+""")).filter { it.length >= 2 }
+
+        fun score(item: OpdsBook): Int {
+            val rawTitle = item.title
+                .replace(Regex("""^(?:Серия|Автор)\s*:\s*""", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("""\s*\(\d+\s*(?:книг|книги|книга|books?)\)\s*$""", RegexOption.IGNORE_CASE), "")
+                .trim()
+            val normTitle = normalizeSearchText(rawTitle)
+            val normAuthor = normalizeSearchText(item.author)
+
+            var s = 0
+            // Strong title match hierarchy
+            when {
+                normTitle == normQuery -> s += 240
+                normTitle.startsWith("$normQuery ") ||
+                    normTitle.startsWith("$normQuery:") ||
+                    normTitle.startsWith("$normQuery.") ||
+                    normTitle.startsWith("$normQuery(") ||
+                    normTitle.startsWith("$normQuery-") ||
+                    normTitle.startsWith("$normQuery—") -> s += 145
+                normTitle.startsWith(normQuery) -> s += 110
+                normTitle.contains(normQuery) -> s += 55
+            }
+
+            // Token matches across author & title
+            if (tokens.isNotEmpty()) {
+                var matchedTokens = 0
+                for (t in tokens) {
+                    val inAuthor = normAuthor.contains(t)
+                    val inTitle = normTitle.contains(t)
+                    if (inAuthor) s += 42
+                    if (inTitle) s += 24
+                    if (inAuthor || inTitle) matchedTokens++
+                }
+                if (matchedTokens == tokens.size && tokens.size >= 2) {
+                    s += 85
+                }
+            }
+
+            // Popularity / completeness signals
+            if (isCategory) {
+                val count = item.itemCount ?: 0
+                s += minOf(count, 60)
+                // Prefer concise canonical series/author names over long fanfic sub-series
+                if (normTitle.length > normQuery.length + 25) s -= 15
+            } else {
+                if (item.downloadsCount > 0) {
+                    s += (kotlin.math.ln(item.downloadsCount.toDouble() + 1.0) * 6.0).toInt().coerceAtMost(50)
+                }
+                if (item.coverUrl != null) s += 12
+                if (item.annotation.isNotBlank()) s += 10
+                if (item.fb2Url != null && item.epubUrl != null) s += 10
+                if (normTitle.length > normQuery.length + 40) s -= 12
+            }
+            return s
+        }
+
+        return items.sortedWith(
+            compareByDescending<OpdsBook> { score(it) }
+                .thenByDescending { it.downloadsCount }
+                .thenByDescending { it.itemCount ?: 0 }
+                .thenBy { it.title.length }
+        )
     }
 
     suspend fun searchCatalog(
@@ -101,35 +184,54 @@ object OpdsService {
 
             when (searchType) {
                 OpdsSearchType.BOOKS -> {
-                    val books = executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=books")
-                    val fallbackBooks = if (books.isEmpty()) executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery") else emptyList()
+                    val (books, nextUrl) = executeFetchFeedWithNext("$cleanBase/search?searchTerm=$encodedQuery&searchType=books")
+                    val (fallbackBooks, fallbackNext) = if (books.isEmpty()) {
+                        executeFetchFeedWithNext("$cleanBase/search?searchTerm=$encodedQuery")
+                    } else emptyList<OpdsBook>() to null
                     val finalBooks = if (books.isNotEmpty()) books else fallbackBooks.filter { !it.isCategory }
-                    Result.success(OpdsSearchResult(query = trimmedQuery, books = finalBooks))
+                    val rankedBooks = rankSearchItems(finalBooks, trimmedQuery, isCategory = false)
+                    Result.success(
+                        OpdsSearchResult(
+                            query = trimmedQuery,
+                            books = rankedBooks,
+                            nextPageUrl = nextUrl ?: fallbackNext
+                        )
+                    )
                 }
                 OpdsSearchType.SERIES -> {
-                    val series = executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=sequences")
-                        .map { it.copy(isSeries = true, isCategory = true) }
-                    Result.success(OpdsSearchResult(query = trimmedQuery, series = series))
+                    val (rawSeries, nextUrl) = executeFetchFeedWithNext("$cleanBase/search?searchTerm=$encodedQuery&searchType=sequences")
+                    val series = rankSearchItems(
+                        rawSeries.map { it.copy(isSeries = true, isCategory = true) },
+                        trimmedQuery,
+                        isCategory = true
+                    )
+                    Result.success(OpdsSearchResult(query = trimmedQuery, series = series, nextPageUrl = nextUrl))
                 }
                 OpdsSearchType.AUTHORS -> {
-                    val authors = executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=authors")
-                        .map { it.copy(isAuthorCategory = true, isCategory = true) }
-                    Result.success(OpdsSearchResult(query = trimmedQuery, authors = authors))
+                    val (rawAuthors, nextUrl) = executeFetchFeedWithNext("$cleanBase/search?searchTerm=$encodedQuery&searchType=authors")
+                    val authors = rankSearchItems(
+                        rawAuthors.map { it.copy(isAuthorCategory = true, isCategory = true) },
+                        trimmedQuery,
+                        isCategory = true
+                    )
+                    Result.success(OpdsSearchResult(query = trimmedQuery, authors = authors, nextPageUrl = nextUrl))
                 }
                 OpdsSearchType.ALL -> {
                     val tokens = trimmedQuery.split(Regex("""\s+""")).filter { it.length >= 2 }
 
-                    val booksDeferred = async { executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=books") }
+                    val booksDeferred = async { executeFetchFeedWithNext("$cleanBase/search?searchTerm=$encodedQuery&searchType=books") }
                     val seriesDeferred = async {
-                        executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=sequences")
-                            .map { it.copy(isSeries = true, isCategory = true) }
+                        val (list, _) = executeFetchFeedWithNext("$cleanBase/search?searchTerm=$encodedQuery&searchType=sequences")
+                        list.map { it.copy(isSeries = true, isCategory = true) }
                     }
                     val authorsDeferred = async {
-                        executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=authors")
-                            .map { it.copy(isAuthorCategory = true, isCategory = true) }
+                        val (list, _) = executeFetchFeedWithNext("$cleanBase/search?searchTerm=$encodedQuery&searchType=authors")
+                        list.map { it.copy(isAuthorCategory = true, isCategory = true) }
                     }
 
-                    var books = booksDeferred.await()
+                    val (initialBooks, initialBooksNext) = booksDeferred.await()
+                    var books = initialBooks
+                    var booksNextUrl = initialBooksNext
                     var series = seriesDeferred.await()
                     var authors = authorsDeferred.await()
 
@@ -138,9 +240,10 @@ object OpdsService {
                         if (books.isEmpty()) {
                             for (token in tokens) {
                                 val enc = URLEncoder.encode(token, "UTF-8")
-                                val subBooks = executeFetchFeed("$cleanBase/search?searchTerm=$enc&searchType=books")
+                                val (subBooks, subNext) = executeFetchFeedWithNext("$cleanBase/search?searchTerm=$enc&searchType=books")
                                 if (subBooks.isNotEmpty()) {
                                     books = subBooks
+                                    booksNextUrl = subNext
                                     break
                                 }
                             }
@@ -169,41 +272,30 @@ object OpdsService {
                                 }
                             }
                         }
-
-                        // Smart ranking: books matching author and title tokens get highest priority
-                        if (books.isNotEmpty()) {
-                            books = books.sortedByDescending { book ->
-                                var score = 0
-                                for (token in tokens) {
-                                    val tLower = token.lowercase(Locale.ROOT)
-                                    if (book.author.lowercase(Locale.ROOT).contains(tLower)) score += 10
-                                    if (book.title.lowercase(Locale.ROOT).contains(tLower)) score += 5
-                                }
-                                score
-                            }
-                        }
                     }
 
                     // Fallback for generic non-Flibusta OPDS catalogs
                     if (books.isEmpty() && series.isEmpty() && authors.isEmpty()) {
-                        val rawFeed = executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery")
+                        val (rawFeed, rawNext) = executeFetchFeedWithNext("$cleanBase/search?searchTerm=$encodedQuery")
                         val catItems = rawFeed.filter { it.isCategory }
-                        val bookItems = rawFeed.filter { !it.isCategory }
+                        val bookItems = rankSearchItems(rawFeed.filter { !it.isCategory }, trimmedQuery, isCategory = false)
                         Result.success(
                             OpdsSearchResult(
                                 query = trimmedQuery,
                                 books = bookItems,
-                                series = catItems.filter { it.title.contains("сери", ignoreCase = true) },
-                                authors = catItems.filter { it.title.contains("автор", ignoreCase = true) }
+                                series = rankSearchItems(catItems.filter { it.title.contains("сери", ignoreCase = true) }, trimmedQuery, isCategory = true),
+                                authors = rankSearchItems(catItems.filter { it.title.contains("автор", ignoreCase = true) }, trimmedQuery, isCategory = true),
+                                nextPageUrl = rawNext
                             )
                         )
                     } else {
                         Result.success(
                             OpdsSearchResult(
                                 query = trimmedQuery,
-                                books = books.filter { !it.isCategory },
-                                series = series,
-                                authors = authors
+                                books = rankSearchItems(books.filter { !it.isCategory }, trimmedQuery, isCategory = false),
+                                series = rankSearchItems(series, trimmedQuery, isCategory = true),
+                                authors = rankSearchItems(authors, trimmedQuery, isCategory = true),
+                                nextPageUrl = booksNextUrl
                             )
                         )
                     }
@@ -271,8 +363,12 @@ object OpdsService {
         }
     }
 
-    fun parseFeed(inputStream: InputStream, feedUrl: String): List<OpdsBook> {
+    fun parseFeed(inputStream: InputStream, feedUrl: String): List<OpdsBook> =
+        parseFeedWithNext(inputStream, feedUrl).first
+
+    fun parseFeedWithNext(inputStream: InputStream, feedUrl: String): Pair<List<OpdsBook>, String?> {
         val results = mutableListOf<OpdsBook>()
+        var nextPageUrl: String? = null
         val parser = Xml.newPullParser()
         parser.setInput(inputStream, null)
 
@@ -355,7 +451,13 @@ object OpdsService {
                             }
                         }
                         "link" -> {
-                            if (inEntry) {
+                            if (!inEntry) {
+                                val rel = parser.getAttributeValue(null, "rel") ?: ""
+                                val href = parser.getAttributeValue(null, "href") ?: ""
+                                if (rel.equals("next", ignoreCase = true) && href.isNotBlank()) {
+                                    nextPageUrl = resolveUrl(feedUrl, href)
+                                }
+                            } else {
                                 val href = parser.getAttributeValue(null, "href") ?: ""
                                 val rel = parser.getAttributeValue(null, "rel") ?: ""
                                 val type = parser.getAttributeValue(null, "type") ?: ""
@@ -496,7 +598,7 @@ object OpdsService {
             }
             eventType = parser.next()
         }
-        return results
+        return results to nextPageUrl
     }
 
     private fun formatFileSize(bytes: Long): String {

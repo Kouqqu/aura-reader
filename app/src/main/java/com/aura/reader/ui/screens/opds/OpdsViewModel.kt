@@ -70,13 +70,21 @@ class OpdsViewModel(
 
     fun getSortedBooks(
         books: List<OpdsBook>,
-        option: CatalogSortOption
+        option: CatalogSortOption,
+        preserveDefaultOrder: Boolean = false
     ): List<OpdsBook> {
         val cats = books.filter { it.isCategory }
         val nonCats = books.filter { !it.isCategory }
 
         val sortedNonCats = when (option) {
-            CatalogSortOption.DEFAULT,
+            CatalogSortOption.DEFAULT -> if (preserveDefaultOrder) {
+                nonCats
+            } else {
+                nonCats.sortedWith(
+                    compareByDescending<OpdsBook> { it.downloadsCount }
+                        .thenBy { it.title.lowercase() }
+                )
+            }
             CatalogSortOption.POPULAR_DESC -> nonCats.sortedWith(
                 compareByDescending<OpdsBook> { it.downloadsCount }
                     .thenBy { it.title.lowercase() }
@@ -97,6 +105,63 @@ class OpdsViewModel(
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _isLoadingMore = MutableStateFlow(false)
+    val isLoadingMore: StateFlow<Boolean> = _isLoadingMore.asStateFlow()
+
+    fun loadMoreSearchResults() {
+        val currentState = _uiState.value as? OpdsUiState.Success ?: return
+        val res = currentState.searchResult ?: return
+        val nextUrl = res.nextPageUrl ?: return
+        if (_isLoadingMore.value) return
+
+        viewModelScope.launch {
+            _isLoadingMore.value = true
+            try {
+                OpdsService.fetchNextPage(nextUrl).onSuccess { (moreItems, newNextUrl) ->
+                    val existingIds = currentState.books.map { it.id }.toHashSet()
+                    val fresh = moreItems.filter { it.id !in existingIds }
+                    val updatedRes = when (_searchScope.value) {
+                        OpdsSearchType.SERIES -> {
+                            val merged = OpdsService.rankSearchItems(
+                                res.series + fresh.map { it.copy(isSeries = true, isCategory = true) },
+                                res.query,
+                                isCategory = true
+                            )
+                            res.copy(series = merged, nextPageUrl = newNextUrl)
+                        }
+                        OpdsSearchType.AUTHORS -> {
+                            val merged = OpdsService.rankSearchItems(
+                                res.authors + fresh.map { it.copy(isAuthorCategory = true, isCategory = true) },
+                                res.query,
+                                isCategory = true
+                            )
+                            res.copy(authors = merged, nextPageUrl = newNextUrl)
+                        }
+                        else -> {
+                            val freshBooks = fresh.filter { !it.isCategory }
+                            val merged = OpdsService.rankSearchItems(
+                                res.books + freshBooks,
+                                res.query,
+                                isCategory = false
+                            )
+                            res.copy(books = merged, nextPageUrl = newNextUrl)
+                        }
+                    }
+                    val flat = when (_searchScope.value) {
+                        OpdsSearchType.ALL -> updatedRes.books + updatedRes.series + updatedRes.authors
+                        OpdsSearchType.BOOKS -> updatedRes.books
+                        OpdsSearchType.SERIES -> updatedRes.series
+                        OpdsSearchType.AUTHORS -> updatedRes.authors
+                    }
+                    matchCatalogWithLibrary(flat)
+                    _uiState.value = currentState.copy(books = flat, searchResult = updatedRes)
+                }
+            } finally {
+                _isLoadingMore.value = false
+            }
+        }
+    }
 
     fun setSearchQuery(query: String) {
         _searchQuery.value = query

@@ -736,11 +736,12 @@ fun OpdsScreen(
                         } else {
                             val res = state.searchResult
                             val isAllSearch = res != null && searchScope == OpdsSearchType.ALL
+                            val isLoadingMore by viewModel.isLoadingMore.collectAsState()
                             val sortedSearchResultBooks = remember(res?.books, sortOption) {
-                                if (res != null) viewModel.getSortedBooks(res.books, sortOption) else emptyList()
+                                if (res != null) viewModel.getSortedBooks(res.books, sortOption, preserveDefaultOrder = true) else emptyList()
                             }
-                            val sortedStateBooks = remember(state.books, sortOption) {
-                                viewModel.getSortedBooks(state.books, sortOption)
+                            val sortedStateBooks = remember(state.books, sortOption, res) {
+                                viewModel.getSortedBooks(state.books, sortOption, preserveDefaultOrder = res != null)
                             }
 
                             LazyColumn(
@@ -928,6 +929,30 @@ fun OpdsScreen(
                                                     onOpenBook(b)
                                                 }
                                             )
+                                        }
+                                    }
+                                }
+
+                                if (res?.nextPageUrl != null) {
+                                    item(key = "load_more_search_results") {
+                                        OutlinedButton(
+                                            onClick = { viewModel.loadMoreSearchResults() },
+                                            enabled = !isLoadingMore,
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 8.dp)
+                                        ) {
+                                            if (isLoadingMore) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(16.dp),
+                                                    strokeWidth = 2.dp
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("Загружаем ещё…")
+                                            } else {
+                                                Text("Загрузить ещё результаты")
+                                            }
                                         }
                                     }
                                 }

@@ -1409,6 +1409,9 @@ fun ReaderScreen(
                 CharactersBottomSheet(
                     characters = bookCharacters,
                     bookTitle = currentBook.title,
+                    bookAuthor = currentBook.author,
+                    bookSeries = currentBook.series,
+                    chapters = chapters,
                     isDark = isThemeDark,
                     onSaveCharacter = { name, role, notes, existingId ->
                         viewModel.saveBookCharacter(name, role, notes, existingId)
