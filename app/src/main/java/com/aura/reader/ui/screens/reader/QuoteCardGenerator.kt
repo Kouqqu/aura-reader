@@ -172,7 +172,7 @@ object QuoteCardGenerator {
 
         // 3. Auto-fit quote text size
         val cleanQuote = quoteText.trim()
-        var textSize = when {
+        var quoteTextSize = when {
             cleanQuote.length < 90 -> if (isStory) 62f else 56f
             cleanQuote.length < 220 -> if (isStory) 50f else 44f
             cleanQuote.length < 420 -> if (isStory) 42f else 36f
@@ -187,15 +187,15 @@ object QuoteCardGenerator {
 
         var quoteLayout: StaticLayout
         while (true) {
-            quotePaint.textSize = textSize
+            quotePaint.textSize = quoteTextSize
             quoteLayout = StaticLayout.Builder
                 .obtain(cleanQuote, 0, cleanQuote.length, quotePaint, contentWidth)
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setLineSpacing(textSize * 0.28f, 1f)
+                .setLineSpacing(quoteTextSize * 0.28f, 1f)
                 .setIncludePad(false)
                 .build()
-            if (quoteLayout.height <= maxQuoteHeight || textSize <= 22f) break
-            textSize -= 2f
+            if (quoteLayout.height <= maxQuoteHeight || quoteTextSize <= 22f) break
+            quoteTextSize -= 2f
         }
 
         // Vertical centering of quote + footer block

@@ -154,7 +154,8 @@ object CharacterAutoDiscovery {
                 val dd = dt.nextElementSibling()?.takeIf { it.tagName() == "dd" }
                 val desc = cleanWikiText(dd?.text().orEmpty())
                 if (isValidCharacterName(name)) {
-                    found.add(DiscoveredCharacter(name = name, notes = desc.take(280)))
+                    val (role, notes) = extractRoleAndNotes(desc)
+                    found.add(DiscoveredCharacter(name = name, role = role, notes = notes))
                 }
             }
         }
@@ -166,7 +167,8 @@ object CharacterAutoDiscovery {
                 if (!isValidCharacterName(name)) continue
                 val p = h.nextElementSibling()?.takeIf { it.tagName() == "p" }
                 val desc = cleanWikiText(p?.text().orEmpty())
-                found.add(DiscoveredCharacter(name = name, notes = desc.take(280)))
+                val (role, notes) = extractRoleAndNotes(desc)
+                found.add(DiscoveredCharacter(name = name, role = role, notes = notes))
             }
         }
 
@@ -193,11 +195,58 @@ object CharacterAutoDiscovery {
 
         val cleanName = rawName.replace(Regex("""\s*\([^)]*\)\s*"""), " ").trim()
         if (!isValidCharacterName(cleanName)) return null
+        val (role, notes) = extractRoleAndNotes(rawDesc)
         return DiscoveredCharacter(
             name = cleanName,
-            role = "Из Википедии",
-            notes = rawDesc.take(300)
+            role = role,
+            notes = notes
         )
+    }
+
+    /**
+     * Splits a raw Wikipedia description into a concise role (first clause/sentence up to ~64 chars)
+     * and clean sentence-bounded notes without cutting mid-word.
+     */
+    private fun extractRoleAndNotes(rawDesc: String): Pair<String, String> {
+        val trimmed = rawDesc.trim()
+        if (trimmed.isEmpty()) return "" to ""
+
+        // Prefer splitting at first sentence boundary (. ! ?) if short enough to be a role
+        val firstPeriod = trimmed.indexOfFirst { it == '.' || it == '!' || it == '?' }
+        if (firstPeriod in 3..68) {
+            val role = trimmed.substring(0, firstPeriod).trim()
+                .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+            val rest = trimmed.substring(firstPeriod + 1).trim()
+            return role to trimCleanly(rest, 320)
+        }
+
+        // Otherwise split at first comma/semicolon if concise
+        val firstComma = trimmed.indexOfFirst { it == ',' || it == ';' }
+        if (firstComma in 3..52) {
+            val role = trimmed.substring(0, firstComma).trim()
+                .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+            val rest = trimmed.substring(firstComma + 1).trim()
+                .replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+            return role to trimCleanly(rest, 320)
+        }
+
+        // Fallback: no separate role, keep full clean notes
+        val capFirst = trimmed.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+        return "" to trimCleanly(capFirst, 320)
+    }
+
+    private fun trimCleanly(text: String, maxChars: Int): String {
+        if (text.length <= maxChars) return text
+        val slice = text.substring(0, maxChars)
+        // Try ending on a complete sentence
+        val lastSentence = slice.lastIndexOfAny(charArrayOf('.', '!', '?'))
+        if (lastSentence >= maxChars / 2) {
+            return slice.substring(0, lastSentence + 1).trim()
+        }
+        // Otherwise end on a word boundary with ellipsis
+        val lastSpace = slice.lastIndexOf(' ')
+        val cut = if (lastSpace > maxChars / 2) slice.substring(0, lastSpace) else slice
+        return cut.trimEnd(',', ';', ':', '-', '—', ' ') + "…"
     }
 
     private fun cleanWikiText(raw: String): String =
