@@ -834,7 +834,8 @@ private fun SearchGenresBottomSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .sheetTopClearance()
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         SyncBottomSheetSystemBars(isThemeDark = isDark)
         Column(

@@ -1662,6 +1662,17 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
   - Added colored OPDS home icons and Standard/Custom catalog toggle in the OPDS mirror dialog; hid "Skip" on the last onboarding slide and fixed bottom dot row height; added `bookCharacters`, `paragraphSpacingDp`, `horizontalMarginDp`, and `textAlign` to backup export & restore.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `compileDebugKotlin` passed (exit code 0).
 
+## 2.4.0-beta.35 (versionCode 258) — Sheet Top Inset Fix, Seamless Dominant Glow, iOS 26 Glass Switch & Vocabulary Redesign
+- **Bottom Sheets & Cover Glow (`LiquidGlass.kt`, `BookProfileBottomSheet.kt`, `TtsBottomSheet.kt`, all 15 `ModalBottomSheet`s):**
+  - Removed redundant internal top `contentWindowInsets` across all 15 sheets so the drag handle sits cleanly at the top edge.
+  - Overlaid custom drag handles directly on top of the cover ambient glow for a seamless top edge and prioritized `Palette.dominantSwatch` so light covers produce neutral glows.
+- **iOS 26 Liquid Glass Switch (`LiquidGlass.kt`):**
+  - Wrapped switch track in a local `hazeSource` and applied live `hazeBlur`, specular dome gradient, chromatic rim, and bouncy spring-mass physics (`dampingRatio = 0.62f`) to the held glass lens.
+- **Vocabulary, OPDS & Cleanup (`VocabularyBottomSheet.kt`, `AmbientSoundBottomSheet.kt`, `ReadingStatsBottomSheet.kt`, `OpdsScreen.kt`):**
+  - Redesigned `VocabularyBottomSheet` (segmented List/Practice header, borderless search, unified filter strip, cleaner word cards); removed `X` close buttons and Stats Close button; fixed OPDS custom URL expand animation.
+- **Verification:** `testDebugUnitTest` and `lintDebug` passed (exit code 0).
+
+
 
 
 

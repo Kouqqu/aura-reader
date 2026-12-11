@@ -118,11 +118,12 @@ fun TtsBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        dragHandle = null,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .sheetTopClearance()
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         SyncBottomSheetSystemBars()
         val isEInk = com.aura.reader.ui.theme.LocalEInkMode.current
@@ -136,12 +137,13 @@ fun TtsBottomSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(155.dp)
+                        .height(190.dp)
                         .background(
                             androidx.compose.ui.graphics.Brush.verticalGradient(
-                                colors = listOf(
-                                    coverAccent.copy(alpha = if (isDark) 0.22f else 0.13f),
-                                    Color.Transparent
+                                colorStops = arrayOf(
+                                    0.0f to coverAccent.copy(alpha = if (isDark) 0.24f else 0.15f),
+                                    0.55f to coverAccent.copy(alpha = if (isDark) 0.09f else 0.05f),
+                                    1.0f to Color.Transparent
                                 )
                             )
                         )
@@ -155,6 +157,21 @@ fun TtsBottomSheet(
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isDark) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f)
+                        )
+                )
+            }
             // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -191,10 +208,6 @@ fun TtsBottomSheet(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                }
-
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = strings.close)
                 }
             }
 

@@ -146,7 +146,8 @@ fun CoverSearchBottomSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 8.dp,
         modifier = Modifier
-            .sheetTopClearance()
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             modifier = Modifier

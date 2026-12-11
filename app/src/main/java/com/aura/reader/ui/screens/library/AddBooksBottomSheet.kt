@@ -111,7 +111,8 @@ fun AddBooksBottomSheet(
                 )
         } else {
             Modifier.sheetTopClearance()
-        }
+        },
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         if (isLiquidGlass) {
             // Liquid Glass Apple-style layout

@@ -124,7 +124,8 @@ fun BookmarksAndQuotesBottomSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .sheetTopClearance()
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         SyncBottomSheetSystemBars()
         Column(

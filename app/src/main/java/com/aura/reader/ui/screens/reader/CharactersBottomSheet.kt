@@ -219,7 +219,8 @@ fun CharactersBottomSheet(
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
         modifier = Modifier
-            .sheetTopClearance()
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             modifier = Modifier

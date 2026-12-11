@@ -204,11 +204,13 @@ fun BookProfileBottomSheet(
             }
         },
         sheetState = sheetState,
+        dragHandle = null,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = sheetBg,
         contentColor = sheetContentColor,
         modifier = Modifier
-            .sheetTopClearance()
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         val isEInk = com.aura.reader.ui.theme.LocalEInkMode.current
         val coverAccent = com.aura.reader.ui.components.rememberCoverAccentColor(
@@ -220,12 +222,13 @@ fun BookProfileBottomSheet(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(175.dp)
+                        .height(210.dp)
                         .background(
                             androidx.compose.ui.graphics.Brush.verticalGradient(
-                                colors = listOf(
-                                    coverAccent.copy(alpha = if (isDark) 0.22f else 0.13f),
-                                    Color.Transparent
+                                colorStops = arrayOf(
+                                    0.0f to coverAccent.copy(alpha = if (isDark) 0.24f else 0.15f),
+                                    0.55f to coverAccent.copy(alpha = if (isDark) 0.09f else 0.05f),
+                                    1.0f to Color.Transparent
                                 )
                             )
                         )
@@ -239,6 +242,22 @@ fun BookProfileBottomSheet(
                 .padding(bottom = 36.dp)
                 .animateContentSize()
         ) {
+            // Centered drag handle seamlessly overlaid on top of the cover glow
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isDark) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f)
+                        )
+                )
+            }
             if (!isEditMode) {
                 // ==========================================
                 // AURA READER BOOK PROFILE: VIEW MODE

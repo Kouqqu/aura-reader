@@ -123,7 +123,8 @@ fun ReadingStatsBottomSheet(
         containerColor = sheetBgColor,
         scrimColor = Color.Black.copy(alpha = 0.65f),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        modifier = Modifier.sheetTopClearance()
+        modifier = Modifier.sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             modifier = Modifier
@@ -425,22 +426,6 @@ fun ReadingStatsBottomSheet(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(strings.resetStatsTitle)
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Button(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Text(strings.close, fontWeight = FontWeight.SemiBold)
             }
         }
     }

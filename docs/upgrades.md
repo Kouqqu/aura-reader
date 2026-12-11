@@ -3,6 +3,12 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-11, release `2.4.0-beta.35` (`versionCode 258`).
+`2.4.0-beta.35` changed no dependencies:
+- Bottom sheet header & seamless cover glow (`BookProfileBottomSheet.kt`, `TtsBottomSheet.kt`, all 15 `ModalBottomSheet`s, `LiquidGlass.kt`): Set `contentWindowInsets = { WindowInsets(0, 0, 0, 0) }` on all 15 bottom sheets to eliminate empty top padding above the drag handle; overlaid the drag handle directly on top of the cover glow in Book Profile and TTS sheets for a seamless top edge; switched `rememberCoverAccentColor` to prioritize `dominantSwatch` over `vibrantSwatch`.
+- iOS 26 Liquid Glass switch physics (`LiquidGlass.kt`): Added local `hazeSource` on the switch track and real `hazeBlur` on the held translucent glass lens with specular dome sheen, chromatic rim, and bouncy spring-mass physics (`dampingRatio = 0.62f`).
+- Vocabulary redesign & sheet cleanup (`VocabularyBottomSheet.kt`, `AmbientSoundBottomSheet.kt`, `TtsBottomSheet.kt`, `ReadingStatsBottomSheet.kt`, `OpdsScreen.kt`): Redesigned Vocabulary with a segmented List/Flashcards header, borderless search bar, single combined filter strip, and cleaner word cards; removed redundant `X` close buttons and Stats bottom Close button; fixed OPDS custom URL field expand animation with `animateContentSize`.
+
 Last updated: 2026-12-11, release `2.4.0-beta.34` (`versionCode 257`).
 `2.4.0-beta.34` changed no dependencies:
 - Visual craft & design polish (`ExpressiveButtons.kt`, `LiquidGlass.kt`, `BookCards.kt`, `CurrentlyReadingHeroCard.kt`, `LibraryBanners.kt`, `LibraryScreen.kt`, `BookProfileBottomSheet.kt`, `ReadingStatsBottomSheet.kt`, `TtsBottomSheet.kt`, `ReaderScreen.kt`):

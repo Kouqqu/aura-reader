@@ -118,6 +118,7 @@ import com.aura.reader.data.model.AppDesignStyle
 import com.aura.reader.ui.theme.LocalAppStrings
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.glass.GlassStyle
@@ -263,10 +264,10 @@ fun rememberCoverAccentColor(
                     ?: return@withContext null
                 val palette = androidx.palette.graphics.Palette.from(bmp).maximumColorCount(12).generate()
                 bmp.recycle()
-                val rgb = palette.vibrantSwatch?.rgb
-                    ?: palette.lightVibrantSwatch?.rgb
-                    ?: palette.dominantSwatch?.rgb
+                val rgb = palette.dominantSwatch?.rgb
                     ?: palette.mutedSwatch?.rgb
+                    ?: palette.vibrantSwatch?.rgb
+                    ?: palette.lightVibrantSwatch?.rgb
                 rgb?.let { Color(it) }
             } catch (_: Throwable) {
                 null
@@ -1252,10 +1253,10 @@ fun LiquidGlassSwitch(
     val trackShape = RoundedCornerShape(percent = 50)
     val thumbShape = RoundedCornerShape(percent = 50)
 
-    val idleThumbWidth = 26.dp
+    val idleThumbWidth = 27.dp
     val idleThumbHeight = 22.dp
-    val heldThumbWidth = 38.dp
-    val heldThumbHeight = 32.dp
+    val heldThumbWidth = 39.dp
+    val heldThumbHeight = 33.dp
 
     val restingOffsetDp = if (checked) 10.dp else (-10).dp
 
@@ -1273,9 +1274,10 @@ fun LiquidGlassSwitch(
     val animatedOffsetDp by animateDpAsState(
         targetValue = targetOffsetDp,
         animationSpec = if (isDragging) {
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f)
+            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 700f)
         } else {
-            spring(dampingRatio = 0.78f, stiffness = 450f)
+            // iOS 26 liquid spring-mass inertia with subtle natural overshoot
+            spring(dampingRatio = 0.62f, stiffness = 360f)
         },
         label = "switchTravel"
     )
@@ -1283,9 +1285,11 @@ fun LiquidGlassSwitch(
     val isHolding = isPressed || isDragging
     val heldProgress by animateFloatAsState(
         targetValue = if (isHolding) 1.0f else 0.0f,
-        animationSpec = spring(dampingRatio = 0.75f, stiffness = 420f),
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 420f),
         label = "switchHeld"
     )
+
+    val trackHazeState = remember { HazeState() }
 
     val currentThumbWidthDp = androidx.compose.ui.unit.lerp(idleThumbWidth, heldThumbWidth, heldProgress)
     val currentThumbHeightDp = androidx.compose.ui.unit.lerp(idleThumbHeight, heldThumbHeight, heldProgress)
@@ -1361,18 +1365,25 @@ fun LiquidGlassSwitch(
             },
         contentAlignment = Alignment.Center
     ) {
-        // 1. The Track: clean capsule channel
+        // 1. The Track: clean capsule channel wrapped in local hazeSource so the glass lens refracts/blurs it
         Box(
             modifier = Modifier
-                .size(width = trackWidth, height = trackHeight)
-                .clip(trackShape)
-                .background(currentTrackColor)
-                .border(
-                    width = 0.5.dp,
-                    color = Color.White.copy(alpha = if (isDark) 0.15f else 0.25f),
-                    shape = trackShape
-                )
-        )
+                .fillMaxSize()
+                .hazeSource(trackHazeState),
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = trackWidth, height = trackHeight)
+                    .clip(trackShape)
+                    .background(currentTrackColor)
+                    .border(
+                        width = 0.5.dp,
+                        color = Color.White.copy(alpha = if (isDark) 0.14f else 0.28f),
+                        shape = trackShape
+                    )
+            )
+        }
 
         // 2. The Thumb: centered vertically, with horizontal offset from center
         Box(
@@ -1381,11 +1392,11 @@ fun LiquidGlassSwitch(
                 .offset(x = animatedOffsetDp)
                 .size(width = currentThumbWidthDp, height = currentThumbHeightDp)
                 .shadow(
-                    elevation = androidx.compose.ui.unit.lerp(3.dp, 8.dp, heldProgress),
+                    elevation = androidx.compose.ui.unit.lerp(3.dp, 10.dp, heldProgress),
                     shape = thumbShape,
                     clip = false,
-                    ambientColor = Color.Black.copy(alpha = androidx.compose.ui.util.lerp(0.20f, 0.35f, heldProgress)),
-                    spotColor = Color.Black.copy(alpha = androidx.compose.ui.util.lerp(0.25f, 0.40f, heldProgress))
+                    ambientColor = Color.Black.copy(alpha = androidx.compose.ui.util.lerp(0.18f, 0.34f, heldProgress)),
+                    spotColor = Color.Black.copy(alpha = androidx.compose.ui.util.lerp(0.24f, 0.42f, heldProgress))
                 )
                 .clip(thumbShape)
         ) {
@@ -1394,7 +1405,7 @@ fun LiquidGlassSwitch(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = 1.0f - heldProgress }
+                        .graphicsLayer { alpha = (1.0f - heldProgress).coerceIn(0f, 1f) }
                         .background(Color.White)
                         .border(
                             width = 0.5.dp,
@@ -1404,18 +1415,38 @@ fun LiquidGlassSwitch(
                 )
             }
 
-            // LAYER B: Held state - clean transparent lens
+            // LAYER B: Held state - iOS 26 translucent refractive glass lens with real track blur & specular rim
             if (heldProgress > 0.01f) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = heldProgress }
+                        .graphicsLayer { alpha = heldProgress.coerceIn(0f, 1f) }
+                        .clip(thumbShape)
+                        .hazeBlur(
+                            input = HazeInput.Sources(trackHazeState),
+                            style = HazeBlurStyle {
+                                blurRadius(6.dp)
+                                noiseFactor(0.01f)
+                            }
+                        )
                         .background(
-                            Color.White.copy(alpha = 0.08f)
+                            Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.White.copy(alpha = 0.42f),
+                                    0.45f to Color.White.copy(alpha = 0.08f),
+                                    1.0f to Color.White.copy(alpha = 0.22f)
+                                )
+                            )
                         )
                         .border(
-                            width = 0.6.dp,
-                            color = Color.White.copy(alpha = 0.40f),
+                            width = 1.1.dp,
+                            brush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.85f),
+                                    Color(0xFFA5F3FC).copy(alpha = 0.35f),
+                                    Color.White.copy(alpha = 0.55f)
+                                )
+                            ),
                             shape = thumbShape
                         )
                 )

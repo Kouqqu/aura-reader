@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.opds
+import androidx.compose.animation.animateContentSize
 import com.aura.reader.ui.components.sheetTopClearance
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -205,7 +206,14 @@ fun OpdsScreen(
             onDismissRequest = { showMirrorDialog = false },
             title = { Text(strings.opdsMirrorTitle, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(
+                            animationSpec = androidx.compose.animation.core.tween(durationMillis = 220)
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -234,7 +242,19 @@ fun OpdsScreen(
                         )
                     }
 
-                    AnimatedVisibility(visible = useCustomCatalog) {
+                    AnimatedVisibility(
+                        visible = useCustomCatalog,
+                        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) +
+                            androidx.compose.animation.expandVertically(
+                                animationSpec = androidx.compose.animation.core.tween(220),
+                                expandFrom = Alignment.Top
+                            ),
+                        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
+                            androidx.compose.animation.shrinkVertically(
+                                animationSpec = androidx.compose.animation.core.tween(180),
+                                shrinkTowards = Alignment.Top
+                            )
+                    ) {
                         OutlinedTextField(
                             value = mirrorInput,
                             onValueChange = { mirrorInput = it },
@@ -1517,7 +1537,8 @@ fun OpdsBookDetailsBottomSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 8.dp,
         modifier = Modifier
-            .sheetTopClearance()
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             modifier = Modifier

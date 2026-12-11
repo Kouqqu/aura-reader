@@ -91,7 +91,8 @@ fun AmbientSoundBottomSheet(
             )
         },
         modifier = Modifier
-            .sheetTopClearance()
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             modifier = Modifier
@@ -117,13 +118,6 @@ fun AmbientSoundBottomSheet(
                         text = strings.ambientSoundsSubtitle,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = strings.close,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

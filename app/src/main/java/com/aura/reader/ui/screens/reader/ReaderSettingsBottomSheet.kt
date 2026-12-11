@@ -341,7 +341,8 @@ fun ReaderSettingsBottomSheet(
         scrimColor = Color.Black.copy(alpha = if (isEInk) 0.15f else 0.25f),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .sheetTopClearance()
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         SyncBottomSheetSystemBars(isThemeDark = isThemeDark)
         var selectedTab by remember { mutableStateOf(0) }

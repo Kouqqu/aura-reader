@@ -1,4 +1,8 @@
 package com.aura.reader.ui.screens.library
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import com.aura.reader.ui.components.sheetTopClearance
 import androidx.compose.foundation.layout.displayCutoutPadding
 
@@ -178,7 +182,8 @@ fun VocabularyBottomSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .sheetTopClearance()
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         SyncBottomSheetSystemBars()
         Column(
@@ -196,63 +201,94 @@ fun VocabularyBottomSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "${strings.savedWordsTabTitle} (${savedWords.size})",
-                        style = MaterialTheme.typography.headlineSmall,
+                        text = strings.savedWordsTabTitle,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     if (savedWords.isNotEmpty()) {
                         Text(
-                            text = "На изучении: $learningCount  •  Изучено: $masteredCount",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = "Учу: $learningCount  •  Изучено: $masteredCount",
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
                 if (filteredWords.isNotEmpty()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(
-                            onClick = {
-                                val csv = buildString {
-                                    appendLine("Word\tDefinition\tBook\tContext")
-                                    filteredWords.forEach { w ->
-                                        val cleanWord = w.word.replace("\t", " ").replace("\n", " ")
-                                        val cleanDef = w.definition.replace("\t", " ").replace("\n", " ")
-                                        val cleanBook = w.bookTitle.replace("\t", " ")
-                                        val cleanCtx = w.contextText.replace("\t", " ").replace("\n", " ")
-                                        appendLine("$cleanWord\t$cleanDef\t$cleanBook\t$cleanCtx")
-                                    }
+                    IconButton(
+                        onClick = {
+                            val csv = buildString {
+                                appendLine("Word\tDefinition\tBook\tContext")
+                                filteredWords.forEach { w ->
+                                    val cleanWord = w.word.replace("\t", " ").replace("\n", " ")
+                                    val cleanDef = w.definition.replace("\t", " ").replace("\n", " ")
+                                    val cleanBook = w.bookTitle.replace("\t", " ")
+                                    val cleanCtx = w.contextText.replace("\t", " ").replace("\n", " ")
+                                    appendLine("$cleanWord\t$cleanDef\t$cleanBook\t$cleanCtx")
                                 }
-                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_SUBJECT, "Aura Reader — Словарь")
-                                    putExtra(Intent.EXTRA_TEXT, csv)
-                                }
-                                context.startActivity(Intent.createChooser(sendIntent, "Экспорт словаря"))
                             }
-                        ) {
-                            Icon(Icons.Rounded.Share, contentDescription = "Экспорт")
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_SUBJECT, "Aura Reader — Словарь")
+                                putExtra(Intent.EXTRA_TEXT, csv)
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, "Экспорт словаря"))
                         }
-                        FilterChip(
-                            selected = isFlashcardMode,
-                            onClick = {
-                                isFlashcardMode = !isFlashcardMode
-                                flashcardIndex = 0
-                                flashcardRevealed = false
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Rounded.School,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            label = { Text(if (isFlashcardMode) "Список" else "Тренировка") }
+                    ) {
+                        Icon(
+                            Icons.Rounded.Share,
+                            contentDescription = "Экспорт",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            if (savedWords.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(12.dp))
+                // Sleek 2-tab segmented switcher: Список / Тренировка
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        listOf(false to "Список", true to "Тренировка").forEach { (mode, label) ->
+                            val selected = isFlashcardMode == mode
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(11.dp))
+                                    .background(
+                                        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                                    )
+                                    .clickable {
+                                        if (isFlashcardMode != mode) {
+                                            isFlashcardMode = mode
+                                            flashcardIndex = 0
+                                            flashcardRevealed = false
+                                        }
+                                    }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             if (isFlashcardMode && filteredWords.isNotEmpty()) {
                 val deck = remember(filteredWords) {
@@ -397,26 +433,42 @@ fun VocabularyBottomSheet(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
                     placeholder = { Text("Поиск слова или книги...") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
                             IconButton(onClick = { searchQuery = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = null)
+                                Icon(Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                             }
                         }
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                // Single clean horizontal row combining status chips and optional book picker
+                var bookMenuExpanded by remember { mutableStateOf(false) }
+                val selectedBookLabel = remember(selectedBookId, bookGroups, savedWords.size) {
+                    if (selectedBookId == null) {
+                        "Все книги"
+                    } else {
+                        bookGroups.firstOrNull { it.first == selectedBookId }?.second ?: "Все книги"
+                    }
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     FilterChip(
                         selected = filterMode == VocabFilterMode.ALL,
@@ -428,7 +480,7 @@ fun VocabularyBottomSheet(
                         onClick = {
                             filterMode = if (filterMode == VocabFilterMode.LEARNING) VocabFilterMode.ALL else VocabFilterMode.LEARNING
                         },
-                        label = { Text("На изучении ($learningCount)") }
+                        label = { Text("Учу ($learningCount)") }
                     )
                     FilterChip(
                         selected = filterMode == VocabFilterMode.MASTERED,
@@ -437,77 +489,65 @@ fun VocabularyBottomSheet(
                         },
                         label = { Text("Изучено ($masteredCount)") }
                     )
-                }
-
-                if (bookGroups.isNotEmpty()) {
-                    var bookMenuExpanded by remember { mutableStateOf(false) }
-                    val selectedBookLabel = remember(selectedBookId, bookGroups, savedWords.size) {
-                        if (selectedBookId == null) {
-                            "Все книги (${savedWords.size})"
-                        } else {
-                            val match = bookGroups.firstOrNull { it.first == selectedBookId }
-                            if (match != null) "${match.second} (${match.third})" else "Все книги"
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Box {
-                        FilterChip(
-                            selected = selectedBookId != null,
-                            onClick = { bookMenuExpanded = true },
-                            leadingIcon = {
-                                Icon(
-                                    Icons.Rounded.AutoStories,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            },
-                            trailingIcon = {
-                                Icon(
-                                    Icons.Rounded.ArrowDropDown,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = selectedBookLabel,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        )
-                        DropdownMenu(
-                            expanded = bookMenuExpanded,
-                            onDismissRequest = { bookMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Все книги (${savedWords.size})") },
-                                trailingIcon = if (selectedBookId == null) {
-                                    { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                                } else null,
-                                onClick = {
-                                    selectedBookId = null
-                                    bookMenuExpanded = false
+                    if (bookGroups.isNotEmpty()) {
+                        Box {
+                            FilterChip(
+                                selected = selectedBookId != null,
+                                onClick = { bookMenuExpanded = true },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Rounded.AutoStories,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                },
+                                trailingIcon = {
+                                    Icon(
+                                        Icons.Rounded.ArrowDropDown,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = selectedBookLabel,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             )
-                            bookGroups.forEach { (bId, title, count) ->
+                            DropdownMenu(
+                                expanded = bookMenuExpanded,
+                                onDismissRequest = { bookMenuExpanded = false }
+                            ) {
                                 DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            text = "$title ($count)",
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    trailingIcon = if (selectedBookId == bId) {
+                                    text = { Text("Все книги (${savedWords.size})") },
+                                    trailingIcon = if (selectedBookId == null) {
                                         { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
                                     } else null,
                                     onClick = {
-                                        selectedBookId = bId
+                                        selectedBookId = null
                                         bookMenuExpanded = false
                                     }
                                 )
+                                bookGroups.forEach { (bId, title, count) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = "$title ($count)",
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        },
+                                        trailingIcon = if (selectedBookId == bId) {
+                                            { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                                        } else null,
+                                        onClick = {
+                                            selectedBookId = bId
+                                            bookMenuExpanded = false
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
@@ -543,13 +583,12 @@ fun VocabularyBottomSheet(
                     ) {
                         items(filteredWords, key = { it.id }) { item ->
                             val hasBook = item.bookId.isNotBlank() && books.any { it.id == item.bookId }
-                            Card(
-                                shape = RoundedCornerShape(16.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
-                                ),
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .clip(RoundedCornerShape(18.dp))
                                     .clickable(enabled = hasBook) {
                                         onOpenBookAtWord(item)
                                         onDismiss()
@@ -558,7 +597,7 @@ fun VocabularyBottomSheet(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(14.dp)
+                                        .padding(horizontal = 16.dp, vertical = 14.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
@@ -569,13 +608,16 @@ fun VocabularyBottomSheet(
                                             text = item.word,
                                             style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (item.isMastered) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
+                                            color = if (item.isMastered) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
                                             IconButton(
                                                 onClick = { speakWord(item.word) },
-                                                modifier = Modifier.size(30.dp)
+                                                modifier = Modifier.size(32.dp)
                                             ) {
                                                 Icon(
                                                     Icons.AutoMirrored.Rounded.VolumeUp,
@@ -586,41 +628,13 @@ fun VocabularyBottomSheet(
                                             }
                                             IconButton(
                                                 onClick = { onToggleMastered(item.id) },
-                                                modifier = Modifier.size(30.dp)
+                                                modifier = Modifier.size(32.dp)
                                             ) {
                                                 Icon(
                                                     if (item.isMastered) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                                                     contentDescription = "Изучено",
-                                                    tint = if (item.isMastered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                                    tint = if (item.isMastered) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.7f),
                                                     modifier = Modifier.size(18.dp)
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = {
-                                                    clipboardManager.setText(AnnotatedString("${item.word}: ${item.definition}"))
-                                                    Toast.makeText(context, strings.wordCopied, Toast.LENGTH_SHORT).show()
-                                                },
-                                                modifier = Modifier.size(30.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Rounded.ContentCopy,
-                                                    contentDescription = strings.copyWordDefinition,
-                                                    tint = MaterialTheme.colorScheme.outline,
-                                                    modifier = Modifier.size(17.dp)
-                                                )
-                                            }
-                                            IconButton(
-                                                onClick = {
-                                                    onDeleteWord(item.id)
-                                                    Toast.makeText(context, strings.savedWordDeleted, Toast.LENGTH_SHORT).show()
-                                                },
-                                                modifier = Modifier.size(30.dp)
-                                            ) {
-                                                Icon(
-                                                    Icons.Rounded.Delete,
-                                                    contentDescription = strings.delete,
-                                                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.7f),
-                                                    modifier = Modifier.size(17.dp)
                                                 )
                                             }
                                         }
@@ -630,44 +644,95 @@ fun VocabularyBottomSheet(
                                     Text(
                                         text = item.definition,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f)
                                     )
 
                                     if (item.contextText.isNotBlank()) {
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Text(
-                                            text = "«${item.contextText}»",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontStyle = FontStyle.Italic,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Spacer(modifier = Modifier.height(8.dp))
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.Top
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .padding(top = 2.dp, end = 8.dp)
+                                                    .width(2.5.dp)
+                                                    .height(28.dp)
+                                                    .clip(CircleShape)
+                                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
+                                            )
+                                            Text(
+                                                text = "«${item.contextText}»",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontStyle = FontStyle.Italic,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
                                     }
 
-                                    if (item.bookTitle.isNotBlank()) {
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
-                                        ) {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (item.bookTitle.isNotBlank()) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                                verticalAlignment = Alignment.CenterVertically
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                modifier = Modifier.weight(1f, fill = false)
                                             ) {
                                                 Icon(
                                                     Icons.Rounded.AutoStories,
                                                     contentDescription = null,
-                                                    modifier = Modifier.size(12.dp),
-                                                    tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                                    modifier = Modifier.size(13.dp),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
                                                 )
-                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Spacer(modifier = Modifier.width(5.dp))
                                                 Text(
                                                     text = item.bookTitle,
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        } else {
+                                            Spacer(modifier = Modifier.width(1.dp))
+                                        }
+
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                        ) {
+                                            IconButton(
+                                                onClick = {
+                                                    clipboardManager.setText(AnnotatedString("${item.word}: ${item.definition}"))
+                                                    Toast.makeText(context, strings.wordCopied, Toast.LENGTH_SHORT).show()
+                                                },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.ContentCopy,
+                                                    contentDescription = strings.copyWordDefinition,
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    onDeleteWord(item.id)
+                                                    Toast.makeText(context, strings.savedWordDeleted, Toast.LENGTH_SHORT).show()
+                                                },
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.Delete,
+                                                    contentDescription = strings.delete,
+                                                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.65f),
+                                                    modifier = Modifier.size(15.dp)
                                                 )
                                             }
                                         }
