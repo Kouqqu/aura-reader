@@ -3,6 +3,14 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-11, release `2.4.0-beta.33` (`versionCode 256`).
+`2.4.0-beta.33` changed no dependencies:
+- TTS auto-turn, full-page dimming & live speed (`ChapterPagingView.kt`, `ChapterContentView.kt`, `ReaderBlocks.kt`, `BookTtsService.kt`): Fixed TTS auto-page turning by keying `LaunchedEffect` on the resolved target spread and checking chunk bounds; softly dimmed all upcoming unspoken paragraphs/chunks on the page; applied TTS speed changes live via `MediaPlayer.playbackParams` without restarting the current paragraph.
+- Smooth reader tabs & unified bottom sheets (`ReaderSettingsBottomSheet.kt`, all 15 `ModalBottomSheet`s): Added sliding tab indicator and `AnimatedContent` transitions in reader settings; unified all 15 bottom sheets across the app to `skipPartiallyExpanded = false` with `statusBarsPadding().displayCutoutPadding().padding(top = 12.dp)` so sheets open at half-height and stop cleanly below the camera cutout.
+- Markdown release notes (`MarkdownReleaseNotes.kt`, `LibraryDialogs.kt`): Added GitHub-style Markdown rendering (headings, lists, bold/italic/code, clickable links) in the update dialog.
+- Settings, OPDS & dead code cleanup (`SettingsSections.kt`, `SettingsComponents.kt`, `LibraryScreen.kt`, `OpdsScreen.kt`, `.github/workflows/build-apk.yml`): Removed duplicate Reading Speed & Custom OPDS rows from General Settings; exposed OPDS mirror settings button directly in `OpdsScreen` top bar; replaced OPDS home emojis with Material icons, wired list `onCancelDownload`, and added a search submit button; removed dead `SettingsBottomSheet.kt` (−544 lines); added Robolectric `~/.m2` cache in CI.
+- Complete 7-language i18n (`AppStrings.kt`, `ReaderSettingsBottomSheet.kt`, `AmbientSoundBottomSheet.kt`): Completed all missing overrides across Ukrainian, Belarusian, Polish, Czech (26 keys each) and Hebrew (152 keys), localized new reader tabs/layout/sleep timer strings, and polished Russian copy.
+
 Last updated: 2026-12-11, release `2.4.0-beta.32` (`versionCode 255`).
 `2.4.0-beta.32` changed no dependencies:
 - Frame-synced TTS playback & smooth word-by-word highlight (`BookTtsService.kt`, `ReaderBlocks.kt`, `ChapterContentView.kt`, `ChapterPagingView.kt`): Switched TTS to per-paragraph WAV synthesis (`synthesizeToFile`) with next-paragraph prefetch and `MediaPlayer` playback synced to `onRangeStart` `frame` offsets (with duration-calibrated fallback and in-place pause/resume). Replaced the flat word highlight box with a 60fps smooth left-to-right feathered brightness wave (Oto Music style).

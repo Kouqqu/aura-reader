@@ -1641,6 +1641,19 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
   - Replaced bottom dock with `MultiSelectBar` in selection mode, switched custom collection deletion to long-press, and replaced `🔥` emoji with `Icons.Rounded.LocalFireDepartment`.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` all passed (exit code 0).
 
+## 2.4.0-beta.33 (versionCode 256) — TTS Auto-Turn & Live Speed, Markdown Update Notes, Unified Sheets & Full 7-Language i18n
+- **TTS & Reader (`BookTtsService.kt`, `ChapterPagingView.kt`, `ChapterContentView.kt`, `ReaderBlocks.kt`, `ReaderSettingsBottomSheet.kt`):**
+  - Fixed paged TTS auto-turn cancellation and multi-page paragraph chunk matching; dimmed all upcoming unspoken blocks; implemented live `MediaPlayer.playbackParams` speed updates without restarting the active paragraph.
+  - Added animated sliding tab indicator and `AnimatedContent` transitions to the 3-tab reader settings sheet.
+- **Update Dialog & Bottom Sheets (`MarkdownReleaseNotes.kt`, `LibraryDialogs.kt`, all 15 `ModalBottomSheet`s):**
+  - Added Markdown rendering for GitHub release changelogs in the update dialog.
+  - Standardized all 15 `ModalBottomSheet` instances to `skipPartiallyExpanded = false` with `statusBarsPadding().displayCutoutPadding().padding(top = 12.dp)`.
+- **Settings, OPDS, i18n & CI (`SettingsSections.kt`, `SettingsComponents.kt`, `OpdsScreen.kt`, `AppStrings.kt`, `.github/workflows/build-apk.yml`):**
+  - Moved custom OPDS access to the `OpdsScreen` top bar, removed duplicate Reading Speed from General Settings, deleted dead `SettingsBottomSheet.kt`, swapped OPDS home emojis for Material icons, wired `onCancelDownload` in lists, added search submit button, and cached `~/.m2/repository/org/robolectric` in CI.
+  - Filled 100% of missing keys in `AppStrings.kt` across all 7 languages (0 missing overrides in EN/UK/BE/PL/CS/HE) and localized reader settings tabs/layout and sleep timer strings.
+- **Verification:** `testDebugUnitTest` and `lintDebug` passed (exit code 0).
+
+
 
 
 

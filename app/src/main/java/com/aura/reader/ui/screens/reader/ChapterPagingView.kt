@@ -360,25 +360,53 @@ fun ChapterPagingView(
             }
         }
 
-        // Auto-turn page as TTS voice narration progresses
-        LaunchedEffect(ttsState.currentOriginalBlockIndex, ttsState.currentWordStart, isTtsHighlightActive) {
-            if (isTtsHighlightActive && ttsState.currentOriginalBlockIndex >= 0) {
-                val targetPageIdx = pages.indexOfFirst { page ->
-                    page.any { (origIdx, blk) ->
-                        origIdx == ttsState.currentOriginalBlockIndex &&
-                        (ttsState.currentWordStart < 0 || ttsState.currentWordStart >= blk.sourceTextOffset)
+        // Auto-turn page as TTS voice narration progresses.
+        // Key LaunchedEffect ONLY on the resolved targetPagerSpread (not every currentWordStart),
+        // otherwise every new spoken word (~250ms) cancels animateScrollToPage mid-flight.
+        val ttsTargetPagerSpread = remember(
+            pages,
+            ttsState.currentOriginalBlockIndex,
+            ttsState.currentWordStart,
+            isTtsHighlightActive,
+            isTwoColumn,
+            prevPageOffset,
+            contentSpreadsCount
+        ) {
+            if (!isTtsHighlightActive || ttsState.currentOriginalBlockIndex < 0) {
+                -1
+            } else {
+                val wordStart = ttsState.currentWordStart
+                val targetPageIdx = if (wordStart >= 0) {
+                    val exactIdx = pages.indexOfFirst { page ->
+                        page.any { (origIdx, blk) ->
+                            origIdx == ttsState.currentOriginalBlockIndex &&
+                                wordStart in blk.sourceTextOffset until (blk.sourceTextOffset + blk.text.length)
+                        }
+                    }
+                    if (exactIdx >= 0) exactIdx else pages.indexOfLast { page ->
+                        page.any { (origIdx, blk) ->
+                            origIdx == ttsState.currentOriginalBlockIndex && wordStart >= blk.sourceTextOffset
+                        }
+                    }
+                } else {
+                    pages.indexOfFirst { page ->
+                        page.any { (origIdx, _) -> origIdx == ttsState.currentOriginalBlockIndex }
                     }
                 }
                 if (targetPageIdx >= 0) {
                     val targetSpread = if (isTwoColumn) targetPageIdx / 2 else targetPageIdx
-                    val targetPagerSpread = prevPageOffset + targetSpread
-                    if (targetPagerSpread != pagerState.currentPage && targetPagerSpread in prevPageOffset until (prevPageOffset + contentSpreadsCount)) {
-                        if (settings.pageAnimation == PageTurnAnimation.INSTANT) {
-                            pagerState.scrollToPage(targetPagerSpread)
-                        } else {
-                            pagerState.animateScrollToPage(targetPagerSpread)
-                        }
-                    }
+                    val spread = prevPageOffset + targetSpread
+                    if (spread in prevPageOffset until (prevPageOffset + contentSpreadsCount)) spread else -1
+                } else -1
+            }
+        }
+
+        LaunchedEffect(ttsTargetPagerSpread, isTtsHighlightActive) {
+            if (isTtsHighlightActive && ttsTargetPagerSpread >= 0 && ttsTargetPagerSpread != pagerState.currentPage) {
+                if (settings.pageAnimation == PageTurnAnimation.INSTANT) {
+                    pagerState.scrollToPage(ttsTargetPagerSpread)
+                } else {
+                    pagerState.animateScrollToPage(ttsTargetPagerSpread)
                 }
             }
         }
@@ -594,12 +622,16 @@ fun ChapterPagingView(
                                         verticalArrangement = Arrangement.Top
                                     ) {
                                         for ((originalIndex, block) in leftPageBlocks) {
-                                            val isSpeaking = isTtsHighlightActive && (originalIndex == ttsState.currentOriginalBlockIndex)
+                                            val ttsHighlightOn = isTtsHighlightActive && ttsState.isWordHighlightEnabled && ttsState.currentOriginalBlockIndex >= 0
+                                            val isSpeaking = ttsHighlightOn && (originalIndex == ttsState.currentOriginalBlockIndex)
                                             val blockOffset = block.sourceTextOffset
-                                            val highlightWords = isSpeaking && ttsState.isWordHighlightEnabled
-                                            val adjustedStart = if (highlightWords && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
-                                            val adjustedEnd = if (highlightWords && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
-                                            val isWordInChunk = highlightWords && adjustedStart in 0 until block.text.length
+                                            val adjustedStart = if (isSpeaking && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
+                                            val adjustedEnd = if (isSpeaking && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
+                                            val isWordInChunk = isSpeaking && adjustedStart in 0 until block.text.length
+                                            val isUpcomingChunk = ttsHighlightOn && (
+                                                originalIndex > ttsState.currentOriginalBlockIndex ||
+                                                    (isSpeaking && (ttsState.currentWordStart < 0 || ttsState.currentWordStart < blockOffset))
+                                                )
                                             RenderBlock(
                                                 block = block,
                                                 settings = settings,
@@ -611,6 +643,7 @@ fun ChapterPagingView(
                                                 ttsWordEnd = if (isWordInChunk) adjustedEnd else -1,
                                                 ttsWordProgress = if (isWordInChunk) ttsState.currentWordProgress else 0f,
                                                 ttsSpokenWord = if (isWordInChunk) ttsState.currentSpokenWord else "",
+                                                ttsDimWholeBlock = isUpcomingChunk,
                                                 onFootnoteClick = onFootnoteClick,
                                                 onNavigateToChapter = { ch, blk -> onFootnoteClick("", "nav:$ch:$blk") },
                                                 onToggleControls = onToggleControls,
@@ -637,12 +670,16 @@ fun ChapterPagingView(
                                         verticalArrangement = Arrangement.Top
                                     ) {
                                         for ((originalIndex, block) in rightPageBlocks) {
-                                            val isSpeaking = isTtsHighlightActive && (originalIndex == ttsState.currentOriginalBlockIndex)
+                                            val ttsHighlightOn = isTtsHighlightActive && ttsState.isWordHighlightEnabled && ttsState.currentOriginalBlockIndex >= 0
+                                            val isSpeaking = ttsHighlightOn && (originalIndex == ttsState.currentOriginalBlockIndex)
                                             val blockOffset = block.sourceTextOffset
-                                            val highlightWords = isSpeaking && ttsState.isWordHighlightEnabled
-                                            val adjustedStart = if (highlightWords && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
-                                            val adjustedEnd = if (highlightWords && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
-                                            val isWordInChunk = highlightWords && adjustedStart in 0 until block.text.length
+                                            val adjustedStart = if (isSpeaking && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
+                                            val adjustedEnd = if (isSpeaking && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
+                                            val isWordInChunk = isSpeaking && adjustedStart in 0 until block.text.length
+                                            val isUpcomingChunk = ttsHighlightOn && (
+                                                originalIndex > ttsState.currentOriginalBlockIndex ||
+                                                    (isSpeaking && (ttsState.currentWordStart < 0 || ttsState.currentWordStart < blockOffset))
+                                                )
                                             RenderBlock(
                                                 block = block,
                                                 settings = settings,
@@ -654,6 +691,7 @@ fun ChapterPagingView(
                                                 ttsWordEnd = if (isWordInChunk) adjustedEnd else -1,
                                                 ttsWordProgress = if (isWordInChunk) ttsState.currentWordProgress else 0f,
                                                 ttsSpokenWord = if (isWordInChunk) ttsState.currentSpokenWord else "",
+                                                ttsDimWholeBlock = isUpcomingChunk,
                                                 onFootnoteClick = onFootnoteClick,
                                                 onNavigateToChapter = { ch, blk -> onFootnoteClick("", "nav:$ch:$blk") },
                                                 onToggleControls = onToggleControls,
@@ -689,12 +727,16 @@ fun ChapterPagingView(
                                     verticalArrangement = if (isSingleImagePage) Arrangement.Center else Arrangement.Top
                                 ) {
                                     for ((originalIndex, block) in pageBlocks) {
-                                        val isSpeaking = isTtsHighlightActive && (originalIndex == ttsState.currentOriginalBlockIndex)
+                                        val ttsHighlightOn = isTtsHighlightActive && ttsState.isWordHighlightEnabled && ttsState.currentOriginalBlockIndex >= 0
+                                        val isSpeaking = ttsHighlightOn && (originalIndex == ttsState.currentOriginalBlockIndex)
                                         val blockOffset = block.sourceTextOffset
-                                        val highlightWords = isSpeaking && ttsState.isWordHighlightEnabled
-                                        val adjustedStart = if (highlightWords && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
-                                        val adjustedEnd = if (highlightWords && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
-                                        val isWordInChunk = highlightWords && adjustedStart in 0 until block.text.length
+                                        val adjustedStart = if (isSpeaking && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
+                                        val adjustedEnd = if (isSpeaking && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
+                                        val isWordInChunk = isSpeaking && adjustedStart in 0 until block.text.length
+                                        val isUpcomingChunk = ttsHighlightOn && (
+                                            originalIndex > ttsState.currentOriginalBlockIndex ||
+                                                (isSpeaking && (ttsState.currentWordStart < 0 || ttsState.currentWordStart < blockOffset))
+                                            )
                                         RenderBlock(
                                             block = block,
                                             settings = settings,
@@ -706,6 +748,7 @@ fun ChapterPagingView(
                                             ttsWordEnd = if (isWordInChunk) adjustedEnd else -1,
                                             ttsWordProgress = if (isWordInChunk) ttsState.currentWordProgress else 0f,
                                             ttsSpokenWord = if (isWordInChunk) ttsState.currentSpokenWord else "",
+                                            ttsDimWholeBlock = isUpcomingChunk,
                                             onFootnoteClick = onFootnoteClick,
                                             onNavigateToChapter = { ch, blk -> onFootnoteClick("", "nav:$ch:$blk") },
                                             onToggleControls = onToggleControls,

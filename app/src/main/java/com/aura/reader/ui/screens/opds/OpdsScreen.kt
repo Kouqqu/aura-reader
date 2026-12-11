@@ -1,4 +1,6 @@
 package com.aura.reader.ui.screens.opds
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 
 import com.aura.reader.ui.components.ParallaxCoverViewer
 import com.aura.reader.ui.components.liquidGlassMenuAppearance
@@ -54,6 +56,8 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.AutoStories
@@ -298,14 +302,12 @@ fun OpdsScreen(
                     }
                 },
                 actions = {
-                    if (customOpdsEnabled) {
-                        IconButton(onClick = { showMirrorDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Dns,
-                                contentDescription = strings.opdsMirrorTitle,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                    IconButton(onClick = { showMirrorDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Dns,
+                            contentDescription = strings.opdsMirrorTitle,
+                            tint = if (customOpdsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -345,15 +347,27 @@ fun OpdsScreen(
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = {
-                            focusManager.clearFocus()
-                            viewModel.clearSearchAndReturnHome()
-                        }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Clear,
-                                contentDescription = strings.clear,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                focusManager.clearFocus()
+                                viewModel.clearSearchAndReturnHome()
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Clear,
+                                    contentDescription = strings.clear,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = {
+                                focusManager.clearFocus()
+                                viewModel.search()
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = strings.search,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 },
@@ -955,6 +969,9 @@ fun OpdsScreen(
                                                 },
                                                 onOpenBook = { b ->
                                                     onOpenBook(b)
+                                                },
+                                                onCancelDownload = {
+                                                    viewModel.cancelDownload(book.id)
                                                 }
                                             )
                                         }
@@ -994,6 +1011,9 @@ fun OpdsScreen(
                                                 },
                                                 onOpenBook = { b ->
                                                     onOpenBook(b)
+                                                },
+                                                onCancelDownload = {
+                                                    viewModel.cancelDownload(book.id)
                                                 }
                                             )
                                         }
@@ -1454,14 +1474,18 @@ fun OpdsBookDetailsBottomSheet(
     onOpenBook: (Book) -> Unit,
     onCancelDownload: (() -> Unit)? = null
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val strings = LocalAppStrings.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 8.dp
+        tonalElevation = 8.dp,
+        modifier = Modifier
+            .statusBarsPadding()
+            .displayCutoutPadding()
+            .padding(top = 12.dp)
     ) {
         Column(
             modifier = Modifier
@@ -1853,28 +1877,28 @@ fun OpdsHomeView(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OpdsHomeCategoryCard(
-                    emoji = "🔥",
+                    icon = Icons.Rounded.LocalFireDepartment,
                     title = strings.catNew,
                     subtitle = strings.catNewSubtitle,
                     onClick = { onSelectCategory("/opds/new", strings.catNew) }
                 )
 
                 OpdsHomeCategoryCard(
-                    emoji = "⭐",
+                    icon = Icons.Rounded.Star,
                     title = strings.catPopular,
                     subtitle = strings.catPopularSubtitle,
                     onClick = { onSelectCategory("/opds/pop", strings.catPopular) }
                 )
 
                 OpdsHomeCategoryCard(
-                    emoji = "👤",
+                    icon = Icons.Rounded.Person,
                     title = strings.catAuthors,
                     subtitle = strings.catAuthorsSubtitle,
                     onClick = { onSelectCategory("/opds/authorsindex", strings.catAuthors) }
                 )
 
                 OpdsHomeCategoryCard(
-                    emoji = "🏷️",
+                    icon = Icons.Rounded.LocalOffer,
                     title = strings.catGenres,
                     subtitle = strings.catGenresSubtitle,
                     onClick = { onSelectCategory("/opds/genres", strings.catGenres) }
@@ -1887,7 +1911,7 @@ fun OpdsHomeView(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OpdsHomeCategoryCard(
-                    emoji = "📚",
+                    icon = Icons.AutoMirrored.Rounded.MenuBook,
                     title = strings.customOpdsOpenRoot,
                     subtitle = baseUrl,
                     onClick = onOpenRootCatalog
@@ -1901,7 +1925,7 @@ fun OpdsHomeView(
 
 @Composable
 fun OpdsHomeCategoryCard(
-    emoji: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit
@@ -1921,11 +1945,21 @@ fun OpdsHomeCategoryCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = emoji,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(end = 14.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .padding(end = 14.dp)
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(

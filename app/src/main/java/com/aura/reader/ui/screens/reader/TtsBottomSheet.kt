@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.reader
+import androidx.compose.foundation.layout.displayCutoutPadding
 
 import androidx.compose.foundation.layout.statusBarsPadding
 import com.aura.reader.ui.components.SyncBottomSheetSystemBars
@@ -108,7 +109,7 @@ fun TtsBottomSheet(
     onToggleWordHighlight: (Boolean) -> Unit = {},
     isGlass: Boolean = false
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val strings = LocalAppStrings.current
     var isVoiceDropdownExpanded by remember { mutableStateOf(false) }
 
@@ -120,7 +121,8 @@ fun TtsBottomSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
             .statusBarsPadding()
-            .padding(top = 24.dp)
+            .displayCutoutPadding()
+            .padding(top = 12.dp)
     ) {
         SyncBottomSheetSystemBars()
         Column(

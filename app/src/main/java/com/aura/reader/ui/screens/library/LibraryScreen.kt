@@ -135,7 +135,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
-import com.aura.reader.ui.screens.settings.SettingsBottomSheet
 import com.aura.reader.ui.screens.reader.ReaderSettingsBottomSheet
 import androidx.compose.animation.core.FastOutSlowInEasing
 import com.aura.reader.ui.theme.LocalAppStrings
@@ -328,7 +327,6 @@ fun LibraryScreen(
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     var showAddBooksSheet by remember { mutableStateOf(false) }
-    var showSettingsSheet by remember { mutableStateOf(false) }
 
     val pageAnimationSpec = spring<Float>(
         dampingRatio = Spring.DampingRatioNoBouncy,
@@ -388,19 +386,10 @@ fun LibraryScreen(
         showAddBooksSheet = false
     }
 
-    BackHandler(enabled = !isGlass && showSettingsSheet) {
-        showSettingsSheet = false
-    }
-
     BackHandler(enabled = pagerState.currentPage != 0 && !showAddBooksSheet && !isReorderMode) {
         smoothScrollToPage(0)
     }
 
-    LaunchedEffect(isGlass) {
-        if (showSettingsSheet) {
-            showSettingsSheet = false
-        }
-    }
     var showReaderThemeSheet by remember { mutableStateOf(false) }
     var bookToDelete by remember { mutableStateOf<Book?>(null) }
     var inspectingCoverBook by remember { mutableStateOf<Book?>(null) }
@@ -2002,45 +1991,6 @@ fun LibraryScreen(
         onSaveBookPlacement = { id, cols, shelf, fav -> viewModel.updateBookPlacement(id, cols, shelf, fav) },
         onNewCollectionRequested = { showNewCollectionDialog = true }
     )
-
-    if (!isGlass && showSettingsSheet) {
-        SettingsBottomSheet(
-            appSettings = appSettings,
-            onUpdateSettings = { viewModel.updateAppSettings(it) },
-            readerSettings = readerSettings,
-            onUpdateReaderSettings = { transform ->
-                val next = transform(readerSettings)
-                if (next.syncThemesWithApp != readerSettings.syncThemesWithApp) {
-                    viewModel.setSyncThemesWithApp(next.syncThemesWithApp)
-                }
-            },
-            onDismiss = { showSettingsSheet = false },
-            updateCheckState = updateCheckState,
-            onCheckUpdates = {
-                viewModel.checkForUpdates(manual = true, context = context)
-            },
-            onExportBackup = {
-                showSettingsSheet = false
-                backupTargetIsGoogleDrive = false
-                showBackupOptionsDialog = true
-            },
-            onSendToGoogleDrive = {
-                showSettingsSheet = false
-                backupTargetIsGoogleDrive = true
-                showBackupOptionsDialog = true
-            },
-            onRestoreBackup = {
-                showSettingsSheet = false
-                restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-            },
-            onOpenReaderThemeSettings = {
-                showSettingsSheet = false
-                showReaderThemeSheet = true
-            },
-            onResetReadingSpeed = { viewModel.resetReadingSpeed() },
-            onOpenOnboarding = onOpenOnboarding
-        )
-    }
 
     if (showReaderThemeSheet) {
         ReaderSettingsBottomSheet(

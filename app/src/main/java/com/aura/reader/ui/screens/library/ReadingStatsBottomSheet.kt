@@ -1,4 +1,6 @@
 package com.aura.reader.ui.screens.library
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -82,7 +84,7 @@ fun ReadingStatsBottomSheet(
     isDark: Boolean = isSystemInDarkTheme()
 ) {
     val strings = LocalAppStrings.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val isAmoled = isDark && MaterialTheme.colorScheme.background == Color.Black
 
     val sheetBgColor = if (isLiquidGlass) {
@@ -106,6 +108,9 @@ fun ReadingStatsBottomSheet(
             if (isLiquidGlass) {
                 Box(
                     modifier = Modifier
+            .statusBarsPadding()
+            .displayCutoutPadding()
+            .padding(top = 12.dp)
                         .padding(vertical = 12.dp)
                         .size(width = 36.dp, height = 4.5.dp)
                         .clip(CircleShape)

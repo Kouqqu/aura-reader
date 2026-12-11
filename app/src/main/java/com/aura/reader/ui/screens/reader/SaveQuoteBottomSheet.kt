@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.reader
+import androidx.compose.foundation.layout.displayCutoutPadding
 
 import androidx.compose.foundation.layout.statusBarsPadding
 import com.aura.reader.ui.components.SyncBottomSheetSystemBars
@@ -73,7 +74,7 @@ fun SaveQuoteBottomSheet(
 ) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     var quoteText by remember { mutableStateOf(initialText.trim()) }
     var selectedColor by remember { mutableLongStateOf(HIGHLIGHT_PALETTE[0]) }
 
@@ -85,7 +86,8 @@ fun SaveQuoteBottomSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
             .statusBarsPadding()
-            .padding(top = 24.dp)
+            .displayCutoutPadding()
+            .padding(top = 12.dp)
     ) {
         SyncBottomSheetSystemBars()
         Column(

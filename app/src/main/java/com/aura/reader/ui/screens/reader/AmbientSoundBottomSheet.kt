@@ -1,4 +1,6 @@
 package com.aura.reader.ui.screens.reader
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -66,7 +68,7 @@ fun AmbientSoundBottomSheet(
     val sleepTimerMinutes by AmbientSoundPlayer.sleepTimerMinutes.collectAsState()
     val sleepTimerRemainingSec by AmbientSoundPlayer.sleepTimerRemainingSec.collectAsState()
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     SyncBottomSheetSystemBars(isThemeDark = isDark)
 
     val sheetBg = if (isDark) {
@@ -86,7 +88,11 @@ fun AmbientSoundBottomSheet(
             BottomSheetDefaults.DragHandle(
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
             )
-        }
+        },
+        modifier = Modifier
+            .statusBarsPadding()
+            .displayCutoutPadding()
+            .padding(top = 12.dp)
     ) {
         Column(
             modifier = Modifier
@@ -283,7 +289,7 @@ fun AmbientSoundBottomSheet(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Таймер сна",
+                                text = strings.sleepTimerTitle,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -306,7 +312,7 @@ fun AmbientSoundBottomSheet(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        val timerOptions = listOf(0 to "Выкл", 15 to "15 м", 30 to "30 м", 45 to "45 м", 60 to "60 м")
+                        val timerOptions = listOf(0 to strings.sleepTimerOff, 15 to "15m", 30 to "30m", 45 to "45m", 60 to "60m")
                         timerOptions.forEach { (mins, label) ->
                             val selected = sleepTimerMinutes == mins
                             Surface(

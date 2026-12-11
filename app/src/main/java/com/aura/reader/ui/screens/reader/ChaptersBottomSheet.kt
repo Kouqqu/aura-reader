@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.reader
+import androidx.compose.foundation.layout.displayCutoutPadding
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -80,7 +81,8 @@ fun ChaptersBottomSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
             .statusBarsPadding()
-            .padding(top = 24.dp)
+            .displayCutoutPadding()
+            .padding(top = 12.dp)
     ) {
         SyncBottomSheetSystemBars()
         Column(

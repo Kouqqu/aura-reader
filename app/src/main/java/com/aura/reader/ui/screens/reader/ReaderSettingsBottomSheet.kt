@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.reader
+import androidx.compose.foundation.layout.displayCutoutPadding
 
 import com.aura.reader.ui.components.jellyOverscroll
 import com.aura.reader.ui.components.sheetScrollIsolation
@@ -8,6 +9,19 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.fillMaxSize
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,12 +30,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -324,7 +341,8 @@ fun ReaderSettingsBottomSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
             .statusBarsPadding()
-            .padding(top = 24.dp)
+            .displayCutoutPadding()
+            .padding(top = 12.dp)
     ) {
         SyncBottomSheetSystemBars(isThemeDark = isThemeDark)
         var selectedTab by remember { mutableStateOf(0) }
@@ -350,8 +368,8 @@ fun ReaderSettingsBottomSheet(
                     modifier = Modifier.padding(bottom = 14.dp)
                 )
 
-                // Compact 3-tab segmented switcher: Текст / Страница / Чтение
-                val tabLabels = listOf("Текст", "Страница", "Чтение")
+                // Compact 3-tab segmented switcher with sliding indicator: Text / Page / Reading
+                val tabLabels = listOf(strings.readerTabText, strings.readerTabPage, strings.readerTabReading)
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = if (isEInk) Color(0xFFEEEEEE) else cardBg,
@@ -360,48 +378,89 @@ fun ReaderSettingsBottomSheet(
                         .fillMaxWidth()
                         .padding(bottom = 18.dp)
                 ) {
-                    Row(
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(4.dp)
+                            .height(38.dp)
                     ) {
-                        tabLabels.forEachIndexed { idx, title ->
-                            val isSelected = selectedTab == idx
-                            val tabBg = when {
-                                isEInk && isSelected -> Color.Black
-                                isEInk -> Color.Transparent
-                                isSelected -> MaterialTheme.colorScheme.primaryContainer
-                                else -> Color.Transparent
-                            }
-                            val tabTextColor = when {
-                                isEInk && isSelected -> Color.White
-                                isEInk -> Color.Black
-                                isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
-                                else -> itemSubtitleColor
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(tabBg)
-                                    .clickable { selectedTab = idx }
-                                    .padding(vertical = 9.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = title,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    color = tabTextColor,
-                                    maxLines = 1
+                        val tabWidth = maxWidth / tabLabels.size
+                        val indicatorOffset by animateDpAsState(
+                            targetValue = tabWidth * selectedTab,
+                            animationSpec = if (isEInk) tween(0) else spring(
+                                dampingRatio = 0.85f,
+                                stiffness = 520f
+                            ),
+                            label = "readerTabIndicatorOffset"
+                        )
+                        val indicatorColor = if (isEInk) Color.Black else MaterialTheme.colorScheme.primaryContainer
+                        Box(
+                            modifier = Modifier
+                                .offset(x = indicatorOffset)
+                                .width(tabWidth)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(indicatorColor)
+                        )
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            tabLabels.forEachIndexed { idx, title ->
+                                val isSelected = selectedTab == idx
+                                val targetTextColor = when {
+                                    isEInk && isSelected -> Color.White
+                                    isEInk -> Color.Black
+                                    isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    else -> itemSubtitleColor
+                                }
+                                val animatedTextColor by animateColorAsState(
+                                    targetValue = targetTextColor,
+                                    animationSpec = if (isEInk) tween(0) else tween(180),
+                                    label = "readerTabTextColor"
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { selectedTab = idx },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = animatedTextColor,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
                 }
 
-                if (selectedTab == 1 && !isEInk) {
+                AnimatedContent(
+                    targetState = selectedTab,
+                    transitionSpec = {
+                        if (isEInk) {
+                            fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                        } else {
+                            val dir = if (targetState > initialState) 1 else -1
+                            (slideInHorizontally(tween(220)) { dir * it / 5 } + fadeIn(tween(220)))
+                                .togetherWith(slideOutHorizontally(tween(180)) { -dir * it / 5 } + fadeOut(tween(160)))
+                                .using(SizeTransform(clip = false))
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(
+                            animationSpec = if (isEInk) tween(0) else spring(
+                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        ),
+                    label = "readerSettingsTabContent"
+                ) { activeTab ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                if (activeTab == 1 && !isEInk) {
                     // --- Theme Mode ---
                     Text(
                         text = strings.themeModeTitle,
@@ -483,7 +542,7 @@ fun ReaderSettingsBottomSheet(
                 Spacer(modifier = Modifier.height(18.dp))
             }
 
-                if (selectedTab == 0) {
+                if (activeTab == 0) {
                 // --- Font Size ---
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -678,12 +737,12 @@ fun ReaderSettingsBottomSheet(
                             .fillMaxWidth()
                             .padding(top = 8.dp)
                     ) {
-                        Text("+ Загрузить свой шрифт (.ttf / .otf)", maxLines = 1)
+                        Text(strings.importCustomFontButton, maxLines = 1)
                     }
                 }
                 } // end Tab 0 (Текст)
 
-                if (selectedTab == 1) {
+                if (activeTab == 1) {
                 // --- Line Height ---
                 Text(
                     text = strings.lineHeightTitle,
@@ -726,7 +785,7 @@ fun ReaderSettingsBottomSheet(
 
                 // --- Paragraph Spacing ---
                 Text(
-                    text = "Отступ абзацев",
+                    text = strings.paragraphSpacingTitle,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = sectionTitleColor
@@ -738,7 +797,12 @@ fun ReaderSettingsBottomSheet(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(4f to "Узкий", 8f to "Обычный", 12f to "Широкий", 16f to "Большой").forEach { (dpVal, label) ->
+                    listOf(
+                        4f to strings.spacingNarrow,
+                        8f to strings.spacingNormal,
+                        12f to strings.spacingWide,
+                        16f to strings.spacingLarge
+                    ).forEach { (dpVal, label) ->
                         FilterChip(
                             selected = kotlin.math.abs(settings.paragraphSpacingDp - dpVal) < 0.5f,
                             onClick = { onParagraphSpacingChange(dpVal) },
@@ -753,7 +817,7 @@ fun ReaderSettingsBottomSheet(
 
                 // --- Horizontal Margins ---
                 Text(
-                    text = "Поля страницы",
+                    text = strings.horizontalMarginsTitle,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = sectionTitleColor
@@ -765,7 +829,12 @@ fun ReaderSettingsBottomSheet(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(12f to "Узкие", 18f to "Средние", 24f to "Обычные", 32f to "Широкие").forEach { (dpVal, label) ->
+                    listOf(
+                        12f to strings.marginNarrow,
+                        18f to strings.marginMedium,
+                        24f to strings.marginNormal,
+                        32f to strings.marginWide
+                    ).forEach { (dpVal, label) ->
                         FilterChip(
                             selected = kotlin.math.abs(settings.horizontalMarginDp - dpVal) < 0.5f,
                             onClick = { onHorizontalMarginChange(dpVal) },
@@ -780,7 +849,7 @@ fun ReaderSettingsBottomSheet(
 
                 // --- Text Alignment ---
                 Text(
-                    text = "Выравнивание текста",
+                    text = strings.textAlignmentTitle,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                     color = sectionTitleColor
@@ -795,21 +864,21 @@ fun ReaderSettingsBottomSheet(
                     FilterChip(
                         selected = settings.textAlign == com.aura.reader.data.model.ReaderTextAlign.JUSTIFY,
                         onClick = { onTextAlignChange(com.aura.reader.data.model.ReaderTextAlign.JUSTIFY) },
-                        label = { Text("По ширине", maxLines = 1, softWrap = false) },
+                        label = { Text(strings.alignJustify, maxLines = 1, softWrap = false) },
                         colors = chipColors,
                         border = chipBorder
                     )
                     FilterChip(
                         selected = settings.textAlign == com.aura.reader.data.model.ReaderTextAlign.START,
                         onClick = { onTextAlignChange(com.aura.reader.data.model.ReaderTextAlign.START) },
-                        label = { Text("По левому краю", maxLines = 1, softWrap = false) },
+                        label = { Text(strings.alignStart, maxLines = 1, softWrap = false) },
                         colors = chipColors,
                         border = chipBorder
                     )
                 }
                 } // end Tab 1 (Страница)
 
-                if (selectedTab == 2) {
+                if (activeTab == 2) {
                 if (!isEInk) {
 
                 // --- Reading Mode (Continuous / Paging) ---
@@ -1096,6 +1165,8 @@ fun ReaderSettingsBottomSheet(
                     }
                 }
                 } // end Tab 2 (Чтение)
+                } // end tab Column
+                } // end AnimatedContent
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Spacer(modifier = Modifier.navigationBarsPadding())

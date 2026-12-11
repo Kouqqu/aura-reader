@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.reader
+import androidx.compose.foundation.layout.displayCutoutPadding
 
 import androidx.compose.foundation.layout.statusBarsPadding
 import com.aura.reader.ui.components.SyncBottomSheetSystemBars
@@ -95,7 +96,7 @@ fun BookmarksAndQuotesBottomSheet(
     }
     val strings = LocalAppStrings.current
     val clipboardManager = LocalClipboardManager.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var newQuoteText by remember { mutableStateOf("") }
 
@@ -123,7 +124,8 @@ fun BookmarksAndQuotesBottomSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
             .statusBarsPadding()
-            .padding(top = 24.dp)
+            .displayCutoutPadding()
+            .padding(top = 12.dp)
     ) {
         SyncBottomSheetSystemBars()
         Column(

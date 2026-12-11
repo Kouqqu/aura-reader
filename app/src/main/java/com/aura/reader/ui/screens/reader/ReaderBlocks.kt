@@ -261,6 +261,7 @@ fun RenderBlock(
     ttsWordEnd: Int = -1,
     ttsWordProgress: Float = 0f,
     ttsSpokenWord: String = "",
+    ttsDimWholeBlock: Boolean = false,
     onFootnoteClick: (ref: String, content: String) -> Unit,
     onNavigateToChapter: ((chapterIndex: Int, blockIndex: Int) -> Unit)? = null,
     onToggleControls: () -> Unit,
@@ -290,6 +291,7 @@ fun RenderBlock(
                     ttsWordEnd = ttsWordEnd,
                     ttsWordProgress = ttsWordProgress,
                     ttsSpokenWord = ttsSpokenWord,
+                    ttsDimWholeBlock = ttsDimWholeBlock,
                     onFootnoteClick = onFootnoteClick,
                     onNavigateToChapter = onNavigateToChapter,
                     onToggleControls = onToggleControls,
@@ -328,6 +330,7 @@ fun RenderBlock(
                     ttsWordEnd = ttsWordEnd,
                     ttsWordProgress = ttsWordProgress,
                     ttsSpokenWord = ttsSpokenWord,
+                    ttsDimWholeBlock = ttsDimWholeBlock,
                     onFootnoteClick = onFootnoteClick,
                     onNavigateToChapter = onNavigateToChapter,
                     onToggleControls = onToggleControls,
@@ -762,6 +765,7 @@ fun RenderBlock(
                 ttsWordEnd = ttsWordEnd,
                 ttsWordProgress = ttsWordProgress,
                 ttsSpokenWord = ttsSpokenWord,
+                ttsDimWholeBlock = ttsDimWholeBlock,
                 isBionic = isBionic,
                 onFootnoteClick = onFootnoteClick,
                 onNavigateToChapter = onNavigateToChapter,
@@ -789,6 +793,7 @@ fun InteractiveText(
     ttsWordEnd: Int = -1,
     ttsWordProgress: Float = 0f,
     ttsSpokenWord: String = "",
+    ttsDimWholeBlock: Boolean = false,
     isBionic: Boolean = false,
     onFootnoteClick: (ref: String, content: String) -> Unit,
     onNavigateToChapter: ((chapterIndex: Int, blockIndex: Int) -> Unit)? = null,
@@ -799,7 +804,7 @@ fun InteractiveText(
     val strings = LocalAppStrings.current
     val primaryColor = MaterialTheme.colorScheme.primary
     val baseTextColor = if (style.color != Color.Unspecified) style.color else MaterialTheme.colorScheme.onBackground
-    val annotated = remember(rawText, searchQuery, footnotes, quotes, links, primaryColor, baseTextColor, ttsWordStart, ttsWordEnd, ttsWordProgress, ttsSpokenWord, isBionic) {
+    val annotated = remember(rawText, searchQuery, footnotes, quotes, links, primaryColor, baseTextColor, ttsWordStart, ttsWordEnd, ttsWordProgress, ttsSpokenWord, ttsDimWholeBlock, isBionic) {
         buildAnnotatedString {
             append(rawText)
 
@@ -807,8 +812,14 @@ fun InteractiveText(
                 applyBionicStyles(rawText)
             }
 
-            // Highlight real-time spoken TTS word
-            if (ttsWordStart >= 0 || ttsSpokenWord.isNotBlank()) {
+            // Highlight real-time spoken TTS word, or softly dim upcoming unspoken blocks
+            if (ttsDimWholeBlock && rawText.isNotEmpty()) {
+                addStyle(
+                    style = SpanStyle(color = baseTextColor.copy(alpha = 0.36f)),
+                    start = 0,
+                    end = rawText.length
+                )
+            } else if (ttsWordStart >= 0 || ttsSpokenWord.isNotBlank()) {
                 var hlStart = -1
                 var hlEnd = -1
 

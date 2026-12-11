@@ -234,8 +234,9 @@ fun ChapterContentView(
                     )
                 ) {
                 itemsIndexed(blocks) { blockIndex, block ->
-                    val isSpeaking = isTtsHighlightActive && isCurrentChapter && (blockIndex == ttsState.currentOriginalBlockIndex)
-                    val highlightWords = isSpeaking && ttsState.isWordHighlightEnabled
+                    val ttsHighlightOn = isTtsHighlightActive && isCurrentChapter && ttsState.isWordHighlightEnabled && ttsState.currentOriginalBlockIndex >= 0
+                    val isSpeaking = ttsHighlightOn && (blockIndex == ttsState.currentOriginalBlockIndex)
+                    val isUpcomingBlock = ttsHighlightOn && (blockIndex > ttsState.currentOriginalBlockIndex)
                     RenderBlock(
                         block = block,
                         settings = settings,
@@ -243,10 +244,11 @@ fun ChapterContentView(
                         searchQuery = searchQuery,
                         footnotes = footnotes,
                         quotes = quotes,
-                        ttsWordStart = if (highlightWords) ttsState.currentWordStart else -1,
-                        ttsWordEnd = if (highlightWords) ttsState.currentWordEnd else -1,
-                        ttsWordProgress = if (highlightWords) ttsState.currentWordProgress else 0f,
-                        ttsSpokenWord = if (highlightWords) ttsState.currentSpokenWord else "",
+                        ttsWordStart = if (isSpeaking) ttsState.currentWordStart else -1,
+                        ttsWordEnd = if (isSpeaking) ttsState.currentWordEnd else -1,
+                        ttsWordProgress = if (isSpeaking) ttsState.currentWordProgress else 0f,
+                        ttsSpokenWord = if (isSpeaking) ttsState.currentSpokenWord else "",
+                        ttsDimWholeBlock = isUpcomingBlock || (isSpeaking && ttsState.currentWordStart < 0 && ttsState.currentSpokenWord.isBlank()),
                         onFootnoteClick = onFootnoteClick,
                         onNavigateToChapter = { ch, blk -> onFootnoteClick("", "nav:$ch:$blk") },
                         onToggleControls = onToggleControls,

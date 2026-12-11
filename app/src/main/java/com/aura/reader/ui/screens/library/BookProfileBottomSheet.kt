@@ -1,4 +1,6 @@
 package com.aura.reader.ui.screens.library
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
@@ -206,7 +208,11 @@ fun BookProfileBottomSheet(
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = sheetBg,
-        contentColor = sheetContentColor
+        contentColor = sheetContentColor,
+        modifier = Modifier
+            .statusBarsPadding()
+            .displayCutoutPadding()
+            .padding(top = 12.dp)
     ) {
         Column(
             modifier = Modifier

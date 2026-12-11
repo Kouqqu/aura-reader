@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.library
+import androidx.compose.foundation.layout.displayCutoutPadding
 
 import android.content.Intent
 import android.speech.tts.TextToSpeech
@@ -102,7 +103,7 @@ fun VocabularyBottomSheet(
     val strings = LocalAppStrings.current
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
 
     var searchQuery by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf(VocabFilterMode.ALL) }
@@ -177,7 +178,8 @@ fun VocabularyBottomSheet(
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
             .statusBarsPadding()
-            .padding(top = 24.dp)
+            .displayCutoutPadding()
+            .padding(top = 12.dp)
     ) {
         SyncBottomSheetSystemBars()
         Column(

@@ -1239,7 +1239,7 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
             ACTION_PREV -> previousParagraph()
             ACTION_STOP -> stopPlayback()
             ACTION_SET_SPEED -> {
-                val newSpeed = intent.getFloatExtra(EXTRA_SPEED, 1.0f)
+                val newSpeed = intent.getFloatExtra(EXTRA_SPEED, 1.0f).coerceIn(0.5f, 3.0f)
                 speechRate = newSpeed
                 tts?.setSpeechRate(speechRate)
                 _ttsState.value = _ttsState.value.copy(speed = speechRate)
@@ -1248,7 +1248,23 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
                         com.aura.reader.data.preferences.PreferencesManager(applicationContext).setTtsSpeed(newSpeed)
                     } catch (_: Exception) {}
                 }
-                if (_ttsState.value.isPlaying) {
+                val mp = mediaPlayer
+                val prepared = activePrepared
+                if (mp != null && prepared != null) {
+                    try {
+                        val ratio = (newSpeed / prepared.speed.coerceAtLeast(0.5f)).coerceIn(0.25f, 4.0f)
+                        mp.playbackParams = mp.playbackParams.setSpeed(ratio)
+                        // Re-prefetch next paragraph at native new speed
+                        prefetchedParagraph?.wavFile?.delete()
+                        prefetchedParagraph = null
+                        scheduleNextParagraphPrefetch(prepared.index + 1, synthSessionId.get())
+                        updateMediaSessionState(isPlaying = _ttsState.value.isPlaying)
+                    } catch (_: Throwable) {
+                        if (_ttsState.value.isPlaying) {
+                            speakCurrentParagraph()
+                        }
+                    }
+                } else if (_ttsState.value.isPlaying) {
                     speakCurrentParagraph()
                 }
             }
@@ -1485,10 +1501,12 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
         val mp = mediaPlayer
         val prepared = activePrepared
         if (isPausedInPlace && mp != null && prepared != null && prepared.index == currentIndex &&
-            prepared.speed == speechRate && prepared.pitch == speechPitch && prepared.voice == selectedVoice
+            prepared.pitch == speechPitch && prepared.voice == selectedVoice
         ) {
             try {
                 isPausedInPlace = false
+                val ratio = (speechRate / prepared.speed.coerceAtLeast(0.5f)).coerceIn(0.25f, 4.0f)
+                try { mp.playbackParams = mp.playbackParams.setSpeed(ratio) } catch (_: Throwable) {}
                 mp.start()
                 _ttsState.value = _ttsState.value.copy(isPlaying = true)
                 val notification = buildNotification(isPlaying = true)

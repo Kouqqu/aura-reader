@@ -105,13 +105,11 @@ fun LibraryDialogs(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 280.dp)
+                            .heightIn(max = 300.dp)
                             .verticalScroll(rememberScrollState())
                     ) {
-                        Text(
-                            text = info.changelog,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        com.aura.reader.ui.components.MarkdownReleaseNotes(
+                            markdown = info.changelog
                         )
                     }
                 }
