@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.aura.reader.ui.components.rememberPageTurnHaptics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.displayCutout
@@ -258,18 +259,21 @@ fun ChapterPagingView(
             }
         }
         val isEInk = LocalEInkMode.current
-        val haptic = LocalHapticFeedback.current
+        val pageHaptics = rememberPageTurnHaptics()
         var lastHapticSpread by remember { mutableIntStateOf(-1) }
         var lastHapticOffset by remember { mutableFloatStateOf(pagerState.currentPage.toFloat()) }
+        var hadDragRustle by remember { mutableStateOf(false) }
         var hasNotifiedBookEnd by remember { mutableStateOf(false) }
 
-        // Continuous finger-following haptics during page flip
+        // Smoothly rising paper-rustle haptics while dragging a page
         LaunchedEffect(pagerState.isScrollInProgress, pagerState.currentPageOffsetFraction, isEInk) {
             if (!isEInk && settings.hapticFeedbackEnabled && pagerState.isScrollInProgress) {
                 val currentOffset = pagerState.currentPage + pagerState.currentPageOffsetFraction
                 val delta = kotlin.math.abs(currentOffset - lastHapticOffset)
-                if (delta >= 0.12f) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                if (delta >= 0.11f) {
+                    val progress = kotlin.math.abs(pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                    pageHaptics.performPaperRustle(progress)
+                    hadDragRustle = true
                     lastHapticOffset = currentOffset
                 }
             } else {
@@ -280,14 +284,16 @@ fun ChapterPagingView(
         LaunchedEffect(pagerState, totalPagerSpreads, hasPrev, hasNext) {
             snapshotFlow { pagerState.settledPage }.collect { settled ->
                 if (hasPrev && settled == 0) {
-                    if (settings.hapticFeedbackEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (!isEInk && settings.hapticFeedbackEnabled) {
+                        pageHaptics.performChapterTurn()
                     }
+                    hadDragRustle = false
                     onPrevChapter()
                 } else if (hasNext && settled == totalPagerSpreads - 1) {
-                    if (settings.hapticFeedbackEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (!isEInk && settings.hapticFeedbackEnabled) {
+                        pageHaptics.performChapterTurn()
                     }
+                    hadDragRustle = false
                     onNextChapter()
                 }
             }
@@ -298,9 +304,10 @@ fun ChapterPagingView(
             if (currentSpread in 0 until contentSpreadsCount) {
                 val userFlipped = lastHapticSpread != -1
                 if (currentSpread != lastHapticSpread) {
-                    if (userFlipped && settings.hapticFeedbackEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (userFlipped && !isEInk && settings.hapticFeedbackEnabled) {
+                        pageHaptics.performPaperFlip(fromTap = !hadDragRustle)
                     }
+                    hadDragRustle = false
                     lastHapticSpread = currentSpread
                 }
 
@@ -313,6 +320,9 @@ fun ChapterPagingView(
                 onUpdateProgress(currentBlock, blocks.size.coerceAtLeast(1), textOffset, 0, atBookEnd)
                 if (userFlipped && atBookEnd && !hasNotifiedBookEnd) {
                     hasNotifiedBookEnd = true
+                    if (!isEInk && settings.hapticFeedbackEnabled) {
+                        pageHaptics.performBookEnd()
+                    }
                     onBookFinished()
                 }
             }

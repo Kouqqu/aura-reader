@@ -3,6 +3,12 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-11, release `2.4.0-beta.36` (`versionCode 259`).
+`2.4.0-beta.36` changed no dependencies:
+- Mornye-inspired iOS 26/27 Liquid Glass switch (`LiquidGlass.kt`): Updated switch proportions to authentic wide oval (`60×28dp` track, `35×24dp` idle thumb, `54×36dp` held lens), added Mornye's `200ms` lift delay so quick taps stay crisp white while press-and-hold/drag lifts into a glass lens, added `VelocityTracker` inertia handoff, faster white-to-glass fade (`1 - held * 1.4`), and AGSL Snell refraction (`Modifier.liquidRefraction`) on the track (API 33+).
+- Paper Flip tactile haptics (`PageTurnHaptics.kt`, `ChapterPagingView.kt`): Replaced flat `TextHandleMove` page-turn vibration with an LRA `VibrationEffect.Composition` engine featuring smoothly rising drag rustle (`PRIMITIVE_LOW_TICK`), soft paper landing (`PRIMITIVE_QUICK_RISE` + `PRIMITIVE_THUD`), distinct chapter-turn chord, and book-end accent (with amplitude waveform fallbacks on API 26–29).
+- Unified animated tabs & UI polish (`VocabularyBottomSheet.kt`, `BookmarksAndQuotesBottomSheet.kt`, `AddBooksBottomSheet.kt`, `CharactersBottomSheet.kt`, `SettingsPages.kt`, `SettingsThemeSection.kt`): Added sliding-pill segmented tab switchers and directional `AnimatedContent` to Vocabulary and Bookmarks/Quotes/Words sheets; removed the last sheet `X` close button in `AddBooksBottomSheet`; removed "Find in book text" from `CharactersBottomSheet`; disabled unnecessary scroll/bounce on `SettingsAboutPage` when content fits; animated hiding of color presets when Material You is enabled and nested Holiday Styles directly under "Праздничная атмосфера".
+
 Last updated: 2026-12-11, release `2.4.0-beta.35` (`versionCode 258`).
 `2.4.0-beta.35` changed no dependencies:
 - Bottom sheet header & seamless cover glow (`BookProfileBottomSheet.kt`, `TtsBottomSheet.kt`, all 15 `ModalBottomSheet`s, `LiquidGlass.kt`): Set `contentWindowInsets = { WindowInsets(0, 0, 0, 0) }` on all 15 bottom sheets to eliminate empty top padding above the drag handle; overlaid the drag handle directly on top of the cover glow in Book Profile and TTS sheets for a seamless top edge; switched `rememberCoverAccentColor` to prioritize `dominantSwatch` over `vibrantSwatch`.

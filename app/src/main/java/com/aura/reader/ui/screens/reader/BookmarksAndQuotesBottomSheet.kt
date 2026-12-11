@@ -4,14 +4,29 @@ import androidx.compose.foundation.layout.displayCutoutPadding
 
 import androidx.compose.foundation.layout.statusBarsPadding
 import com.aura.reader.ui.components.SyncBottomSheetSystemBars
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -134,64 +149,97 @@ fun BookmarksAndQuotesBottomSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
-            TabRow(
-                selectedTabIndex = selectedTabIndex,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+            // Unified 3-tab segmented switcher with sliding pill indicator
+            val tabItems = listOf(
+                Triple(Icons.Rounded.Bookmark, "Закладки", bookBookmarks.size),
+                Triple(Icons.Rounded.FormatQuote, "Цитаты", bookQuotes.size),
+                Triple(Icons.Rounded.AutoStories, strings.savedWordsTabTitle, bookSavedWords.size)
+            )
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Tab(
-                    selected = selectedTabIndex == 0,
-                    onClick = { selectedTabIndex = 0 },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Rounded.Bookmark,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp)
+                        .height(38.dp)
+                ) {
+                    val tabWidth = maxWidth / tabItems.size
+                    val indicatorOffset by animateDpAsState(
+                        targetValue = tabWidth * selectedTabIndex,
+                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
+                        label = "bookmarksTabIndicator"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .offset(x = indicatorOffset)
+                            .width(tabWidth)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                    )
+                    Row(modifier = Modifier.fillMaxSize()) {
+                        tabItems.forEachIndexed { idx, (icon, label, count) ->
+                            val isSelected = selectedTabIndex == idx
+                            val contentColor by animateColorAsState(
+                                targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                animationSpec = tween(180),
+                                label = "bookmarksTabColor"
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Закладки (${bookBookmarks.size})")
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable(
+                                        interactionSource = remember { MutableInteractionSource() },
+                                        indication = null
+                                    ) {
+                                        selectedTabIndex = idx
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.padding(horizontal = 4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = icon,
+                                        contentDescription = null,
+                                        tint = contentColor,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = if (count > 0) "$label ($count)" else label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = contentColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
                         }
                     }
-                )
-                Tab(
-                    selected = selectedTabIndex == 1,
-                    onClick = { selectedTabIndex = 1 },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Rounded.FormatQuote,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Цитаты (${bookQuotes.size})")
-                        }
-                    }
-                )
-                Tab(
-                    selected = selectedTabIndex == 2,
-                    onClick = { selectedTabIndex = 2 },
-                    text = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Rounded.AutoStories,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("${strings.savedWordsTabTitle} (${bookSavedWords.size})")
-                        }
-                    }
-                )
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            when (selectedTabIndex) {
+            AnimatedContent(
+                targetState = selectedTabIndex,
+                transitionSpec = {
+                    val dir = if (targetState > initialState) 1 else -1
+                    (fadeIn(tween(200)) + slideInHorizontally(tween(240)) { it / 12 * dir }) togetherWith
+                        (fadeOut(tween(150)) + slideOutHorizontally(tween(200)) { -it / 12 * dir })
+                },
+                label = "bookmarksTabContent"
+            ) { activeTab ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    when (activeTab) {
                 0 -> {
                     // Bookmarks Tab
                     if (bookBookmarks.isEmpty()) {
@@ -523,6 +571,8 @@ fun BookmarksAndQuotesBottomSheet(
                             }
                         }
                     }
+                }
+            }
                 }
             }
         }

@@ -10,20 +10,31 @@ import android.content.Intent
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -245,43 +256,67 @@ fun VocabularyBottomSheet(
 
             if (savedWords.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(12.dp))
-                // Sleek 2-tab segmented switcher: Список / Тренировка
+                // Sleek 2-tab segmented switcher with sliding pill indicator: Список / Тренировка
+                val modes = listOf(false to "Список", true to "Тренировка")
+                val selectedIdx = if (isFlashcardMode) 1 else 0
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            .padding(4.dp)
+                            .height(38.dp)
                     ) {
-                        listOf(false to "Список", true to "Тренировка").forEach { (mode, label) ->
-                            val selected = isFlashcardMode == mode
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(
-                                        if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
-                                    )
-                                    .clickable {
-                                        if (isFlashcardMode != mode) {
-                                            isFlashcardMode = mode
-                                            flashcardIndex = 0
-                                            flashcardRevealed = false
-                                        }
-                                    }
-                                    .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+                        val tabWidth = maxWidth / modes.size
+                        val indicatorOffset by animateDpAsState(
+                            targetValue = tabWidth * selectedIdx,
+                            animationSpec = spring(dampingRatio = 0.85f, stiffness = 520f),
+                            label = "vocabTabIndicator"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .offset(x = indicatorOffset)
+                                .width(tabWidth)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer)
+                        )
+                        Row(modifier = Modifier.fillMaxSize()) {
+                            modes.forEach { (mode, label) ->
+                                val selected = isFlashcardMode == mode
+                                val textColor by animateColorAsState(
+                                    targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    animationSpec = tween(180),
+                                    label = "vocabTabText"
                                 )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
+                                            if (isFlashcardMode != mode) {
+                                                isFlashcardMode = mode
+                                                flashcardIndex = 0
+                                                flashcardRevealed = false
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = textColor,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
@@ -290,7 +325,17 @@ fun VocabularyBottomSheet(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            if (isFlashcardMode && filteredWords.isNotEmpty()) {
+            AnimatedContent(
+                targetState = isFlashcardMode && filteredWords.isNotEmpty(),
+                transitionSpec = {
+                    val dir = if (targetState) 1 else -1
+                    (fadeIn(tween(200)) + slideInHorizontally(tween(240)) { it / 12 * dir }) togetherWith
+                        (fadeOut(tween(150)) + slideOutHorizontally(tween(200)) { -it / 12 * dir })
+                },
+                label = "vocabModeContent"
+            ) { showFlashcards ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (showFlashcards) {
                 val deck = remember(filteredWords) {
                     filteredWords.filter { !it.isMastered }.ifEmpty { filteredWords }
                 }
@@ -741,6 +786,8 @@ fun VocabularyBottomSheet(
                             }
                         }
                     }
+                }
+            }
                 }
             }
         }

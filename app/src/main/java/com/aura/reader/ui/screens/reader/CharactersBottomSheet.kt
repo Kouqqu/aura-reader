@@ -287,16 +287,6 @@ fun CharactersBottomSheet(
                                 launchWikiDiscovery()
                             }
                         )
-                        if (chapters.isNotEmpty()) {
-                            DropdownMenuItem(
-                                text = { Text("Найти в тексте книги") },
-                                leadingIcon = { Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(18.dp)) },
-                                onClick = {
-                                    showAddMenu = false
-                                    launchLocalDiscovery()
-                                }
-                            )
-                        }
                     }
                 }
             }
@@ -357,14 +347,19 @@ fun CharactersBottomSheet(
                                 Text("Википедия", maxLines = 1)
                             }
                             OutlinedButton(
-                                onClick = { launchLocalDiscovery() },
-                                enabled = !isDiscoveringWiki && !isDiscoveringLocal && chapters.isNotEmpty(),
+                                onClick = {
+                                    editingCharacter = null
+                                    nameInput = ""
+                                    roleInput = ""
+                                    notesInput = ""
+                                    showEditorDialog = true
+                                },
                                 shape = RoundedCornerShape(12.dp),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Из текста", maxLines = 1)
+                                Text("Вручную", maxLines = 1)
                             }
                         }
                     }

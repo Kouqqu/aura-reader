@@ -1678,3 +1678,13 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 
 
 
+## 2.4.0-beta.36 (versionCode 259) — Mornye Glass Switch, Paper Flip Haptics, Unified Animated Tabs & Settings Polish
+- **iOS 26/27 Liquid Glass Switch (`LiquidGlass.kt`):**
+  - Adopted Mornye's wide oval switch proportions (`60×28dp` track, `35×24dp` thumb → `54×36dp` held optical lens), `200ms` lift delay (crisp white on quick taps, refractive glass lens on hold/drag), `VelocityTracker` spring inertia handoff, and AGSL Snell refraction (`liquidRefraction`) on API 33+.
+- **Paper Flip Haptic Engine (`PageTurnHaptics.kt`, `ChapterPagingView.kt`):**
+  - Added LRA-aware `VibrationEffect.Composition` page-turn haptics: smoothly rising paper rustle during drag, soft landing thud on page flip (differentiating tap vs. drag), deeper chord on chapter boundaries, and gentle swell on book completion, with graceful waveform fallbacks for API 26–29.
+- **Unified Tabs, Characters & Settings (`VocabularyBottomSheet.kt`, `BookmarksAndQuotesBottomSheet.kt`, `AddBooksBottomSheet.kt`, `CharactersBottomSheet.kt`, `SettingsPages.kt`, `SettingsThemeSection.kt`):**
+  - Unified sliding-pill segmented tab switchers with directional `AnimatedContent` across Vocabulary and Bookmarks/Quotes/Words sheets.
+  - Removed the remaining `X` close button in `AddBooksBottomSheet` and removed "Find in book text" from `CharactersBottomSheet` (keeping Manual & Wikipedia).
+  - Disabled vertical scroll/jelly overscroll in `SettingsAboutPage` when content fits on screen; smoothly hid color presets when Material You is active and nested Holiday Styles directly under "Праздничная атмосфера".
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

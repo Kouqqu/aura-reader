@@ -144,22 +144,6 @@ fun AddBooksBottomSheet(
                             color = if (isDark) Color.White.copy(alpha = 0.70f) else Color.Black.copy(alpha = 0.60f)
                         )
                     }
-
-                    Surface(
-                        onClick = onDismiss,
-                        shape = CircleShape,
-                        color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f),
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = strings.cancel,
-                                tint = if (isDark) Color.White else Color(0xFF1C1B1F),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
                 }
 
                 // Apple Inset Grouped Card

@@ -328,12 +328,14 @@ fun SettingsGeneralPage(
         LocalIsLiquidGlass provides isGlass,
         LocalIsThemeDark provides (if (isEInk) false else isSystemInDarkTheme())
     ) {
+        val pageScrollState = rememberScrollState()
+        val canScrollPage = pageScrollState.maxValue > 0
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .jellyOverscroll(allowTopBounce = true)
+                .jellyOverscroll(enabled = canScrollPage, allowTopBounce = true)
                 .padding(horizontal = 20.dp)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(pageScrollState, enabled = canScrollPage)
         ) {
             SettingsPageHeader(
                 title = strings.settingsCategoryGeneral,
@@ -391,7 +393,7 @@ fun SettingsGeneralPage(
                 onRestoreBackup = onRestoreBackup
             )
 
-            Spacer(modifier = Modifier.height(110.dp))
+            Spacer(modifier = Modifier.height(84.dp))
             Spacer(modifier = Modifier.navigationBarsPadding())
         }
 
@@ -552,12 +554,14 @@ fun SettingsAboutPage(
         LocalIsLiquidGlass provides isGlass,
         LocalIsThemeDark provides (if (isEInk) false else isSystemInDarkTheme())
     ) {
+        val pageScrollState = rememberScrollState()
+        val canScrollPage = pageScrollState.maxValue > 0
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .jellyOverscroll(allowTopBounce = true)
+                .jellyOverscroll(enabled = canScrollPage, allowTopBounce = true)
                 .padding(horizontal = 20.dp)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(pageScrollState, enabled = canScrollPage)
         ) {
             SettingsPageHeader(
                 title = strings.settingsCategoryAbout,
@@ -574,7 +578,7 @@ fun SettingsAboutPage(
                 onOpenOnboarding = onOpenOnboarding
             )
 
-            Spacer(modifier = Modifier.height(110.dp))
+            Spacer(modifier = Modifier.height(84.dp))
             Spacer(modifier = Modifier.navigationBarsPadding())
         }
     }

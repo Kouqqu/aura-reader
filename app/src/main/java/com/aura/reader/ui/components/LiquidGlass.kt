@@ -101,6 +101,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -123,6 +124,8 @@ import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -1222,16 +1225,14 @@ fun LiquidGlassFilterChip(
 
 
 /**
- * Authentic visionOS / iOS 26 Liquid Optical Glass toggle switch.
+ * Authentic iOS 26/27 Liquid Optical Glass toggle switch.
  *
- * 1. Idle state: Clean, minimal Apple pill toggle with solid white thumb.
- * 2. Pressed / Held state: Thumb expands and swells OUTSIDE the track geometry into
- *    a large horizontal optical glass capsule (overflowing vertically and horizontally),
- *    with AGSL Snell refraction and specular rim highlights.
- * 3. Interaction: Spring physics for expansion, drag & drop tracking, and snappy release.
- *
- * The ON track uses the Material You accent instead of iOS green, so the switch
- * follows the same palette as the rest of the app.
+ * Geometry & physics refined from Mornye's iOS 27 switch:
+ * 1. Wide oval proportions (60×28dp track, 35×24dp resting pill thumb, 54×36dp held lens).
+ * 2. 200ms lift delay: quick taps keep the thumb solid white (no jarring mid-move blink),
+ *    while press-and-hold or horizontal drag lifts it into a clear refractive glass lens.
+ * 3. Velocity-aware spring handoff on drag release and AGSL Snell refraction (API 33+)
+ *    bending the track edges inside the lens bevel.
  */
 @Composable
 fun LiquidGlassSwitch(
@@ -1243,133 +1244,184 @@ fun LiquidGlassSwitch(
 ) {
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
+    val coroutineScope = rememberCoroutineScope()
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-    val outerWidth = 66.dp
+    val outerWidth = 72.dp
     val outerHeight = 44.dp
 
-    val trackWidth = 50.dp
-    val trackHeight = 26.dp
+    val trackWidth = 60.dp
+    val trackHeight = 28.dp
     val trackShape = RoundedCornerShape(percent = 50)
     val thumbShape = RoundedCornerShape(percent = 50)
 
-    val idleThumbWidth = 27.dp
-    val idleThumbHeight = 22.dp
-    val heldThumbWidth = 39.dp
-    val heldThumbHeight = 33.dp
+    val idleThumbWidth = 35.dp
+    val idleThumbHeight = 24.dp
+    val heldThumbWidth = 54.dp
+    val heldThumbHeight = 36.dp
 
-    val restingOffsetDp = if (checked) 10.dp else (-10).dp
+    // Track inner padding is 2dp on each side → 60 - 4 - 35 = 21dp travel (-10.5dp..+10.5dp)
+    val travelDp = 21.dp
+    val halfTravelDp = 10.5.dp
+    val travelPx = with(density) { travelDp.toPx() }
+    val outerWidthPx = with(density) { outerWidth.toPx() }
+    val outerHeightPx = with(density) { outerHeight.toPx() }
 
-    var isPressed by remember { mutableStateOf(false) }
+    val thumbPosition = remember { Animatable(if (checked) 1f else 0f) }
+    var isLifted by remember { mutableStateOf(false) }
     var isDragging by remember { mutableStateOf(false) }
-    var dragOffsetDp by remember { mutableStateOf(restingOffsetDp) }
+    var pendingReleaseVelocity by remember { mutableStateOf<Float?>(null) }
 
     LaunchedEffect(checked) {
         if (!isDragging) {
-            dragOffsetDp = restingOffsetDp
+            val target = if (checked) 1f else 0f
+            val velocity = pendingReleaseVelocity ?: 0f
+            pendingReleaseVelocity = null
+            thumbPosition.animateTo(
+                targetValue = target,
+                animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
+                initialVelocity = velocity
+            )
         }
     }
 
-    val targetOffsetDp = if (isDragging) dragOffsetDp else restingOffsetDp
-    val animatedOffsetDp by animateDpAsState(
-        targetValue = targetOffsetDp,
-        animationSpec = if (isDragging) {
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 700f)
-        } else {
-            // iOS 26 liquid spring-mass inertia with subtle natural overshoot
-            spring(dampingRatio = 0.62f, stiffness = 360f)
-        },
-        label = "switchTravel"
-    )
-
-    val isHolding = isPressed || isDragging
     val heldProgress by animateFloatAsState(
-        targetValue = if (isHolding) 1.0f else 0.0f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = 420f),
+        targetValue = if (isLifted) 1.0f else 0.0f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 440f),
         label = "switchHeld"
     )
 
     val trackHazeState = remember { HazeState() }
 
+    val clampedPos = thumbPosition.value.coerceIn(0f, 1f)
+    val animatedOffsetDp = androidx.compose.ui.unit.lerp(-halfTravelDp, halfTravelDp, clampedPos)
+    val animatedOffsetPx = with(density) { animatedOffsetDp.toPx() }
     val currentThumbWidthDp = androidx.compose.ui.unit.lerp(idleThumbWidth, heldThumbWidth, heldProgress)
     val currentThumbHeightDp = androidx.compose.ui.unit.lerp(idleThumbHeight, heldThumbHeight, heldProgress)
-
-    val travelFraction = ((animatedOffsetDp + 10.dp) / 20.dp).coerceIn(0f, 1f)
+    val currentThumbWidthPx = with(density) { currentThumbWidthDp.toPx() }
+    val currentThumbHeightPx = with(density) { currentThumbHeightDp.toPx() }
 
     val isMaterialYou = useDynamicColor
-    val offTrackColor = if (isDark) Color(0x35FFFFFF) else Color(0x1F000000)
+    val offTrackColor = if (isDark) Color(0xFF39393D) else Color(0x4D8E8E93)
     val onTrackColor = if (isMaterialYou) {
         if (isDark) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
     } else {
         if (isDark) Color(0xFF30D158) else Color(0xFF34C759)
     }
-    val accentColor = if (isMaterialYou) MaterialTheme.colorScheme.primary else Color(0xFF34C759)
-    val currentTrackColor = lerp(offTrackColor, onTrackColor, travelFraction)
-
-
+    val visuallyOn = clampedPos >= 0.5f
+    val currentTrackColor by animateColorAsState(
+        targetValue = if (visuallyOn) onTrackColor else offTrackColor,
+        animationSpec = tween(durationMillis = 140),
+        label = "switchTrackColor"
+    )
 
     Box(
         modifier = modifier
             .size(width = outerWidth, height = outerHeight)
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
             .pointerInput(enabled, checked) {
                 if (!enabled) return@pointerInput
                 val touchSlop = viewConfiguration.touchSlop
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    isPressed = true
                     val startX = down.position.x
-                    val initialOffset = if (checked) 10.dp else (-10).dp
+                    val dragStartPos = thumbPosition.value.coerceIn(0f, 1f)
                     var hasDragged = false
                     val pointerId = down.id
                     var isSuccessRelease = false
+                    var lastHapticOn = dragStartPos >= 0.5f
+                    val velocityTracker = VelocityTracker().apply {
+                        addPosition(down.uptimeMillis, down.position)
+                    }
+                    // Quick taps stay solid white; holding >= 200ms lifts into the glass lens
+                    val liftJob: Job = coroutineScope.launch {
+                        delay(200L)
+                        isLifted = true
+                    }
 
                     try {
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == pointerId } ?: break
                             if (change.isConsumed) break
+                            velocityTracker.addPosition(change.uptimeMillis, change.position)
                             if (!change.pressed) {
                                 change.consume()
                                 isSuccessRelease = true
                                 break
                             }
                             val currentX = change.position.x
-                            val dx = kotlin.math.abs(currentX - startX)
+                            val dx = abs(currentX - startX)
                             if (!hasDragged && dx > touchSlop) {
                                 hasDragged = true
                                 isDragging = true
+                                liftJob.cancel()
+                                isLifted = true
                             }
                             if (hasDragged) {
-                                val deltaDp = with(density) { (currentX - startX).toDp() }
-                                dragOffsetDp = (initialOffset + deltaDp).coerceIn((-10).dp, 10.dp)
+                                val nextPos = (dragStartPos + (currentX - startX) / travelPx).coerceIn(0f, 1f)
+                                coroutineScope.launch { thumbPosition.snapTo(nextPos) }
+                                val nowOn = nextPos >= 0.5f
+                                if (nowOn != lastHapticOn) {
+                                    lastHapticOn = nowOn
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
                             }
                             change.consume()
                         }
                     } finally {
-                        isPressed = false
+                        liftJob.cancel()
+                        isLifted = false
                         isDragging = false
                     }
 
                     if (isSuccessRelease) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val releaseVelocityFraction = (velocityTracker.calculateVelocity().x / travelPx)
+                            .coerceIn(-18f, 18f)
                         if (hasDragged) {
-                            val newChecked = dragOffsetDp > 0.dp
+                            val newChecked = thumbPosition.value >= 0.5f
                             if (newChecked != checked) {
+                                pendingReleaseVelocity = releaseVelocityFraction
                                 onCheckedChange(newChecked)
+                            } else {
+                                coroutineScope.launch {
+                                    thumbPosition.animateTo(
+                                        targetValue = if (checked) 1f else 0f,
+                                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f),
+                                        initialVelocity = releaseVelocityFraction
+                                    )
+                                }
                             }
                         } else {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onCheckedChange(!checked)
+                        }
+                    } else {
+                        coroutineScope.launch {
+                            thumbPosition.animateTo(
+                                targetValue = if (checked) 1f else 0f,
+                                animationSpec = spring(dampingRatio = 0.68f, stiffness = 460f)
+                            )
                         }
                     }
                 }
             },
         contentAlignment = Alignment.Center
     ) {
-        // 1. The Track: clean capsule channel wrapped in local hazeSource so the glass lens refracts/blurs it
+        // 1. The Track: capsule channel with AGSL Snell refraction under the held glass lens
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .hazeSource(trackHazeState),
+                .hazeSource(trackHazeState)
+                .liquidRefraction(
+                    centerPx = Offset(outerWidthPx * 0.5f + animatedOffsetPx, outerHeightPx * 0.5f),
+                    sizePx = Size(currentThumbWidthPx, currentThumbHeightPx),
+                    radiusPx = currentThumbHeightPx * 0.5f,
+                    refractiveIndex = 1f + 0.36f * heldProgress,
+                    refractionWidthPx = currentThumbHeightPx * 0.44f,
+                    intensity = heldProgress,
+                    blurRadiusPx = 0f
+                ),
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -1379,33 +1431,34 @@ fun LiquidGlassSwitch(
                     .background(currentTrackColor)
                     .border(
                         width = 0.5.dp,
-                        color = Color.White.copy(alpha = if (isDark) 0.14f else 0.28f),
+                        color = Color.White.copy(alpha = if (isDark) 0.12f else 0.24f),
                         shape = trackShape
                     )
             )
         }
 
-        // 2. The Thumb: centered vertically, with horizontal offset from center
+        // 2. The Thumb: centered vertically, overflowing track into optical lens when held
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
                 .offset(x = animatedOffsetDp)
                 .size(width = currentThumbWidthDp, height = currentThumbHeightDp)
                 .shadow(
-                    elevation = androidx.compose.ui.unit.lerp(3.dp, 10.dp, heldProgress),
+                    elevation = androidx.compose.ui.unit.lerp(2.5.dp, 9.dp, heldProgress),
                     shape = thumbShape,
                     clip = false,
-                    ambientColor = Color.Black.copy(alpha = androidx.compose.ui.util.lerp(0.18f, 0.34f, heldProgress)),
-                    spotColor = Color.Black.copy(alpha = androidx.compose.ui.util.lerp(0.24f, 0.42f, heldProgress))
+                    ambientColor = Color.Black.copy(alpha = androidx.compose.ui.util.lerp(0.16f, 0.28f, heldProgress)),
+                    spotColor = Color.Black.copy(alpha = androidx.compose.ui.util.lerp(0.22f, 0.36f, heldProgress))
                 )
                 .clip(thumbShape)
         ) {
-            // LAYER A: Idle solid white pill tablet
-            if (heldProgress < 0.99f) {
+            // LAYER A: Solid white pill thumb (fades out quickly as lens lifts, matching Mornye)
+            val whiteAlpha = (1.0f - heldProgress * 1.4f).coerceIn(0f, 1f)
+            if (whiteAlpha > 0.01f) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer { alpha = (1.0f - heldProgress).coerceIn(0f, 1f) }
+                        .graphicsLayer { alpha = whiteAlpha }
                         .background(Color.White)
                         .border(
                             width = 0.5.dp,
@@ -1415,7 +1468,7 @@ fun LiquidGlassSwitch(
                 )
             }
 
-            // LAYER B: Held state - iOS 26 translucent refractive glass lens with real track blur & specular rim
+            // LAYER B: Held optical glass lens — crisp specular rim + subtle frost so refracted track shines through
             if (heldProgress > 0.01f) {
                 Box(
                     modifier = Modifier
@@ -1425,25 +1478,25 @@ fun LiquidGlassSwitch(
                         .hazeBlur(
                             input = HazeInput.Sources(trackHazeState),
                             style = HazeBlurStyle {
-                                blurRadius(6.dp)
-                                noiseFactor(0.01f)
+                                blurRadius(2.5.dp)
+                                noiseFactor(0.008f)
                             }
                         )
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.0f to Color.White.copy(alpha = 0.42f),
-                                    0.45f to Color.White.copy(alpha = 0.08f),
-                                    1.0f to Color.White.copy(alpha = 0.22f)
+                                    0.0f to Color.White.copy(alpha = 0.26f),
+                                    0.42f to Color.White.copy(alpha = 0.03f),
+                                    1.0f to Color.White.copy(alpha = 0.14f)
                                 )
                             )
                         )
                         .border(
-                            width = 1.1.dp,
-                            brush = Brush.linearGradient(
+                            width = 1.0.dp,
+                            brush = Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.White.copy(alpha = 0.85f),
-                                    Color(0xFFA5F3FC).copy(alpha = 0.35f),
+                                    Color.White.copy(alpha = 0.88f),
+                                    Color.White.copy(alpha = 0.22f),
                                     Color.White.copy(alpha = 0.55f)
                                 )
                             ),
