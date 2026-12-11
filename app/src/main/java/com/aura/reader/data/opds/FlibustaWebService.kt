@@ -288,35 +288,136 @@ object FlibustaWebService {
         }
     }
 
-    private val coverCache = ConcurrentHashMap<String, String>()
-    private val coverSemaphore = Semaphore(4)
+    data class FlibustaBookDetails(
+        val coverUrl: String? = null,
+        val annotation: String = "",
+        val downloadSize: String? = null,
+        val year: String? = null,
+        val genres: List<String> = emptyList()
+    )
+
+    private val detailsCache = ConcurrentHashMap<String, FlibustaBookDetails>()
+    private val detailsSemaphore = Semaphore(4)
+
+    fun getCachedDetails(bookId: String): FlibustaBookDetails? {
+        val bid = bookId.removePrefix("flibusta_b_")
+        if (bid.isBlank() || !bid.all { it.isDigit() }) return null
+        return detailsCache[bid]
+    }
+
+    fun mergeDetails(book: OpdsBook, details: FlibustaBookDetails): OpdsBook {
+        val mergedAnnotation = when {
+            details.annotation.isBlank() -> book.annotation
+            book.annotation.isBlank() -> details.annotation
+            book.annotation.contains(details.annotation.take(30)) -> book.annotation
+            book.annotation.length < 80 && (book.annotation.startsWith("Пер.:") || book.annotation == book.downloadSize) ->
+                "${details.annotation}\n\n${book.annotation}"
+            else -> book.annotation
+        }
+        return book.copy(
+            coverUrl = book.coverUrl?.takeIf { it.isNotBlank() } ?: details.coverUrl,
+            annotation = mergedAnnotation,
+            downloadSize = book.downloadSize?.takeIf { it.isNotBlank() } ?: details.downloadSize,
+            year = book.year?.takeIf { it.isNotBlank() } ?: details.year,
+            categories = if (book.categories.isNotEmpty()) book.categories else details.genres
+        )
+    }
 
     /**
-     * Lazily resolves the real cover image URL for a Flibusta book (/b/{bid})
-     * with an in-memory cache and concurrency limit of 4 parallel requests.
+     * Lazily fetches cover image, annotation, size, year, and genres from a Flibusta
+     * book page (/b/{bid}) with in-memory caching and concurrency limit of 4 parallel requests.
      */
-    suspend fun resolveCoverUrl(bookId: String, fb2OrBaseUrl: String): String? = withContext(Dispatchers.IO) {
-        val bid = bookId.removePrefix("flibusta_b_")
+    suspend fun resolveBookDetails(book: OpdsBook): FlibustaBookDetails? = withContext(Dispatchers.IO) {
+        val bid = book.id.removePrefix("flibusta_b_")
         if (bid.isBlank() || !bid.all { it.isDigit() }) return@withContext null
-        coverCache[bid]?.let { cached -> return@withContext cached.ifEmpty { null } }
+        detailsCache[bid]?.let { return@withContext it }
 
-        val webRoot = fb2OrBaseUrl.substringBefore("/b/").substringBefore("/opds").trimEnd('/')
+        val hintUrl = book.fb2Url ?: book.epubUrl ?: book.mobiUrl ?: book.pdfUrl ?: return@withContext null
+        val webRoot = hintUrl.substringBefore("/b/").substringBefore("/opds").trimEnd('/')
         if (!webRoot.startsWith("http")) return@withContext null
 
-        coverSemaphore.withPermit {
-            coverCache[bid]?.let { cached -> return@withPermit cached.ifEmpty { null } }
-            val html = httpGet("$webRoot/b/$bid")
-            if (html == null) return@withPermit null
-            val doc = Jsoup.parse(html)
-            val main = doc.selectFirst("#main") ?: doc
-            val img = main.selectFirst("img[alt*=Cover], img[title*=Cover], img[src^=/i/]")
-            val src = img?.attr("src")?.trim().orEmpty()
-            val resolved = if (src.isNotBlank() && !src.contains("znak")) {
-                if (src.startsWith("http")) src else "$webRoot$src"
-            } else ""
-            coverCache[bid] = resolved
-            resolved.ifEmpty { null }
+        detailsSemaphore.withPermit {
+            detailsCache[bid]?.let { return@withPermit it }
+            val html = httpGet("$webRoot/b/$bid") ?: return@withPermit null
+            val parsed = parseBookPageHtml(html, webRoot)
+            detailsCache[bid] = parsed
+            parsed
         }
+    }
+
+    internal fun parseBookPageHtml(html: String, webRoot: String): FlibustaBookDetails {
+        val doc = Jsoup.parse(html)
+        val main = doc.selectFirst("#main") ?: doc
+
+        // 1. Cover image: any /i/ image inside #main (excluding rating icons / avatars)
+        val coverImg = main.select("img[src]").firstOrNull { img ->
+            val src = img.attr("src").trim()
+            val alt = img.attr("alt").trim().lowercase(Locale.ROOT)
+            val isCoverPath = src.contains("/i/", ignoreCase = true) || alt.contains("cover") || alt.contains("обложк")
+            isCoverPath && !src.contains("znak", ignoreCase = true) && !src.contains("avatar", ignoreCase = true)
+        }
+        val rawSrc = coverImg?.attr("src")?.trim().orEmpty()
+        val coverUrl = if (rawSrc.isNotBlank()) {
+            when {
+                rawSrc.startsWith("http://", ignoreCase = true) || rawSrc.startsWith("https://", ignoreCase = true) -> rawSrc
+                rawSrc.startsWith("//") -> "http:$rawSrc"
+                else -> "$webRoot/${rawSrc.trimStart('/')}"
+            }
+        } else null
+
+        // 2. Annotation: paragraphs or direct text nodes immediately following <h2>Аннотация</h2>
+        val annHeader = main.select("h2").firstOrNull {
+            it.text().contains("Аннотация", ignoreCase = true)
+        }
+        val annParts = mutableListOf<String>()
+        if (annHeader != null) {
+            var sib: Node? = annHeader.nextSibling()
+            while (sib != null) {
+                when (sib) {
+                    is TextNode -> {
+                        val txt = sib.text().trim()
+                        if (txt.isNotBlank()) annParts.add(txt)
+                    }
+                    is Element -> {
+                        val tag = sib.tagName().lowercase(Locale.ROOT)
+                        if (tag == "h2" || tag == "h3" || tag == "hr" || tag == "form" || tag == "div") break
+                        if (tag == "p" || tag == "blockquote") {
+                            val txt = sib.text().trim()
+                            if (txt.isNotBlank()) annParts.add(txt)
+                        }
+                    }
+                }
+                sib = sib.nextSibling()
+            }
+        }
+        val annotation = annParts.joinToString("\n\n").trim()
+
+        // 3. Genres
+        val genres = main.select("p.genre a.genre, a.genre")
+            .map { it.text().trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+
+        // 4. Size / pages
+        val sizeSpan = main.select("span[style*=size]").firstOrNull()?.text()?.trim()?.ifBlank { null }
+
+        // 5. Year
+        val mainText = main.text()
+        val year = Regex("""(?:Издание|Год(?:\s+издания)?)\s*:?\s*(\d{4})""", RegexOption.IGNORE_CASE)
+            .find(mainText)?.groupValues?.get(1)
+
+        return FlibustaBookDetails(
+            coverUrl = coverUrl,
+            annotation = annotation,
+            downloadSize = sizeSpan,
+            year = year,
+            genres = genres
+        )
+    }
+
+    suspend fun resolveCoverUrl(bookId: String, fb2OrBaseUrl: String): String? {
+        val dummy = OpdsBook(id = bookId, title = "", fb2Url = fb2OrBaseUrl)
+        return resolveBookDetails(dummy)?.coverUrl
     }
 
     /**

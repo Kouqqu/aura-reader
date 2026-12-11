@@ -10,6 +10,7 @@ import com.aura.reader.data.model.BookFormat
 import com.aura.reader.data.model.OpdsBook
 import com.aura.reader.data.model.OpdsSearchResult
 import com.aura.reader.data.model.OpdsSearchType
+import com.aura.reader.data.opds.FlibustaWebService
 import com.aura.reader.data.opds.OpdsService
 import com.aura.reader.data.opds.OpdsUrl
 import com.aura.reader.data.preferences.PreferencesManager
@@ -318,7 +319,32 @@ class OpdsViewModel(
     }
 
     fun selectBookForDetails(book: OpdsBook?) {
-        _selectedBookForDetails.value = book
+        if (book == null) {
+            _selectedBookForDetails.value = null
+            return
+        }
+        val cached = if (book.id.startsWith("flibusta_b_")) {
+            FlibustaWebService.getCachedDetails(book.id)?.let {
+                FlibustaWebService.mergeDetails(book, it)
+            } ?: book
+        } else {
+            book
+        }
+        _selectedBookForDetails.value = cached
+
+        if (cached.id.startsWith("flibusta_b_") && (cached.coverUrl.isNullOrBlank() || cached.annotation.isBlank())) {
+            val targetId = cached.id
+            viewModelScope.launch {
+                val details = FlibustaWebService.resolveBookDetails(cached) ?: return@launch
+                _selectedBookForDetails.update { current ->
+                    if (current?.id == targetId) {
+                        FlibustaWebService.mergeDetails(current, details)
+                    } else {
+                        current
+                    }
+                }
+            }
+        }
     }
 
     fun setBaseUrl(url: String) {

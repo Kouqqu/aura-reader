@@ -940,15 +940,15 @@ fun OpdsScreen(
                                                 book = book,
                                                 downloadProgress = progress,
                                                 downloadedBook = downloaded,
-                                                onClick = {
-                                                    if (book.isCategory && book.categoryPath != null) {
-                                                        viewModel.loadCategory(book.categoryPath, book.title)
+                                                onClick = { enrichedBook ->
+                                                    if (enrichedBook.isCategory && enrichedBook.categoryPath != null) {
+                                                        viewModel.loadCategory(enrichedBook.categoryPath, enrichedBook.title)
                                                     } else {
-                                                        viewModel.selectBookForDetails(book)
+                                                        viewModel.selectBookForDetails(enrichedBook)
                                                     }
                                                 },
-                                                onCoverClick = {
-                                                    inspectingCoverBook = book
+                                                onCoverClick = { enrichedBook ->
+                                                    inspectingCoverBook = enrichedBook
                                                 },
                                                 onDownloadFb2 = {
                                                     viewModel.downloadBook(context, book, book.recommendedFormat ?: BookFormat.FB2)
@@ -979,15 +979,15 @@ fun OpdsScreen(
                                                 book = book,
                                                 downloadProgress = progress,
                                                 downloadedBook = downloaded,
-                                                onClick = {
-                                                    if (book.isCategory && book.categoryPath != null) {
-                                                        viewModel.loadCategory(book.categoryPath, book.title)
+                                                onClick = { enrichedBook ->
+                                                    if (enrichedBook.isCategory && enrichedBook.categoryPath != null) {
+                                                        viewModel.loadCategory(enrichedBook.categoryPath, enrichedBook.title)
                                                     } else {
-                                                        viewModel.selectBookForDetails(book)
+                                                        viewModel.selectBookForDetails(enrichedBook)
                                                     }
                                                 },
-                                                onCoverClick = {
-                                                    inspectingCoverBook = book
+                                                onCoverClick = { enrichedBook ->
+                                                    inspectingCoverBook = enrichedBook
                                                 },
                                                 onDownloadFb2 = {
                                                     viewModel.downloadBook(context, book, book.recommendedFormat ?: BookFormat.FB2)
@@ -1050,28 +1050,39 @@ fun OpdsBookCard(
     book: OpdsBook,
     downloadProgress: Int?,
     downloadedBook: Book?,
-    onClick: () -> Unit,
-    onCoverClick: () -> Unit = {},
+    onClick: (OpdsBook) -> Unit,
+    onCoverClick: (OpdsBook) -> Unit = {},
     onDownloadFb2: () -> Unit,
     onOpenBook: (Book) -> Unit,
     onCancelDownload: (() -> Unit)? = null
 ) {
     val strings = LocalAppStrings.current
-    var lazyCoverUrl by remember(book.id, book.coverUrl) { mutableStateOf(book.coverUrl) }
-    LaunchedEffect(book.id, book.coverUrl) {
-        if (lazyCoverUrl.isNullOrBlank() && !book.isCategory && book.id.startsWith("flibusta_b_")) {
-            val hintUrl = book.fb2Url ?: book.epubUrl ?: book.mobiUrl ?: book.pdfUrl ?: ""
-            val resolved = com.aura.reader.data.opds.FlibustaWebService.resolveCoverUrl(book.id, hintUrl)
-            if (!resolved.isNullOrBlank()) {
-                lazyCoverUrl = resolved
+    var enrichedDetails by remember(book.id) {
+        mutableStateOf(
+            if (!book.isCategory && book.id.startsWith("flibusta_b_")) {
+                com.aura.reader.data.opds.FlibustaWebService.getCachedDetails(book.id)
+            } else null
+        )
+    }
+    LaunchedEffect(book.id) {
+        if (enrichedDetails == null && !book.isCategory && book.id.startsWith("flibusta_b_") &&
+            (book.coverUrl.isNullOrBlank() || book.annotation.isBlank())
+        ) {
+            val resolved = com.aura.reader.data.opds.FlibustaWebService.resolveBookDetails(book)
+            if (resolved != null) {
+                enrichedDetails = resolved
             }
         }
+    }
+    val displayBook = remember(book, enrichedDetails) {
+        val d = enrichedDetails
+        if (d != null) com.aura.reader.data.opds.FlibustaWebService.mergeDetails(book, d) else book
     }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable { onClick(displayBook) },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
@@ -1088,14 +1099,14 @@ fun OpdsBookCard(
                 modifier = Modifier
                     .size(width = 56.dp, height = 80.dp)
                     .then(
-                        if (!book.isCategory) {
-                            Modifier.clickable { onCoverClick() }
+                        if (!displayBook.isCategory) {
+                            Modifier.clickable { onCoverClick(displayBook) }
                         } else Modifier
                     ),
                 shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant
             ) {
-                if (book.isCategory) {
+                if (displayBook.isCategory) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.AutoStories,
@@ -1104,13 +1115,13 @@ fun OpdsBookCard(
                             modifier = Modifier.size(28.dp)
                         )
                     }
-                } else if (!lazyCoverUrl.isNullOrBlank()) {
+                } else if (!displayBook.coverUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(LocalContext.current)
-                            .data(lazyCoverUrl)
+                            .data(displayBook.coverUrl)
                             .crossfade(true)
                             .build(),
-                        contentDescription = book.title,
+                        contentDescription = displayBook.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -1133,7 +1144,7 @@ fun OpdsBookCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = book.title,
+                    text = displayBook.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -1141,10 +1152,10 @@ fun OpdsBookCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                if (book.author.isNotBlank()) {
+                if (displayBook.author.isNotBlank()) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = book.author,
+                        text = displayBook.author,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
@@ -1152,10 +1163,10 @@ fun OpdsBookCard(
                     )
                 }
 
-                if (book.annotation.isNotBlank()) {
+                if (displayBook.annotation.isNotBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = book.annotation,
+                        text = displayBook.annotation,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
@@ -1195,18 +1206,18 @@ fun OpdsBookCard(
                             }
                         }
                     }
-                } else if (!book.isCategory) {
+                } else if (!displayBook.isCategory) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        val recFormat = book.recommendedFormat
+                        val recFormat = displayBook.recommendedFormat
                         val formatBadges = listOfNotNull(
-                            book.fb2Url?.let { BookFormat.FB2 to "FB2" },
-                            book.epubUrl?.let { BookFormat.EPUB to "EPUB" },
-                            book.mobiUrl?.let { BookFormat.MOBI to "MOBI" },
-                            book.pdfUrl?.let { BookFormat.PDF to "PDF" }
+                            displayBook.fb2Url?.let { BookFormat.FB2 to "FB2" },
+                            displayBook.epubUrl?.let { BookFormat.EPUB to "EPUB" },
+                            displayBook.mobiUrl?.let { BookFormat.MOBI to "MOBI" },
+                            displayBook.pdfUrl?.let { BookFormat.PDF to "PDF" }
                         )
                         formatBadges.forEach { (fmt, label) ->
                             val isRec = recFormat == fmt
@@ -1224,20 +1235,20 @@ fun OpdsBookCard(
                                 )
                             }
                         }
-                        if (book.downloadSize != null) {
+                        if (displayBook.downloadSize != null) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
-                                    text = book.downloadSize,
+                                    text = displayBook.downloadSize,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
-                        if (book.downloadsCount > 0) {
+                        if (displayBook.downloadsCount > 0) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)
@@ -1254,7 +1265,7 @@ fun OpdsBookCard(
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Text(
-                                        text = "${book.downloadsCount}",
+                                        text = "${displayBook.downloadsCount}",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onTertiaryContainer
@@ -1262,26 +1273,26 @@ fun OpdsBookCard(
                                 }
                             }
                         }
-                        if (!book.year.isNullOrBlank()) {
+                        if (!displayBook.year.isNullOrBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
-                                    text = strings.yearLabel(book.year),
+                                    text = strings.yearLabel(displayBook.year),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
-                        if (!book.language.isNullOrBlank()) {
+                        if (!displayBook.language.isNullOrBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                             ) {
                                 Text(
-                                    text = book.language,
+                                    text = displayBook.language,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
