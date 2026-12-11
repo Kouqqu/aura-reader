@@ -1712,3 +1712,8 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 - **Cleanup (`.gitignore`, `colors.xml`, `strings.xml`, deleted dead files):**
   - Removed unreferenced `AddBooksScreen.kt`, `FootnoteBottomSheet.kt`, and `EInkDetector.kt` (−371 lines); removed 4 duplicate PNGs in `res/drawable/`, unused `ic_aura_logo_vice.xml`, `ic_book.xml`, `font_certs.xml`, 20 unused color/string entries, old `assets/logo*`, `docs/i18n-audit.md`, and local `brag-output*` directories.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.0 (versionCode 263) — Stable Release on `main`
+- **Release Promotion (`app/build.gradle.kts`, `.github/workflows/build-apk.yml`, `docs/upgrades.md`, `docs/verification.md`):**
+  - Merged `beta` (`2.4.0-beta.39`) into `main`, bumped `versionName` to `"2.4.0"` and `versionCode` to `263`, and updated the stable GitHub Release notes in `.github/workflows/build-apk.yml`.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

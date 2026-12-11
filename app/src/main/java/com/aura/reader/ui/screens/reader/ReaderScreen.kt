@@ -229,7 +229,6 @@ fun ReaderScreen(
         }
     }
     val currentChapterIndex by viewModel.currentChapterIndex.collectAsState()
-    val openError by viewModel.openError.collectAsState()
     val savedOffset by viewModel.savedScrollOffset.collectAsState()
     val tapZonesHintShown by viewModel.tapZonesHintShown.collectAsState()
     val savedTextOffset by viewModel.savedTextOffset.collectAsState()

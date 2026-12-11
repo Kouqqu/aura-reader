@@ -3,6 +3,11 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-12, release `2.4.0` (`versionCode 263`).
+`2.4.0` stable release (promoted from `2.4.0-beta.39`, changed no dependencies since `2.4.0-beta.39`):
+- Promoted the full `2.4.0` beta cycle (`beta.1`–`beta.39`) to `main`: realistic Paper Curl mode, LRA Paper Flip haptics, frame-synced TTS word highlight & live speed, Characters directory, Quote Card sharing, EPUB/FB2 metadata writer, Global Vocabulary with flashcards, reading activity heatmap, 3-tab reader settings, improved OPDS search & Standard/Custom toggle, Material 3 Expressive + unified Liquid Glass (Mornye-style glass switches, dominant cover glow, unified bottom sheets), seasonal holiday Canvas effects, refreshed Indigo app icon + monochrome vector, complete 7-language i18n, and full repository/resource cleanup.
+- Updated stable GitHub Release notes in `.github/workflows/build-apk.yml`.
+
 Last updated: 2026-12-11, release `2.4.0-beta.39` (`versionCode 262`).
 `2.4.0-beta.39` changed no dependencies:
 - Logo proportions, Indigo-matched backdrop & splash update (`ic_launcher_background.xml`, `ic_launcher_foreground.png`, `ic_launcher_monochrome.xml`, `ic_aura_logo*.png`, `ic_splash_logo.png`, `LibraryTopBar.kt`, `mipmap-*/ic_launcher*.png`): Shifted the icon background gradient toward the new default `INDIGO` palette (`#3F4DC4 → #313A9E → #2A227A`); balanced the launcher foreground/monochrome emblem size so it sits comfortably inside the adaptive safe zone; enlarged the in-app header `A` logo (`25/40dp`) with the matching Indigo gradient; updated `ic_splash_logo.png` to the new logo.
