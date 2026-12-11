@@ -237,11 +237,28 @@ fun ChapterPagingView(
         }
 
         val initialPagerSpread = prevPageOffset + calculatedInitialPage
+        val clampedInitialSpread = initialPagerSpread.coerceIn(prevPageOffset, (totalPagerSpreads - 1).coerceAtLeast(prevPageOffset))
         val pagerState = rememberPagerState(
-            initialPage = initialPagerSpread.coerceIn(prevPageOffset, (totalPagerSpreads - 1).coerceAtLeast(prevPageOffset)),
+            initialPage = clampedInitialSpread,
             pageCount = { totalPagerSpreads.coerceAtLeast(1) }
         )
         val coroutineScope = rememberCoroutineScope()
+        val isEInk = LocalEInkMode.current
+        val useRealisticCurl = !isEInk && settings.pageAnimation == PageTurnAnimation.REALISTIC_CURL
+        val realisticCurlController = rememberRealisticCurlController()
+        var curlCurrentSpread by remember { mutableIntStateOf(clampedInitialSpread) }
+        val effectiveCurrentSpread = if (useRealisticCurl) curlCurrentSpread else pagerState.currentPage
+
+        LaunchedEffect(useRealisticCurl) {
+            if (useRealisticCurl) {
+                curlCurrentSpread = pagerState.currentPage.coerceIn(0, (totalPagerSpreads - 1).coerceAtLeast(0))
+            } else {
+                val safeTarget = curlCurrentSpread.coerceIn(0, (totalPagerSpreads - 1).coerceAtLeast(0))
+                if (pagerState.currentPage != safeTarget) {
+                    pagerState.scrollToPage(safeTarget)
+                }
+            }
+        }
 
         LaunchedEffect(ttsState.currentOriginalBlockIndex, isTtsHighlightActive) {
             if (isTtsHighlightActive && ttsState.currentOriginalBlockIndex >= 0) {
@@ -252,22 +269,29 @@ fun ChapterPagingView(
                 if (targetPageIdx != -1) {
                     val targetSpread = if (isTwoColumn) targetPageIdx / 2 else targetPageIdx
                     val targetPagerSpread = targetSpread + prevPageOffset
-                    if (pagerState.currentPage != targetPagerSpread && targetPagerSpread in 0 until totalPagerSpreads) {
-                        pagerState.animateScrollToPage(targetPagerSpread)
+                    if (effectiveCurrentSpread != targetPagerSpread && targetPagerSpread in 0 until totalPagerSpreads) {
+                        if (useRealisticCurl) {
+                            if (targetPagerSpread == curlCurrentSpread + 1) {
+                                realisticCurlController.animateForward()
+                            } else {
+                                curlCurrentSpread = targetPagerSpread
+                            }
+                        } else {
+                            pagerState.animateScrollToPage(targetPagerSpread)
+                        }
                     }
                 }
             }
         }
-        val isEInk = LocalEInkMode.current
         val pageHaptics = rememberPageTurnHaptics()
         var lastHapticSpread by remember { mutableIntStateOf(-1) }
         var lastHapticOffset by remember { mutableFloatStateOf(pagerState.currentPage.toFloat()) }
         var hadDragRustle by remember { mutableStateOf(false) }
         var hasNotifiedBookEnd by remember { mutableStateOf(false) }
 
-        // Smoothly rising paper-rustle haptics while dragging a page
-        LaunchedEffect(pagerState.isScrollInProgress, pagerState.currentPageOffsetFraction, isEInk) {
-            if (!isEInk && settings.hapticFeedbackEnabled && pagerState.isScrollInProgress) {
+        // Smoothly rising paper-rustle haptics while dragging a page in HorizontalPager modes
+        LaunchedEffect(pagerState.isScrollInProgress, pagerState.currentPageOffsetFraction, isEInk, useRealisticCurl) {
+            if (!useRealisticCurl && !isEInk && settings.hapticFeedbackEnabled && pagerState.isScrollInProgress) {
                 val currentOffset = pagerState.currentPage + pagerState.currentPageOffsetFraction
                 val delta = kotlin.math.abs(currentOffset - lastHapticOffset)
                 if (delta >= 0.11f) {
@@ -281,7 +305,8 @@ fun ChapterPagingView(
             }
         }
 
-        LaunchedEffect(pagerState, totalPagerSpreads, hasPrev, hasNext) {
+        LaunchedEffect(pagerState, totalPagerSpreads, hasPrev, hasNext, useRealisticCurl) {
+            if (useRealisticCurl) return@LaunchedEffect
             snapshotFlow { pagerState.settledPage }.collect { settled ->
                 if (hasPrev && settled == 0) {
                     if (!isEInk && settings.hapticFeedbackEnabled) {
@@ -299,12 +324,14 @@ fun ChapterPagingView(
             }
         }
 
-        LaunchedEffect(pagerState.currentPage, prevPageOffset, contentSpreadsCount, isTwoColumn, pages) {
-            val currentSpread = pagerState.currentPage - prevPageOffset
+        LaunchedEffect(effectiveCurrentSpread, prevPageOffset, contentSpreadsCount, isTwoColumn, pages) {
+            val currentSpread = effectiveCurrentSpread - prevPageOffset
             if (currentSpread in 0 until contentSpreadsCount) {
                 val userFlipped = lastHapticSpread != -1
+                val atBookEnd = currentSpread >= contentSpreadsCount - 1 && chapterIndex >= totalChapters - 1
+                val isNewBookEnd = userFlipped && atBookEnd && !hasNotifiedBookEnd
                 if (currentSpread != lastHapticSpread) {
-                    if (userFlipped && !isEInk && settings.hapticFeedbackEnabled) {
+                    if (userFlipped && !isEInk && settings.hapticFeedbackEnabled && !isNewBookEnd) {
                         pageHaptics.performPaperFlip(fromTap = !hadDragRustle)
                     }
                     hadDragRustle = false
@@ -316,9 +343,8 @@ fun ChapterPagingView(
 
                 val currentBlock = pages.getOrNull(activePageIdx)?.firstOrNull()?.first ?: 0
                 val textOffset = pages.getOrNull(activePageIdx)?.firstOrNull()?.second?.sourceTextOffset ?: 0
-                val atBookEnd = currentSpread >= contentSpreadsCount - 1 && chapterIndex >= totalChapters - 1
                 onUpdateProgress(currentBlock, blocks.size.coerceAtLeast(1), textOffset, 0, atBookEnd)
-                if (userFlipped && atBookEnd && !hasNotifiedBookEnd) {
+                if (isNewBookEnd) {
                     hasNotifiedBookEnd = true
                     if (!isEInk && settings.hapticFeedbackEnabled) {
                         pageHaptics.performBookEnd()
@@ -330,8 +356,12 @@ fun ChapterPagingView(
 
         LaunchedEffect(pages, isTwoColumn) {
             val targetPagerSpread = prevPageOffset + calculatedInitialPage
-            if (targetPagerSpread != pagerState.currentPage && targetPagerSpread in prevPageOffset until (prevPageOffset + contentSpreadsCount)) {
-                pagerState.scrollToPage(targetPagerSpread)
+            if (targetPagerSpread in prevPageOffset until (prevPageOffset + contentSpreadsCount)) {
+                if (useRealisticCurl) {
+                    curlCurrentSpread = targetPagerSpread
+                } else if (targetPagerSpread != pagerState.currentPage) {
+                    pagerState.scrollToPage(targetPagerSpread)
+                }
             }
         }
 
@@ -340,10 +370,14 @@ fun ChapterPagingView(
             if (targetPage != null) {
                 val targetSpread = if (isTwoColumn) targetPage / 2 else targetPage
                 val targetPagerSpread = prevPageOffset + targetSpread
-                if (targetPagerSpread in prevPageOffset until (prevPageOffset + contentSpreadsCount) && targetPagerSpread != pagerState.currentPage) {
+                if (targetPagerSpread in prevPageOffset until (prevPageOffset + contentSpreadsCount) && targetPagerSpread != effectiveCurrentSpread) {
                     lastHapticSpread = targetSpread
                     lastHapticOffset = targetPagerSpread.toFloat()
-                    pagerState.scrollToPage(targetPagerSpread)
+                    if (useRealisticCurl) {
+                        curlCurrentSpread = targetPagerSpread
+                    } else {
+                        pagerState.scrollToPage(targetPagerSpread)
+                    }
                 }
                 onConsumeTargetPage()
             }
@@ -360,7 +394,9 @@ fun ChapterPagingView(
                 if (foundPage in pages.indices) {
                     val targetSpread = if (isTwoColumn) foundPage / 2 else foundPage
                     val targetPagerSpread = prevPageOffset + targetSpread
-                    if (settings.pageAnimation == PageTurnAnimation.INSTANT) {
+                    if (useRealisticCurl) {
+                        curlCurrentSpread = targetPagerSpread
+                    } else if (settings.pageAnimation == PageTurnAnimation.INSTANT) {
                         pagerState.scrollToPage(targetPagerSpread)
                     } else {
                         pagerState.animateScrollToPage(targetPagerSpread)
@@ -412,8 +448,14 @@ fun ChapterPagingView(
         }
 
         LaunchedEffect(ttsTargetPagerSpread, isTtsHighlightActive) {
-            if (isTtsHighlightActive && ttsTargetPagerSpread >= 0 && ttsTargetPagerSpread != pagerState.currentPage) {
-                if (settings.pageAnimation == PageTurnAnimation.INSTANT) {
+            if (isTtsHighlightActive && ttsTargetPagerSpread >= 0 && ttsTargetPagerSpread != effectiveCurrentSpread) {
+                if (useRealisticCurl) {
+                    if (ttsTargetPagerSpread == curlCurrentSpread + 1) {
+                        realisticCurlController.animateForward()
+                    } else {
+                        curlCurrentSpread = ttsTargetPagerSpread
+                    }
+                } else if (settings.pageAnimation == PageTurnAnimation.INSTANT) {
                     pagerState.scrollToPage(ttsTargetPagerSpread)
                 } else {
                     pagerState.animateScrollToPage(ttsTargetPagerSpread)
@@ -480,82 +522,27 @@ fun ChapterPagingView(
             }
         }
         val onPrevPageAction: () -> Unit = {
-            if (pagerState.currentPage > 0) {
+            if (useRealisticCurl) {
+                realisticCurlController.animateBackward()
+            } else if (pagerState.currentPage > 0) {
                 flipPage(pagerState.currentPage - 1)
             }
         }
         val onNextPageAction: () -> Unit = {
-            if (pagerState.currentPage < totalPagerSpreads - 1) {
+            if (useRealisticCurl) {
+                realisticCurlController.animateForward()
+            } else if (pagerState.currentPage < totalPagerSpreads - 1) {
                 flipPage(pagerState.currentPage + 1)
             }
         }
 
-        HorizontalPager(
-            state = pagerState,
-            userScrollEnabled = !isEInk && settings.pageAnimation != PageTurnAnimation.INSTANT,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(instantSwipeModifier)
-        ) { spreadIdx ->
-            // Вычисляем, насколько страница сдвинута от центра (от -1.0 до 1.0)
-            val pageOffset = ((pagerState.currentPage - spreadIdx) + pagerState.currentPageOffsetFraction)
-            val animModifier = when (settings.pageAnimation) {
-                PageTurnAnimation.CURL -> {
-                    Modifier
-                        .graphicsLayer {
-                            // 1. Убираем стандартное плоское смещение Pager, возвращая страницу в центр
-                            translationX = pageOffset * size.width
-
-                            // 2. Устанавливаем точку вращения (левый корешок или правый край)
-                            transformOrigin = TransformOrigin(
-                                pivotFractionX = if (pageOffset > 0) 0f else 1f,
-                                pivotFractionY = 0.5f
-                            )
-
-                            // 3. Вычисляем угол вращения (разворот на 180 градусов)
-                            val rotation = pageOffset * -180f
-                            // Ограничиваем, чтобы не улетало
-                            rotationY = rotation.coerceIn(-180f, 180f)
-
-                            // 4. Добавляем глубину (перспективу)
-                            cameraDistance = 12f * density.density
-                        }
-                        // 5. Динамическое скрытие: скрываем тыльную сторону "листа" после поворота на 90 градусов
-                        .graphicsLayer {
-                            alpha = if (pageOffset.absoluteValue >= 0.5f) 0f else 1f
-                        }
-                        // 6. Реалистичная тень в месте сгиба/стыка страниц
-                        .drawWithContent {
-                            drawContent()
-                            if (pageOffset != 0f) {
-                                val shadowAlpha = (pageOffset.absoluteValue).coerceIn(0f, 0.6f)
-                                val brush = if (pageOffset > 0) {
-                                    Brush.horizontalGradient(
-                                        colors = listOf(Color.Black.copy(alpha = shadowAlpha), Color.Transparent),
-                                        startX = 0f,
-                                        endX = size.width
-                                    )
-                                } else {
-                                    Brush.horizontalGradient(
-                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = shadowAlpha)),
-                                        startX = 0f,
-                                        endX = size.width
-                                    )
-                                }
-                                drawRect(brush = brush)
-                            }
-                        }
-                }
-                PageTurnAnimation.SLIDE -> Modifier
-                PageTurnAnimation.INSTANT -> Modifier
-            }
-
+        val renderSpreadContent: @Composable (Int, Modifier) -> Unit = { spreadIdx, extraModifier ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(animModifier)
+                    .then(extraModifier)
                     .background(MaterialTheme.colorScheme.background)
-                    .pointerInput(pagerState.currentPage, totalPagerSpreads) {
+                    .pointerInput(effectiveCurrentSpread, totalPagerSpreads, useRealisticCurl) {
                         detectTapGestures { offset ->
                             val edgeThreshold = 72.dp.toPx()
                             if (offset.x < edgeThreshold) {
@@ -777,8 +764,97 @@ fun ChapterPagingView(
             }
         }
 
+        if (useRealisticCurl) {
+            RealisticPageCurlHost(
+                currentSpread = curlCurrentSpread.coerceIn(0, (totalPagerSpreads - 1).coerceAtLeast(0)),
+                totalSpreads = totalPagerSpreads.coerceAtLeast(1),
+                paperColor = MaterialTheme.colorScheme.background,
+                controller = realisticCurlController,
+                onDragRustle = { progress ->
+                    if (settings.hapticFeedbackEnabled) {
+                        pageHaptics.performPaperRustle(progress)
+                        hadDragRustle = true
+                    }
+                },
+                onCommitSpreadChange = { delta ->
+                    val nextSpread = (curlCurrentSpread + delta).coerceIn(0, (totalPagerSpreads - 1).coerceAtLeast(0))
+                    if (hasPrev && nextSpread == 0) {
+                        if (settings.hapticFeedbackEnabled) {
+                            pageHaptics.performChapterTurn()
+                        }
+                        hadDragRustle = false
+                        onPrevChapter()
+                    } else if (hasNext && nextSpread == totalPagerSpreads - 1) {
+                        if (settings.hapticFeedbackEnabled) {
+                            pageHaptics.performChapterTurn()
+                        }
+                        hadDragRustle = false
+                        onNextChapter()
+                    } else {
+                        curlCurrentSpread = nextSpread
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            ) { spreadIdx ->
+                renderSpreadContent(spreadIdx, Modifier)
+            }
+        } else {
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = !isEInk && settings.pageAnimation != PageTurnAnimation.INSTANT,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(instantSwipeModifier)
+            ) { spreadIdx ->
+                // Вычисляем, насколько страница сдвинута от центра (от -1.0 до 1.0)
+                val pageOffset = ((pagerState.currentPage - spreadIdx) + pagerState.currentPageOffsetFraction)
+                val animModifier = when (settings.pageAnimation) {
+                    PageTurnAnimation.CURL -> {
+                        Modifier
+                            .graphicsLayer {
+                                translationX = pageOffset * size.width
+                                transformOrigin = TransformOrigin(
+                                    pivotFractionX = if (pageOffset > 0) 0f else 1f,
+                                    pivotFractionY = 0.5f
+                                )
+                                val rotation = pageOffset * -180f
+                                rotationY = rotation.coerceIn(-180f, 180f)
+                                cameraDistance = 12f * density.density
+                            }
+                            .graphicsLayer {
+                                alpha = if (pageOffset.absoluteValue >= 0.5f) 0f else 1f
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                if (pageOffset != 0f) {
+                                    val shadowAlpha = (pageOffset.absoluteValue).coerceIn(0f, 0.6f)
+                                    val brush = if (pageOffset > 0) {
+                                        Brush.horizontalGradient(
+                                            colors = listOf(Color.Black.copy(alpha = shadowAlpha), Color.Transparent),
+                                            startX = 0f,
+                                            endX = size.width
+                                        )
+                                    } else {
+                                        Brush.horizontalGradient(
+                                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = shadowAlpha)),
+                                            startX = 0f,
+                                            endX = size.width
+                                        )
+                                    }
+                                    drawRect(brush = brush)
+                                }
+                            }
+                    }
+                    PageTurnAnimation.SLIDE,
+                    PageTurnAnimation.INSTANT,
+                    PageTurnAnimation.REALISTIC_CURL -> Modifier
+                }
+                renderSpreadContent(spreadIdx, animModifier)
+            }
+        }
+
         // Kindle-style Bottom Reading Progress Indicator (cycles: % -> time remaining -> page count)
-        val contentSpreadForProgress = (pagerState.currentPage - prevPageOffset).coerceIn(0, (contentSpreadsCount - 1).coerceAtLeast(0))
+        val contentSpreadForProgress = (effectiveCurrentSpread - prevPageOffset).coerceIn(0, (contentSpreadsCount - 1).coerceAtLeast(0))
         val intraChapterProgress = if (contentSpreadsCount > 1) {
             (contentSpreadForProgress.toFloat() / (contentSpreadsCount - 1)).coerceIn(0f, 1f)
         } else 0f
@@ -797,7 +873,7 @@ fun ChapterPagingView(
         }
         val minutesLeft = (remainingWords / userWpm.coerceAtLeast(80f)).roundToInt().coerceAtLeast(1)
 
-        LaunchedEffect(pagerState.currentPage) {
+        LaunchedEffect(effectiveCurrentSpread) {
             val pageBlocks = if (isTwoColumn) {
                 val p1 = contentSpreadForProgress * 2
                 val p2 = p1 + 1

@@ -90,7 +90,7 @@ class PageTurnHaptics(
         } else {
             1f - ((p - 0.55f) / 0.45f) * 0.35f
         }.coerceIn(0f, 1f)
-        val scale = (0.14f + 0.24f * curve).coerceIn(0.12f, 0.40f)
+        val scale = (0.34f + 0.34f * curve).coerceIn(0.32f, 0.70f)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && vibrator != null) {
             when {
@@ -103,7 +103,7 @@ class PageTurnHaptics(
                 }
                 hasTick -> {
                     val effect = VibrationEffect.startComposition()
-                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, (scale * 0.72f).coerceIn(0.10f, 0.32f))
+                        .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, (scale * 0.85f).coerceIn(0.28f, 0.62f))
                         .compose()
                     playEffect(effect)
                     return
@@ -112,8 +112,8 @@ class PageTurnHaptics(
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && supportsAmplitude) {
-            val amp = (20 + (48 * curve)).roundToInt().coerceIn(1, 255)
-            playEffect(VibrationEffect.createOneShot(6L, amp))
+            val amp = (55 + (85 * curve)).roundToInt().coerceIn(1, 255)
+            playEffect(VibrationEffect.createOneShot(8L, amp))
         } else {
             fallbackHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
@@ -129,10 +129,10 @@ class PageTurnHaptics(
             val comp = VibrationEffect.startComposition()
             var added = false
             if (fromTap && hasQuickRise) {
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.26f)
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.44f)
                 added = true
             } else if (hasLowTick) {
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.20f)
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.42f)
                 added = true
             }
 
@@ -141,7 +141,7 @@ class PageTurnHaptics(
                 hasThud -> {
                     comp.addPrimitive(
                         VibrationEffect.Composition.PRIMITIVE_THUD,
-                        if (fromTap) 0.42f else 0.46f,
+                        if (fromTap) 0.62f else 0.66f,
                         if (added) delayMs else 0
                     )
                     added = true
@@ -149,7 +149,7 @@ class PageTurnHaptics(
                 hasLowTick -> {
                     comp.addPrimitive(
                         VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
-                        0.42f,
+                        0.64f,
                         if (added) delayMs else 0
                     )
                     added = true
@@ -157,7 +157,7 @@ class PageTurnHaptics(
                 hasClick -> {
                     comp.addPrimitive(
                         VibrationEffect.Composition.PRIMITIVE_CLICK,
-                        0.34f,
+                        0.56f,
                         if (added) delayMs else 0
                     )
                     added = true
@@ -171,8 +171,8 @@ class PageTurnHaptics(
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && supportsAmplitude) {
-            val timings = if (fromTap) longArrayOf(0, 7, 12, 13) else longArrayOf(0, 6, 10, 14)
-            val amps = if (fromTap) intArrayOf(0, 42, 0, 92) else intArrayOf(0, 34, 0, 98)
+            val timings = if (fromTap) longArrayOf(0, 9, 12, 16) else longArrayOf(0, 8, 10, 16)
+            val amps = if (fromTap) intArrayOf(0, 75, 0, 145) else intArrayOf(0, 65, 0, 155)
             playEffect(VibrationEffect.createWaveform(timings, amps, -1))
         } else {
             fallbackHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -187,18 +187,18 @@ class PageTurnHaptics(
             val comp = VibrationEffect.startComposition()
             var added = false
             if (hasQuickRise) {
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.36f)
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.48f)
                 added = true
             }
             if (hasThud) {
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.66f, if (added) 18 else 0)
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.80f, if (added) 18 else 0)
                 added = true
             } else if (hasClick) {
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.55f, if (added) 16 else 0)
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.72f, if (added) 16 else 0)
                 added = true
             }
             if (hasLowTick) {
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.24f, if (added) 20 else 0)
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.42f, if (added) 20 else 0)
                 added = true
             }
             if (added) {
@@ -210,8 +210,8 @@ class PageTurnHaptics(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && supportsAmplitude) {
             playEffect(
                 VibrationEffect.createWaveform(
-                    longArrayOf(0, 10, 18, 18),
-                    intArrayOf(0, 64, 0, 128),
+                    longArrayOf(0, 12, 18, 20),
+                    intArrayOf(0, 95, 0, 175),
                     -1
                 )
             )
@@ -221,18 +221,25 @@ class PageTurnHaptics(
     }
 
     /**
-     * Gentle closing swell when reaching the final page of the book.
+     * Distinct warm closing cadence when reaching the final page of the book.
      */
     fun performBookEnd() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && vibrator != null) {
             val comp = VibrationEffect.startComposition()
             var added = false
             if (hasSlowRise) {
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_SLOW_RISE, 0.34f)
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_SLOW_RISE, 0.64f)
+                added = true
+            } else if (hasQuickRise) {
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.58f)
                 added = true
             }
             if (hasThud) {
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.54f, if (added) 26 else 0)
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.88f, if (added) 26 else 0)
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.56f, 34)
+                added = true
+            } else if (hasClick) {
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.78f, if (added) 24 else 0)
                 added = true
             }
             if (added) {
@@ -244,8 +251,8 @@ class PageTurnHaptics(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && supportsAmplitude) {
             playEffect(
                 VibrationEffect.createWaveform(
-                    longArrayOf(0, 14, 24, 16),
-                    intArrayOf(0, 50, 0, 110),
+                    longArrayOf(0, 18, 24, 22, 30, 16),
+                    intArrayOf(0, 90, 0, 185, 0, 115),
                     -1
                 )
             )

@@ -3,6 +3,11 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-11, release `2.4.0-beta.37` (`versionCode 260`).
+`2.4.0-beta.37` changed no dependencies:
+- Realistic Paper Curl page-turn mode (`RealisticPageCurl.kt`, `ChapterPagingView.kt`, `ReaderPreferences.kt`, `ReaderSettingsBottomSheet.kt`, `AppStrings.kt`): Added `PageTurnAnimation.REALISTIC_CURL` ("Загиб листа" / "Paper curl", localized across all 7 languages) as an additional animation option. Renders a GPU-accelerated `GraphicsLayer` page curl with finger-tracking `(x, y)` fold geometry, mirrored translucent paper back, 3D cylindrical spine highlight, cast shadow on the next page, tap-to-turn animation, and zero overhead at rest.
+- Calibrated Paper Flip haptics (`PageTurnHaptics.kt`, `ChapterPagingView.kt`): Boosted drag rustle (`0.34–0.70`) and page-flip landing (`0.44 / 0.66`) amplitudes to match chapter-turn feel; prevented `performPaperFlip()` from colliding with `performBookEnd()` on the last page of a book and strengthened the closing book-end cadence.
+
 Last updated: 2026-12-11, release `2.4.0-beta.36` (`versionCode 259`).
 `2.4.0-beta.36` changed no dependencies:
 - Mornye-inspired iOS 26/27 Liquid Glass switch (`LiquidGlass.kt`): Updated switch proportions to authentic wide oval (`60×28dp` track, `35×24dp` idle thumb, `54×36dp` held lens), added Mornye's `200ms` lift delay so quick taps stay crisp white while press-and-hold/drag lifts into a glass lens, added `VelocityTracker` inertia handoff, faster white-to-glass fade (`1 - held * 1.4`), and AGSL Snell refraction (`Modifier.liquidRefraction`) on the track (API 33+).

@@ -1688,3 +1688,11 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
   - Removed the remaining `X` close button in `AddBooksBottomSheet` and removed "Find in book text" from `CharactersBottomSheet` (keeping Manual & Wikipedia).
   - Disabled vertical scroll/jelly overscroll in `SettingsAboutPage` when content fits on screen; smoothly hid color presets when Material You is active and nested Holiday Styles directly under "Праздничная атмосфера".
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.0-beta.37 (versionCode 260) — Realistic Paper Curl Mode & Calibrated Haptics
+- **Realistic Paper Curl (`RealisticPageCurl.kt`, `ChapterPagingView.kt`, `ReaderPreferences.kt`, `ReaderSettingsBottomSheet.kt`, `AppStrings.kt`):**
+  - Added `PageTurnAnimation.REALISTIC_CURL` as an extra page-turn animation option with 7-language strings.
+  - Implemented GPU `GraphicsLayer` curved page-turn rendering with dynamic `(x, y)` corner fold geometry, Householder-reflected translucent paper underside, 3D cylindrical specular highlight, and directional cast shadows, while preserving untouched text selection, TTS, and tap zones at rest.
+- **Haptics Calibration (`PageTurnHaptics.kt`, `ChapterPagingView.kt`):**
+  - Boosted drag rustle and page-flip landing intensities and fixed book-end haptic collision so reaching the final page plays a clear closing cadence.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

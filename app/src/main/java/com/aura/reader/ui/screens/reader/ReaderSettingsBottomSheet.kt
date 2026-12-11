@@ -957,6 +957,13 @@ fun ReaderSettingsBottomSheet(
                             colors = chipColors,
                             border = chipBorder
                         )
+                        FilterChip(
+                            selected = settings.pageAnimation == PageTurnAnimation.REALISTIC_CURL,
+                            onClick = { onPageAnimationChange(PageTurnAnimation.REALISTIC_CURL) },
+                            label = { Text(strings.pageAnimationRealisticCurl, maxLines = 1, softWrap = false) },
+                            colors = chipColors,
+                            border = chipBorder
+                        )
                     }
                 }
                 }
