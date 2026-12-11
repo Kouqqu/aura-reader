@@ -1705,3 +1705,10 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 - **Page-Turn Haptics (`PageTurnHaptics.kt`):**
   - Softened the final landing impulse in `performPaperFlip` (`PRIMITIVE_THUD` `0.46 / 0.48`).
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.0-beta.39 (versionCode 262) — Indigo Logo Tuning, Splash Refresh & Dead Code/Resource Cleanup
+- **Logo, Splash & Header (`ic_launcher_background.xml`, `ic_launcher_foreground.png`, `ic_launcher_monochrome.xml`, `ic_aura_logo*.png`, `ic_splash_logo.png`, `LibraryTopBar.kt`):**
+  - Shifted icon background gradient closer to the default `INDIGO` preset (`#3F4DC4 → #313A9E → #2A227A`), reduced launcher foreground/monochrome emblem scale for balanced padding, enlarged the main-screen header `A` logo (`25/40dp`) with matching Indigo gradient, and updated `ic_splash_logo.png`.
+- **Cleanup (`.gitignore`, `colors.xml`, `strings.xml`, deleted dead files):**
+  - Removed unreferenced `AddBooksScreen.kt`, `FootnoteBottomSheet.kt`, and `EInkDetector.kt` (−371 lines); removed 4 duplicate PNGs in `res/drawable/`, unused `ic_aura_logo_vice.xml`, `ic_book.xml`, `font_certs.xml`, 20 unused color/string entries, old `assets/logo*`, `docs/i18n-audit.md`, and local `brag-output*` directories.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

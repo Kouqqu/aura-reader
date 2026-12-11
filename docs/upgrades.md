@@ -3,6 +3,11 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-11, release `2.4.0-beta.39` (`versionCode 262`).
+`2.4.0-beta.39` changed no dependencies:
+- Logo proportions, Indigo-matched backdrop & splash update (`ic_launcher_background.xml`, `ic_launcher_foreground.png`, `ic_launcher_monochrome.xml`, `ic_aura_logo*.png`, `ic_splash_logo.png`, `LibraryTopBar.kt`, `mipmap-*/ic_launcher*.png`): Shifted the icon background gradient toward the new default `INDIGO` palette (`#3F4DC4 → #313A9E → #2A227A`); balanced the launcher foreground/monochrome emblem size so it sits comfortably inside the adaptive safe zone; enlarged the in-app header `A` logo (`25/40dp`) with the matching Indigo gradient; updated `ic_splash_logo.png` to the new logo.
+- Repository & resource cleanup (`.gitignore`, `colors.xml`, `strings.xml`, deleted 3 dead Kotlin files & unused resources): Removed dead `AddBooksScreen.kt`, `FootnoteBottomSheet.kt`, and `EInkDetector.kt` (−371 lines); removed 4 duplicate PNGs from `res/drawable/` (keeping `res/drawable-nodpi/`), removed unused `ic_aura_logo_vice.xml`, `ic_book.xml`, `font_certs.xml`, 20 unused entries in `colors.xml`/`strings.xml`, old `assets/logo*`, `docs/i18n-audit.md`, and local `brag-output*` folders (added `brag-output-*/` to `.gitignore`).
+
 Last updated: 2026-12-11, release `2.4.0-beta.38` (`versionCode 261`).
 `2.4.0-beta.38` changed no dependencies:
 - Refreshed app icon & adaptive assets (`ic_launcher_background.xml`, `ic_launcher_foreground.png`, `ic_launcher_monochrome.xml`, `ic_aura_logo*.png`, `mipmap-*/ic_launcher*.png`): Replaced the launcher icon with the refined twilight-indigo gradient (`#322984 → #351E6E → #3A155B`) + bolder white `A` & lavender-periwinkle arch emblem, paired with a crisp vector `ic_launcher_monochrome.xml` for Android Material You themed icons.

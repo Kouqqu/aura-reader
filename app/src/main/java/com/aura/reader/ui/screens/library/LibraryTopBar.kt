@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -335,7 +336,7 @@ AnimatedContent(
                             Box(contentAlignment = Alignment.BottomStart) {
                                 Surface(
                                     shape = RoundedCornerShape(logoCorner),
-                                    color = Color(0xFF1E1B4B),
+                                    color = Color.Transparent,
                                     modifier = Modifier
                                         .padding(top = ornamentTopPad, end = ornamentEndPad)
                                         .size(logoBoxSize)
@@ -345,9 +346,22 @@ AnimatedContent(
                                             }
                                         }
                                 ) {
-                                    Box(contentAlignment = Alignment.Center) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.linearGradient(
+                                                    colors = listOf(
+                                                        Color(0xFF3F4DC4),
+                                                        Color(0xFF313A9E),
+                                                        Color(0xFF2A227A)
+                                                    )
+                                                )
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         AuraLogoIcon(
-                                            modifier = Modifier.size(if (isSmallTitle) 20.dp else 34.dp),
+                                            modifier = Modifier.size(if (isSmallTitle) 25.dp else 40.dp),
                                             bookColor = MaterialTheme.colorScheme.primary,
                                             lineColor = MaterialTheme.colorScheme.primaryContainer
                                         )
