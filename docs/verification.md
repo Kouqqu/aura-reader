@@ -1653,6 +1653,16 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
   - Filled 100% of missing keys in `AppStrings.kt` across all 7 languages (0 missing overrides in EN/UK/BE/PL/CS/HE) and localized reader settings tabs/layout and sleep timer strings.
 - **Verification:** `testDebugUnitTest` and `lintDebug` passed (exit code 0).
 
+## 2.4.0-beta.34 (versionCode 257) — Visual Craft Polish, Cover Glow, Sheet Clearance, OPDS Toggle & Backup Completeness
+- **Design & Surface Craft (`LiquidGlass.kt`, `ExpressiveButtons.kt`, `BookCards.kt`, `CurrentlyReadingHeroCard.kt`, `LibraryBanners.kt`, `LibraryScreen.kt`, `BookProfileBottomSheet.kt`, `ReadingStatsBottomSheet.kt`, `TtsBottomSheet.kt`):**
+  - Added `pearlescentButtonBorder()` to primary colored buttons, `topLightCardBorder()` to book cards, Palette-based `rememberCoverAccentColor` top ambient glow to Book Profile & TTS sheets, soft bottom fade behind the floating library dock, decluttered tonal cards with tabular numerals in Reading Stats & Book Profile, and calm empty states for filtered shelves.
+- **Sheet Top Clearance (`LiquidGlass.kt`, `AddBooksBottomSheet.kt`, `ReadingStatsBottomSheet.kt` + all 15 sheets):**
+  - Applied `sheetTopClearance()` directly to every `ModalBottomSheet` (fixing dragHandle placement in `AddBooksBottomSheet` and `ReadingStatsBottomSheet`) so expanded sheets always stop below the camera cutout.
+- **OPDS, Onboarding & Backup (`OpdsScreen.kt`, `OnboardingScreen.kt`, `BackupManager.kt`, `PreferencesManager.kt`):**
+  - Added colored OPDS home icons and Standard/Custom catalog toggle in the OPDS mirror dialog; hid "Skip" on the last onboarding slide and fixed bottom dot row height; added `bookCharacters`, `paragraphSpacingDp`, `horizontalMarginDp`, and `textAlign` to backup export & restore.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `compileDebugKotlin` passed (exit code 0).
+
+
 
 
 

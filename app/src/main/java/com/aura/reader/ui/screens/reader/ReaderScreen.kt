@@ -1318,6 +1318,7 @@ fun ReaderScreen(
             if (showTtsSheet) {
                 TtsBottomSheet(
                     ttsState = ttsState,
+                    coverBase64 = book?.coverBase64,
                     onDismiss = { showTtsSheet = false },
                     onPlayPause = { com.aura.reader.service.BookTtsService.playPause(context) },
                     onPrev = { com.aura.reader.service.BookTtsService.prev(context) },

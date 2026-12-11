@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.library
+import com.aura.reader.ui.components.sheetTopClearance
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -89,9 +90,6 @@ fun AddBooksBottomSheet(
             if (isLiquidGlass) {
                 Box(
                     modifier = Modifier
-            .statusBarsPadding()
-            .displayCutoutPadding()
-            .padding(top = 12.dp)
                         .padding(vertical = 12.dp)
                         .size(width = 36.dp, height = 4.5.dp)
                         .clip(CircleShape)
@@ -104,12 +102,16 @@ fun AddBooksBottomSheet(
             }
         },
         modifier = if (isLiquidGlass) {
-            Modifier.border(
-                width = 0.6.dp,
-                color = sheetBorderColor,
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            )
-        } else Modifier
+            Modifier
+                .sheetTopClearance()
+                .border(
+                    width = 0.6.dp,
+                    color = sheetBorderColor,
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                )
+        } else {
+            Modifier.sheetTopClearance()
+        }
     ) {
         if (isLiquidGlass) {
             // Liquid Glass Apple-style layout

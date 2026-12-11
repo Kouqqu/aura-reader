@@ -1,5 +1,6 @@
 package com.aura.reader.ui.screens.library
 
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1154,6 +1155,38 @@ fun LibraryScreen(
                                                         }
                                                     }
                                                 }
+                                            } else if (displayedRecentBooks.isEmpty() && activeCollectionFilter.type != CollectionFilterType.ALL) {
+                                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                                    val (emptyIcon, emptyTitle) = when (activeCollectionFilter.type) {
+                                                        CollectionFilterType.FAVORITES -> Icons.Rounded.FavoriteBorder to strings.colFavorites
+                                                        CollectionFilterType.READING -> Icons.Rounded.AutoStories to strings.colReading
+                                                        CollectionFilterType.FINISHED -> Icons.Rounded.CheckCircle to strings.colFinished
+                                                        CollectionFilterType.UNREAD -> Icons.AutoMirrored.Rounded.MenuBook to strings.colUnread
+                                                        CollectionFilterType.SERIES -> Icons.Rounded.CollectionsBookmark to strings.colSeries
+                                                        CollectionFilterType.CUSTOM -> Icons.Rounded.FolderOpen to (activeCollectionFilter.customName ?: "")
+                                                        else -> Icons.AutoMirrored.Rounded.MenuBook to ""
+                                                    }
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(vertical = 44.dp, horizontal = 24.dp),
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = emptyIcon,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
+                                                            modifier = Modifier.size(38.dp)
+                                                        )
+                                                        Text(
+                                                            text = emptyTitle,
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                                                        )
+                                                    }
+                                                }
                                             }
 
                                             val canReorder = librarySortOrder == LibrarySortOption.CUSTOM && !isSelectionMode && activeCollectionFilter.type != CollectionFilterType.TRASH
@@ -1492,6 +1525,23 @@ fun LibraryScreen(
                         )
                     }
                 }
+            }
+            if (!isEInk) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(84.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    0.55f to mainScreenBg.copy(alpha = if (isGlass) 0.45f else 0.72f),
+                                    1.0f to mainScreenBg.copy(alpha = if (isGlass) 0.85f else 0.96f)
+                                )
+                            )
+                        )
+                )
             }
             }
         }

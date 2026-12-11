@@ -1,4 +1,6 @@
 package com.aura.reader.ui.screens.library
+import androidx.compose.foundation.background
+import com.aura.reader.ui.components.sheetTopClearance
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 
@@ -176,12 +178,8 @@ fun BookProfileBottomSheet(
     // 100% opaque obsidian palette: completely eliminates see-through background bleeding and blue tint
     val sheetBg = if (isDark) Color(0xFF141416) else Color(0xFFF7F7F9)
     val sheetContentColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF161618)
-    val cardBg = if (isDark) Color(0xFF1C1C1F) else Color(0xFFFFFFFF)
-    val cardBorder = if (isGlass) {
-        if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
-    } else {
-        if (isDark) Color(0xFF28282D) else Color(0xFFE4E4E8)
-    }
+    val cardBg = if (isDark) Color.White.copy(alpha = 0.045f) else Color.Black.copy(alpha = 0.03f)
+    val cardBorder = Color.Transparent
     val titleColor = if (isDark) Color.White else Color(0xFF111113)
     val subtitleColor = if (isDark) Color(0xFF8E8E93) else Color(0xFF6E6E73)
     val bodyColor = if (isDark) Color(0xFFD1D1D6) else Color(0xFF2C2C2E)
@@ -210,10 +208,29 @@ fun BookProfileBottomSheet(
         containerColor = sheetBg,
         contentColor = sheetContentColor,
         modifier = Modifier
-            .statusBarsPadding()
-            .displayCutoutPadding()
-            .padding(top = 12.dp)
+            .sheetTopClearance()
     ) {
+        val isEInk = com.aura.reader.ui.theme.LocalEInkMode.current
+        val coverAccent = com.aura.reader.ui.components.rememberCoverAccentColor(
+            coverBase64 = book.coverBase64,
+            fallback = MaterialTheme.colorScheme.primary
+        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (!isEInk && !book.coverBase64.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(175.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                colors = listOf(
+                                    coverAccent.copy(alpha = if (isDark) 0.22f else 0.13f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+            }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1148,6 +1165,7 @@ fun BookProfileBottomSheet(
                     }
                 }
             }
+        }
         }
     }
 

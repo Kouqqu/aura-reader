@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.library
+import com.aura.reader.ui.components.sheetTopClearance
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 
@@ -108,9 +109,6 @@ fun ReadingStatsBottomSheet(
             if (isLiquidGlass) {
                 Box(
                     modifier = Modifier
-            .statusBarsPadding()
-            .displayCutoutPadding()
-            .padding(top = 12.dp)
                         .padding(vertical = 12.dp)
                         .size(width = 36.dp, height = 4.5.dp)
                         .clip(CircleShape)
@@ -125,7 +123,7 @@ fun ReadingStatsBottomSheet(
         containerColor = sheetBgColor,
         scrimColor = Color.Black.copy(alpha = 0.65f),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        modifier = Modifier
+        modifier = Modifier.sheetTopClearance()
     ) {
         Column(
             modifier = Modifier
@@ -551,7 +549,7 @@ private fun StatCard(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
@@ -567,25 +565,16 @@ private fun StatCard(
         }
     }
 
-    if (isGlass) {
-        LiquidGlassSurface(
-            shape = RoundedCornerShape(16.dp),
-            isDark = isDark,
-            shadowElevation = 0.dp,
-            tintColor = null,
-            modifier = modifier,
-            content = cardContent
-        )
-    } else {
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
-            ),
-            modifier = modifier,
-            content = { cardContent() }
-        )
-    }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (isGlass) {
+            if (isDark) Color.White.copy(alpha = 0.045f) else Color.Black.copy(alpha = 0.035f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        modifier = modifier,
+        content = cardContent
+    )
 }
 
 @Composable

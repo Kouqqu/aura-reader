@@ -3,6 +3,16 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-11, release `2.4.0-beta.34` (`versionCode 257`).
+`2.4.0-beta.34` changed no dependencies:
+- Visual craft & design polish (`ExpressiveButtons.kt`, `LiquidGlass.kt`, `BookCards.kt`, `CurrentlyReadingHeroCard.kt`, `LibraryBanners.kt`, `LibraryScreen.kt`, `BookProfileBottomSheet.kt`, `ReadingStatsBottomSheet.kt`, `TtsBottomSheet.kt`, `ReaderScreen.kt`):
+  - Added Oto-Music-inspired pearlescent gradient rim (`pearlescentButtonBorder()`) on primary colored action buttons and subtle top-light vertical gradient borders (`topLightCardBorder()`) on book cards.
+  - Added Palette-extracted cover ambient glow at the top of `BookProfileBottomSheet` and `TtsBottomSheet`.
+  - Decluttered `ReadingStatsBottomSheet` (borderless tonal metric cards + tabular numerals) and `BookProfileBottomSheet` (airier frameless sections), added calm empty states for filtered shelves, and added a soft bottom fade edge behind the floating library dock.
+- Bottom sheet top clearance fix (`LiquidGlass.kt`, all 15 `ModalBottomSheet`s including `AddBooksBottomSheet.kt` and `ReadingStatsBottomSheet.kt`): Added `sheetTopClearance()` (`maxOf(statusBars, displayCutout, 40.dp) + 12.dp`) directly on every `ModalBottomSheet` so expanded sheets always stop cleanly below the camera cutout.
+- OPDS & Onboarding polish (`OpdsScreen.kt`, `OnboardingScreen.kt`): Colored OPDS home category icons; added Standard/Custom catalog toggle in the OPDS dialog (hiding the URL field and never showing Flibusta's URL in standard mode); hid "Skip" on the last onboarding slide and locked bottom indicator row height (`54.dp`) so dots stay aligned.
+- Backup completeness (`BackupManager.kt`, `PreferencesManager.kt`): Added export and restore for `bookCharacters` (excluding private books) and reader layout settings (`paragraphSpacingDp`, `horizontalMarginDp`, `textAlign`).
+
 Last updated: 2026-12-11, release `2.4.0-beta.33` (`versionCode 256`).
 `2.4.0-beta.33` changed no dependencies:
 - TTS auto-turn, full-page dimming & live speed (`ChapterPagingView.kt`, `ChapterContentView.kt`, `ReaderBlocks.kt`, `BookTtsService.kt`): Fixed TTS auto-page turning by keying `LaunchedEffect` on the resolved target spread and checking chunk bounds; softly dimmed all upcoming unspoken paragraphs/chunks on the page; applied TTS speed changes live via `MediaPlayer.playbackParams` without restarting the current paragraph.

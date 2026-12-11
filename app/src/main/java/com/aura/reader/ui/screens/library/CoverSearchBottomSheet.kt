@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.library
+import com.aura.reader.ui.components.sheetTopClearance
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 
@@ -145,9 +146,7 @@ fun CoverSearchBottomSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 8.dp,
         modifier = Modifier
-            .statusBarsPadding()
-            .displayCutoutPadding()
-            .padding(top = 12.dp)
+            .sheetTopClearance()
     ) {
         Column(
             modifier = Modifier

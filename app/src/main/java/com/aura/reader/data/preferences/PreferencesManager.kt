@@ -1110,6 +1110,7 @@ class PreferencesManager(private val context: Context) {
             manifest.optJSONArray("bookmarks")?.let { prefs[BOOKMARKS_KEY] = merge(prefs[BOOKMARKS_KEY], it) }
             manifest.optJSONArray("quotes")?.let { prefs[QUOTES_KEY] = merge(prefs[QUOTES_KEY], it) }
             manifest.optJSONArray("savedWords")?.let { prefs[SAVED_WORDS_KEY] = merge(prefs[SAVED_WORDS_KEY], it) }
+            manifest.optJSONArray("bookCharacters")?.let { prefs[BOOK_CHARACTERS_KEY] = merge(prefs[BOOK_CHARACTERS_KEY], it) }
             manifest.optJSONArray("userCollections")?.let { incoming ->
                 val names = linkedSetOf<String>()
                 val old = JSONArray(prefs[USER_COLLECTIONS_KEY] ?: "[]")
@@ -1161,6 +1162,9 @@ class PreferencesManager(private val context: Context) {
                 if (settings.has("seasonalEffectsEnabled")) prefs[SEASONAL_EFFECTS_ENABLED_KEY] = settings.getBoolean("seasonalEffectsEnabled")
                 if (settings.has("mangaModeRtl")) prefs[MANGA_MODE_RTL_KEY] = settings.getBoolean("mangaModeRtl")
                 if (settings.has("eInkModeEnabled")) prefs[EINK_MODE_ENABLED_KEY] = settings.getBoolean("eInkModeEnabled")
+                if (settings.has("paragraphSpacingDp")) prefs[PARAGRAPH_SPACING_DP_KEY] = settings.getDouble("paragraphSpacingDp").toFloat().coerceIn(2f, 24f)
+                if (settings.has("horizontalMarginDp")) prefs[HORIZONTAL_MARGIN_DP_KEY] = settings.getDouble("horizontalMarginDp").toFloat().coerceIn(8f, 44f)
+                if (settings.has("textAlign")) prefs[TEXT_ALIGN_KEY] = settings.getString("textAlign")
                 if (manifest.has("bookPagingModes")) prefs[BOOK_PAGING_MODES_KEY] = manifest.getJSONObject("bookPagingModes").toString()
             }
         }

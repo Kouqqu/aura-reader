@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.opds
+import com.aura.reader.ui.components.sheetTopClearance
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 
@@ -186,42 +187,80 @@ fun OpdsScreen(
     }
 
     var showMirrorDialog by remember { mutableStateOf(false) }
-    var mirrorInput by remember(baseUrl) { mutableStateOf(baseUrl) }
 
-    // Mirror Settings Dialog
+    // Mirror / Custom OPDS Settings Dialog
     if (showMirrorDialog) {
-        val isUrlValid = OpdsUrl.isValid(mirrorInput)
+        var useCustomCatalog by remember(showMirrorDialog, customOpdsEnabled) {
+            mutableStateOf(customOpdsEnabled)
+        }
+        var mirrorInput by remember(showMirrorDialog, baseUrl, customOpdsEnabled) {
+            val initial = if (customOpdsEnabled &&
+                baseUrl != com.aura.reader.data.opds.OpdsService.DEFAULT_BASE_URL &&
+                !baseUrl.contains("flibusta", ignoreCase = true)
+            ) baseUrl else ""
+            mutableStateOf(initial)
+        }
+        val isUrlValid = !useCustomCatalog || OpdsUrl.isValid(mirrorInput)
         AlertDialog(
             onDismissRequest = { showMirrorDialog = false },
             title = { Text(strings.opdsMirrorTitle, fontWeight = FontWeight.Bold) },
             text = {
-                Column {
-                    Text(
-                        text = strings.opdsMirrorSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = mirrorInput,
-                        onValueChange = { mirrorInput = it },
-                        singleLine = true,
-                        isError = mirrorInput.isNotBlank() && !isUrlValid,
-                        supportingText = if (mirrorInput.isNotBlank() && !isUrlValid) {
-                            { Text(strings.opdsUrlInvalid) }
-                        } else {
-                            null
-                        },
-                        label = { Text("URL OPDS") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { useCustomCatalog = !useCustomCatalog }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = strings.customOpdsToggle,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (useCustomCatalog) strings.customOpdsUrl else strings.opdsMirrorSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = useCustomCatalog,
+                            onCheckedChange = { useCustomCatalog = it }
+                        )
+                    }
+
+                    AnimatedVisibility(visible = useCustomCatalog) {
+                        OutlinedTextField(
+                            value = mirrorInput,
+                            onValueChange = { mirrorInput = it },
+                            singleLine = true,
+                            placeholder = { Text("https://example.com/opds") },
+                            isError = mirrorInput.isNotBlank() && !OpdsUrl.isValid(mirrorInput),
+                            supportingText = if (mirrorInput.isNotBlank() && !OpdsUrl.isValid(mirrorInput)) {
+                                { Text(strings.opdsUrlInvalid) }
+                            } else {
+                                null
+                            },
+                            label = { Text("URL OPDS") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     enabled = isUrlValid,
                     onClick = {
-                        viewModel.setBaseUrl(mirrorInput)
+                        if (useCustomCatalog) {
+                            viewModel.setBaseUrl(mirrorInput)
+                        } else {
+                            viewModel.resetBaseUrl()
+                        }
                         showMirrorDialog = false
                     }
                 ) {
@@ -229,13 +268,8 @@ fun OpdsScreen(
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.resetBaseUrl()
-                        showMirrorDialog = false
-                    }
-                ) {
-                    Text(strings.reset)
+                TextButton(onClick = { showMirrorDialog = false }) {
+                    Text(strings.cancel)
                 }
             }
         )
@@ -1483,9 +1517,7 @@ fun OpdsBookDetailsBottomSheet(
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 8.dp,
         modifier = Modifier
-            .statusBarsPadding()
-            .displayCutoutPadding()
-            .padding(top = 12.dp)
+            .sheetTopClearance()
     ) {
         Column(
             modifier = Modifier
@@ -1878,6 +1910,7 @@ fun OpdsHomeView(
             ) {
                 OpdsHomeCategoryCard(
                     icon = Icons.Rounded.LocalFireDepartment,
+                    iconTint = Color(0xFFFF6D00),
                     title = strings.catNew,
                     subtitle = strings.catNewSubtitle,
                     onClick = { onSelectCategory("/opds/new", strings.catNew) }
@@ -1885,6 +1918,7 @@ fun OpdsHomeView(
 
                 OpdsHomeCategoryCard(
                     icon = Icons.Rounded.Star,
+                    iconTint = Color(0xFFF5A623),
                     title = strings.catPopular,
                     subtitle = strings.catPopularSubtitle,
                     onClick = { onSelectCategory("/opds/pop", strings.catPopular) }
@@ -1892,6 +1926,7 @@ fun OpdsHomeView(
 
                 OpdsHomeCategoryCard(
                     icon = Icons.Rounded.Person,
+                    iconTint = Color(0xFF5C6BC0),
                     title = strings.catAuthors,
                     subtitle = strings.catAuthorsSubtitle,
                     onClick = { onSelectCategory("/opds/authorsindex", strings.catAuthors) }
@@ -1899,6 +1934,7 @@ fun OpdsHomeView(
 
                 OpdsHomeCategoryCard(
                     icon = Icons.Rounded.LocalOffer,
+                    iconTint = Color(0xFF26A69A),
                     title = strings.catGenres,
                     subtitle = strings.catGenresSubtitle,
                     onClick = { onSelectCategory("/opds/genres", strings.catGenres) }
@@ -1912,6 +1948,7 @@ fun OpdsHomeView(
             ) {
                 OpdsHomeCategoryCard(
                     icon = Icons.AutoMirrored.Rounded.MenuBook,
+                    iconTint = MaterialTheme.colorScheme.primary,
                     title = strings.customOpdsOpenRoot,
                     subtitle = baseUrl,
                     onClick = onOpenRootCatalog
@@ -1926,6 +1963,7 @@ fun OpdsHomeView(
 @Composable
 fun OpdsHomeCategoryCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     title: String,
     subtitle: String,
     onClick: () -> Unit
@@ -1950,13 +1988,13 @@ fun OpdsHomeCategoryCard(
                     .padding(end = 14.dp)
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    .background(iconTint.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = iconTint,
                     modifier = Modifier.size(22.dp)
                 )
             }

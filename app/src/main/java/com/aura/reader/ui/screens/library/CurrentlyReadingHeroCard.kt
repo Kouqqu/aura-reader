@@ -386,6 +386,7 @@ fun CurrentlyReadingHeroCard(
                             containerColor = primaryAccent,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
+                        border = com.aura.reader.ui.components.pearlescentButtonBorder(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(
                             horizontal = 18.dp,
                             vertical = 8.dp

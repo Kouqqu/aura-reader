@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.reader
+import com.aura.reader.ui.components.sheetTopClearance
 import androidx.compose.foundation.layout.displayCutoutPadding
 
 import com.aura.reader.ui.components.jellyOverscroll
@@ -340,9 +341,7 @@ fun ReaderSettingsBottomSheet(
         scrimColor = Color.Black.copy(alpha = if (isEInk) 0.15f else 0.25f),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .statusBarsPadding()
-            .displayCutoutPadding()
-            .padding(top = 12.dp)
+            .sheetTopClearance()
     ) {
         SyncBottomSheetSystemBars(isThemeDark = isThemeDark)
         var selectedTab by remember { mutableStateOf(0) }

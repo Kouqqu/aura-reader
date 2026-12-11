@@ -1,4 +1,5 @@
 package com.aura.reader.ui.screens.reader
+import com.aura.reader.ui.components.sheetTopClearance
 import androidx.compose.foundation.layout.displayCutoutPadding
 
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -107,7 +108,8 @@ fun TtsBottomSheet(
     onSeekParagraph: (Int) -> Unit = {},
     onHighlightDelayChange: (Int) -> Unit = {},
     onToggleWordHighlight: (Boolean) -> Unit = {},
-    isGlass: Boolean = false
+    isGlass: Boolean = false,
+    coverBase64: String? = null
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val strings = LocalAppStrings.current
@@ -120,11 +122,31 @@ fun TtsBottomSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .statusBarsPadding()
-            .displayCutoutPadding()
-            .padding(top = 12.dp)
+            .sheetTopClearance()
     ) {
         SyncBottomSheetSystemBars()
+        val isEInk = com.aura.reader.ui.theme.LocalEInkMode.current
+        val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+        val coverAccent = com.aura.reader.ui.components.rememberCoverAccentColor(
+            coverBase64 = coverBase64,
+            fallback = MaterialTheme.colorScheme.primary
+        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (!isEInk && !coverBase64.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(155.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                colors = listOf(
+                                    coverAccent.copy(alpha = if (isDark) 0.22f else 0.13f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+            }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -824,6 +846,7 @@ fun TtsBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
             Spacer(modifier = Modifier.navigationBarsPadding())
+        }
         }
     }
 }

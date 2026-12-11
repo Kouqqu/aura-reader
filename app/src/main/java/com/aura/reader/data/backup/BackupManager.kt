@@ -133,6 +133,22 @@ class BackupManager(
                     }
                     put("savedWords", savedWordsArr)
 
+                    val charactersJson = preferencesManager.bookCharacters.first()
+                    val charactersArr = JSONArray()
+                    for (c in charactersJson) {
+                        if (c.bookId in privateBookIds) continue
+                        charactersArr.put(JSONObject().apply {
+                            put("id", c.id)
+                            put("bookId", c.bookId)
+                            put("name", c.name)
+                            put("role", c.role)
+                            put("notes", c.notes)
+                            put("firstChapterIndex", c.firstChapterIndex)
+                            put("timestamp", c.timestamp)
+                        })
+                    }
+                    put("bookCharacters", charactersArr)
+
                     put("readingStats", try { JSONObject(readingStatsJson) } catch (_: Exception) { JSONObject() })
                     put("bookPagingModes", try { JSONObject(preferencesManager.bookPagingModesJson.first() ?: "{}") } catch (_: Exception) { JSONObject() })
 
@@ -170,6 +186,9 @@ class BackupManager(
                         put("userAverageWpm", userAverageWpm.toDouble())
                         put("seasonalEffectsEnabled", seasonalEffectsEnabled)
                         put("eInkModeEnabled", preferencesManager.appSettings.first().eInkModeEnabled)
+                        put("paragraphSpacingDp", readerSettings.paragraphSpacingDp.toDouble())
+                        put("horizontalMarginDp", readerSettings.horizontalMarginDp.toDouble())
+                        put("textAlign", readerSettings.textAlign.name)
                     })
                 }
 

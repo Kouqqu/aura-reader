@@ -154,16 +154,20 @@ fun OnboardingScreen(
                     )
                 }
 
-                TextButton(
-                    onClick = finishOnboarding,
-                    shape = RoundedCornerShape(20.dp)
-                ) {
-                    Text(
-                        text = strings.onboardingSkip,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                if (pagerState.currentPage < totalSlides - 1) {
+                    TextButton(
+                        onClick = finishOnboarding,
+                        shape = RoundedCornerShape(20.dp)
+                    ) {
+                        Text(
+                            text = strings.onboardingSkip,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                } else {
+                    Spacer(modifier = Modifier.height(40.dp))
                 }
             }
 
@@ -202,7 +206,8 @@ fun OnboardingScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 20.dp),
+                    .padding(horizontal = 24.dp, vertical = 20.dp)
+                    .height(54.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -830,6 +835,7 @@ private fun OnboardingFinishSlide(
                 contentColor = MaterialTheme.colorScheme.onPrimary
             ),
             contentPadding = PaddingValues(horizontal = 32.dp, vertical = 14.dp),
+            border = com.aura.reader.ui.components.pearlescentButtonBorder(),
             modifier = Modifier.height(52.dp)
         ) {
             Icon(

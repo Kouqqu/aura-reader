@@ -52,6 +52,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
+ * Subtle pearlescent rim border inspired by Oto Music's large colored action buttons.
+ * Gives primary filled buttons a delicate luminous edge without visual heaviness.
+ */
+fun pearlescentButtonBorder(): BorderStroke = BorderStroke(
+    width = 0.9.dp,
+    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+        colors = listOf(
+            Color.White.copy(alpha = 0.55f),
+            Color.White.copy(alpha = 0.16f)
+        )
+    )
+)
+
+/**
  * The five M3 Expressive button sizes and the measurements the design tokens assign to
  * each of them.
  *

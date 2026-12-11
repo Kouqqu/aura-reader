@@ -97,6 +97,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -215,6 +218,79 @@ fun PopupBlurBehind(
             }
         } catch (_: Throwable) {}
     }
+}
+
+/**
+ * Subtle top-light vertical gradient border for cards in dark/AMOLED and light modes:
+ * catches a soft highlight along the top edge and fades out cleanly toward the bottom.
+ */
+fun topLightCardBorder(isDark: Boolean): BorderStroke = BorderStroke(
+    width = 0.75.dp,
+    brush = Brush.verticalGradient(
+        colors = if (isDark) {
+            listOf(
+                Color.White.copy(alpha = 0.17f),
+                Color.White.copy(alpha = 0.03f)
+            )
+        } else {
+            listOf(
+                Color.White.copy(alpha = 0.75f),
+                Color.Black.copy(alpha = 0.06f)
+            )
+        }
+    )
+)
+
+/**
+ * Extracts a soft vibrant/dominant accent color from a base64 book cover using Palette,
+ * falling back cleanly to [fallback] when the book has no cover or extraction fails.
+ */
+@Composable
+fun rememberCoverAccentColor(
+    coverBase64: String?,
+    fallback: Color
+): Color {
+    val colorState = androidx.compose.runtime.produceState(initialValue = fallback, key1 = coverBase64, key2 = fallback) {
+        if (coverBase64.isNullOrBlank()) {
+            value = fallback
+            return@produceState
+        }
+        val extracted = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            try {
+                val bytes = android.util.Base64.decode(coverBase64, android.util.Base64.DEFAULT)
+                val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }
+                val bmp = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                    ?: return@withContext null
+                val palette = androidx.palette.graphics.Palette.from(bmp).maximumColorCount(12).generate()
+                bmp.recycle()
+                val rgb = palette.vibrantSwatch?.rgb
+                    ?: palette.lightVibrantSwatch?.rgb
+                    ?: palette.dominantSwatch?.rgb
+                    ?: palette.mutedSwatch?.rgb
+                rgb?.let { Color(it) }
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        value = extracted ?: fallback
+    }
+    return colorState.value
+}
+
+/**
+ * Guarantees that every ModalBottomSheet stops cleanly below the status bar and camera cutout
+ * when expanded, even when the M3 Dialog window reports 0dp for WindowInsets.statusBars.
+ */
+@Composable
+fun Modifier.sheetTopClearance(): Modifier {
+    val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBars
+        .asPaddingValues()
+        .calculateTopPadding()
+    val cutoutTop = androidx.compose.foundation.layout.WindowInsets.displayCutout
+        .asPaddingValues()
+        .calculateTopPadding()
+    val clearance = maxOf(statusTop, cutoutTop, 40.dp) + 12.dp
+    return this.padding(top = clearance)
 }
 
 /**

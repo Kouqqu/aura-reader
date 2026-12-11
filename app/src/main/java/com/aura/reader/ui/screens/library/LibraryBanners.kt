@@ -112,6 +112,7 @@ internal fun LibraryUpdateBanner(
                     colors = ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.primary
                     ),
+                    border = com.aura.reader.ui.components.pearlescentButtonBorder(),
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
