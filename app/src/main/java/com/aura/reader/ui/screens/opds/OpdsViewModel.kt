@@ -297,17 +297,32 @@ class OpdsViewModel(
         }
     }
 
+    private fun extractFlibustaBookId(book: OpdsBook): String? {
+        if (book.id.startsWith("flibusta_b_")) {
+            return book.id.removePrefix("flibusta_b_")
+                .takeIf { it.isNotBlank() && it.all { c -> c.isDigit() } }
+        }
+        Regex("""tag:book:(\d+)""").find(book.id)?.let { return it.groupValues[1] }
+        val url = book.fb2Url ?: book.epubUrl ?: book.mobiUrl ?: book.pdfUrl ?: return null
+        return Regex("""/b/(\d+)(?:/|$)""").find(url)?.groupValues?.get(1)
+    }
+
     private fun matchCatalogWithLibrary(books: List<OpdsBook>) {
         val library = bookRepository.recentBooks.value
         if (library.isEmpty()) return
         val newMatches = mutableMapOf<String, List<Book>>()
         for (opdsBook in books) {
             val safeBookId = opdsBook.id.replace(Regex("[^a-zA-Z0-9_-]"), "_").takeLast(20)
+            val flibustaNumericId = extractFlibustaBookId(opdsBook)
             val matches = library.filter { lib ->
-                (lib.uriString.contains(safeBookId) ||
-                 (lib.title.isNotBlank() && lib.title.trim().equals(opdsBook.title.trim(), ignoreCase = true) &&
-                  (lib.author.isBlank() || opdsBook.author.isBlank() || lib.author.trim().equals(opdsBook.author.trim(), ignoreCase = true)))) &&
-                (!lib.uriString.startsWith("file://") || File(Uri.parse(lib.uriString).path ?: "").exists())
+                val uri = lib.uriString
+                val editionMatches = uri.contains("_${safeBookId}.") ||
+                    (flibustaNumericId != null && (
+                        uri.contains("_flibusta_b_${flibustaNumericId}.") ||
+                        uri.contains("_book_${flibustaNumericId}.")
+                    ))
+                editionMatches &&
+                    (!uri.startsWith("file://") || File(Uri.parse(uri).path ?: "").exists())
             }.distinctBy { it.format }
             if (matches.isNotEmpty()) {
                 newMatches[opdsBook.id] = matches
