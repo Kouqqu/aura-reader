@@ -22,11 +22,11 @@ class AndroidColorPresetTest {
     }
 
     @Test
-    fun `fromId fallback to PURPLE on null, blank or invalid input`() {
-        assertEquals(AndroidColorPreset.PURPLE, AndroidColorPreset.fromId(null))
-        assertEquals(AndroidColorPreset.PURPLE, AndroidColorPreset.fromId(""))
-        assertEquals(AndroidColorPreset.PURPLE, AndroidColorPreset.fromId("   "))
-        assertEquals(AndroidColorPreset.PURPLE, AndroidColorPreset.fromId("UNKNOWN_COLOR"))
+    fun `fromId fallback to INDIGO on null, blank or invalid input`() {
+        assertEquals(AndroidColorPreset.INDIGO, AndroidColorPreset.fromId(null))
+        assertEquals(AndroidColorPreset.INDIGO, AndroidColorPreset.fromId(""))
+        assertEquals(AndroidColorPreset.INDIGO, AndroidColorPreset.fromId("   "))
+        assertEquals(AndroidColorPreset.INDIGO, AndroidColorPreset.fromId("UNKNOWN_COLOR"))
     }
 
     @Test

@@ -125,7 +125,7 @@ class LibraryViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val colorPreset: StateFlow<String> = preferencesManager.colorPreset
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "PURPLE")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "INDIGO")
 
     val libraryViewMode: StateFlow<String> = preferencesManager.libraryViewMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "LIST")

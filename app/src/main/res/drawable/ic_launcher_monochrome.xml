@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Floating aura dot above apex -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,28.8 A3.8,3.8 0 1,1 53.99,28.8 Z" />
+    <!-- Bold rounded inverted-V "A" matching exact icon proportions -->
+    <path
+        android:pathData="M34.6,76.8 L54.0,40.8 L73.4,76.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Curved arch crossbar (subtle opacity contrast for monochrome readability) -->
+    <path
+        android:pathData="M39.8,66.4 Q54.0,58.4 68.2,66.4"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5.0"
+        android:strokeLineCap="round" />
+</vector>

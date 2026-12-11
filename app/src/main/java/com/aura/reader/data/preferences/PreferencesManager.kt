@@ -288,7 +288,7 @@ class PreferencesManager(private val context: Context) {
     }
 
     val colorPreset: Flow<String> = context.dataStore.data.map { prefs ->
-        prefs[COLOR_PRESET_KEY] ?: "PURPLE"
+        prefs[COLOR_PRESET_KEY] ?: "INDIGO"
     }
 
     suspend fun setColorPreset(preset: String) {
@@ -473,7 +473,7 @@ class PreferencesManager(private val context: Context) {
             anonymousAnalyticsEnabled = prefs[ANONYMOUS_ANALYTICS_KEY] ?: false,
             readingStatsEnabled = prefs[READING_STATS_ENABLED_KEY] ?: true,
             materialYouEnabled = prefs[MATERIAL_YOU_ENABLED_KEY] ?: false,
-            colorPreset = prefs[COLOR_PRESET_KEY] ?: "PURPLE",
+            colorPreset = prefs[COLOR_PRESET_KEY] ?: "INDIGO",
             seasonalEffectsEnabled = prefs[SEASONAL_EFFECTS_ENABLED_KEY] ?: true,
             holidayOverride = prefs[HOLIDAY_OVERRIDE_KEY] ?: "AUTO",
             customOpdsEnabled = prefs[CUSTOM_OPDS_ENABLED_KEY] ?: false,

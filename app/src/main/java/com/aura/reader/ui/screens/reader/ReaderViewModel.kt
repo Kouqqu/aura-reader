@@ -60,7 +60,7 @@ class ReaderViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val colorPreset: StateFlow<String> = preferencesManager.colorPreset
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "PURPLE")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "INDIGO")
 
     val appLanguage: StateFlow<com.aura.reader.ui.theme.AppLanguage> = preferencesManager.appLanguage
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.aura.reader.ui.theme.AppLanguage.RU)

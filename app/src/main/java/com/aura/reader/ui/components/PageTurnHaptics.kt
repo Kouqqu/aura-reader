@@ -129,10 +129,10 @@ class PageTurnHaptics(
             val comp = VibrationEffect.startComposition()
             var added = false
             if (fromTap && hasQuickRise) {
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.44f)
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.36f)
                 added = true
             } else if (hasLowTick) {
-                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.42f)
+                comp.addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.34f)
                 added = true
             }
 
@@ -141,7 +141,7 @@ class PageTurnHaptics(
                 hasThud -> {
                     comp.addPrimitive(
                         VibrationEffect.Composition.PRIMITIVE_THUD,
-                        if (fromTap) 0.62f else 0.66f,
+                        if (fromTap) 0.46f else 0.48f,
                         if (added) delayMs else 0
                     )
                     added = true
@@ -149,7 +149,7 @@ class PageTurnHaptics(
                 hasLowTick -> {
                     comp.addPrimitive(
                         VibrationEffect.Composition.PRIMITIVE_LOW_TICK,
-                        0.64f,
+                        0.48f,
                         if (added) delayMs else 0
                     )
                     added = true
@@ -157,7 +157,7 @@ class PageTurnHaptics(
                 hasClick -> {
                     comp.addPrimitive(
                         VibrationEffect.Composition.PRIMITIVE_CLICK,
-                        0.56f,
+                        0.42f,
                         if (added) delayMs else 0
                     )
                     added = true
@@ -171,8 +171,8 @@ class PageTurnHaptics(
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && supportsAmplitude) {
-            val timings = if (fromTap) longArrayOf(0, 9, 12, 16) else longArrayOf(0, 8, 10, 16)
-            val amps = if (fromTap) intArrayOf(0, 75, 0, 145) else intArrayOf(0, 65, 0, 155)
+            val timings = if (fromTap) longArrayOf(0, 8, 12, 14) else longArrayOf(0, 7, 10, 14)
+            val amps = if (fromTap) intArrayOf(0, 60, 0, 108) else intArrayOf(0, 52, 0, 114)
             playEffect(VibrationEffect.createWaveform(timings, amps, -1))
         } else {
             fallbackHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

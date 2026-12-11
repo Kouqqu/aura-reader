@@ -19,6 +19,18 @@ enum class AndroidColorPreset(
     val darkOnPrimaryContainer: Color,
     val darkSecondary: Color
 ) {
+    INDIGO(
+        id = "INDIGO",
+        swatchColor = Color(0xFF4355B9),
+        lightPrimary = Color(0xFF4355B9),
+        lightPrimaryContainer = Color(0xFFDEE0FF),
+        lightOnPrimaryContainer = Color(0xFF00105C),
+        lightSecondary = Color(0xFF5B5D72),
+        darkPrimary = Color(0xFFBAC3FF),
+        darkPrimaryContainer = Color(0xFF2A3C9F),
+        darkOnPrimaryContainer = Color(0xFFDEE0FF),
+        darkSecondary = Color(0xFFC3C5DD)
+    ),
     PURPLE(
         id = "PURPLE",
         swatchColor = Color(0xFF6750A4),
@@ -91,18 +103,6 @@ enum class AndroidColorPreset(
         darkOnPrimaryContainer = Color(0xFFFFD9E2),
         darkSecondary = Color(0xFFE3BDC6)
     ),
-    INDIGO(
-        id = "INDIGO",
-        swatchColor = Color(0xFF4355B9),
-        lightPrimary = Color(0xFF4355B9),
-        lightPrimaryContainer = Color(0xFFDEE0FF),
-        lightOnPrimaryContainer = Color(0xFF00105C),
-        lightSecondary = Color(0xFF5B5D72),
-        darkPrimary = Color(0xFFBAC3FF),
-        darkPrimaryContainer = Color(0xFF2A3C9F),
-        darkOnPrimaryContainer = Color(0xFFDEE0FF),
-        darkSecondary = Color(0xFFC3C5DD)
-    ),
     NEUTRAL(
         id = "NEUTRAL",
         swatchColor = Color(0xFF5E5E62),
@@ -118,8 +118,8 @@ enum class AndroidColorPreset(
 
     companion object {
         fun fromId(id: String?): AndroidColorPreset {
-            if (id.isNullOrBlank()) return PURPLE
-            return entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: PURPLE
+            if (id.isNullOrBlank()) return INDIGO
+            return entries.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: INDIGO
         }
     }
 }

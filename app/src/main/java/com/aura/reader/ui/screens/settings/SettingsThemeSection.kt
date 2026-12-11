@@ -80,7 +80,7 @@ internal fun SettingsThemeSection(
     onSyncThemesChange: (Boolean) -> Unit,
     materialYouEnabled: Boolean,
     onToggleMaterialYou: (Boolean) -> Unit,
-    colorPreset: String = "PURPLE",
+    colorPreset: String = "INDIGO",
     onColorPresetChange: (String) -> Unit = {},
     seasonalEffectsEnabled: Boolean = true,
     onToggleSeasonalEffects: (Boolean) -> Unit = {},

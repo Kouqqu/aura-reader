@@ -176,14 +176,14 @@ private fun dynamicAmoledAdjusted(context: Context): ColorScheme {
     )
 }
 
-val LocalColorPreset = androidx.compose.runtime.compositionLocalOf { "PURPLE" }
+val LocalColorPreset = androidx.compose.runtime.compositionLocalOf { "INDIGO" }
 val LocalEInkMode = androidx.compose.runtime.compositionLocalOf { false }
 
 @Composable
 fun AuraReaderTheme(
     themeMode: ReaderThemeMode = ReaderThemeMode.DARK,
     materialYou: Boolean = false,
-    colorPreset: String = "PURPLE",
+    colorPreset: String = "INDIGO",
     appFont: String = "GOOGLE_SANS",
     currentLanguage: AppLanguage = AppLanguage.RU,
     readerMode: Boolean = false,

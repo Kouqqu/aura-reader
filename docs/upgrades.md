@@ -3,6 +3,12 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-11, release `2.4.0-beta.38` (`versionCode 261`).
+`2.4.0-beta.38` changed no dependencies:
+- Refreshed app icon & adaptive assets (`ic_launcher_background.xml`, `ic_launcher_foreground.png`, `ic_launcher_monochrome.xml`, `ic_aura_logo*.png`, `mipmap-*/ic_launcher*.png`): Replaced the launcher icon with the refined twilight-indigo gradient (`#322984 → #351E6E → #3A155B`) + bolder white `A` & lavender-periwinkle arch emblem, paired with a crisp vector `ic_launcher_monochrome.xml` for Android Material You themed icons.
+- Default Indigo color preset (`AndroidColorPreset.kt`, `AppSettings.kt`, `PreferencesManager.kt`, `MainActivity.kt`, `Theme.kt`, `LibraryViewModel.kt`, `ReaderViewModel.kt`, `SettingsThemeSection.kt`): Moved `INDIGO` (previously #7) to the 1st slot and made it the default app accent color to match the refreshed icon.
+- Softer page-turn landing haptic (`PageTurnHaptics.kt`): Reduced the final landing beat in `performPaperFlip` (`PRIMITIVE_THUD` `0.62/0.66 → 0.46/0.48`) while keeping drag rustle, chapter turns, and book-end accents unchanged.
+
 Last updated: 2026-12-11, release `2.4.0-beta.37` (`versionCode 260`).
 `2.4.0-beta.37` changed no dependencies:
 - Realistic Paper Curl page-turn mode (`RealisticPageCurl.kt`, `ChapterPagingView.kt`, `ReaderPreferences.kt`, `ReaderSettingsBottomSheet.kt`, `AppStrings.kt`): Added `PageTurnAnimation.REALISTIC_CURL` ("Загиб листа" / "Paper curl", localized across all 7 languages) as an additional animation option. Renders a GPU-accelerated `GraphicsLayer` page curl with finger-tracking `(x, y)` fold geometry, mirrored translucent paper back, 3D cylindrical spine highlight, cast shadow on the next page, tap-to-turn animation, and zero overhead at rest.

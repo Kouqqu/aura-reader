@@ -1696,3 +1696,12 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 - **Haptics Calibration (`PageTurnHaptics.kt`, `ChapterPagingView.kt`):**
   - Boosted drag rustle and page-flip landing intensities and fixed book-end haptic collision so reaching the final page plays a clear closing cadence.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.0-beta.38 (versionCode 261) — Refreshed App Icon, Default Indigo Palette & Softer Page-Flip Haptic
+- **App Icon & Monochrome Vector (`ic_launcher_background.xml`, `ic_launcher_foreground.png`, `ic_launcher_monochrome.xml`, `ic_aura_logo*.png`, `mipmap-*/ic_launcher*.png`):**
+  - Updated the adaptive launcher icon, in-app logos, and all mipmap densities to the refreshed twilight-indigo gradient + bold white `A` & lavender-periwinkle arch emblem; replaced raster monochrome PNGs with a clean vector `ic_launcher_monochrome.xml` for Material You themed icons.
+- **Default Accent Color (`AndroidColorPreset.kt`, `AppSettings.kt`, `PreferencesManager.kt`, `MainActivity.kt`, `Theme.kt`, `LibraryViewModel.kt`, `ReaderViewModel.kt`, `SettingsThemeSection.kt`):**
+  - Moved `INDIGO` to position #1 in `AndroidColorPreset` and set `"INDIGO"` as the default color preset across the app.
+- **Page-Turn Haptics (`PageTurnHaptics.kt`):**
+  - Softened the final landing impulse in `performPaperFlip` (`PRIMITIVE_THUD` `0.46 / 0.48`).
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
