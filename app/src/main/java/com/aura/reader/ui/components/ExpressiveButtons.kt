@@ -5,8 +5,10 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -44,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -484,6 +488,7 @@ fun ExpressiveIconButton(
  * row sideways. That checkmark does not exist in the Expressive spec and the width shift
  * is explicitly the *standard* (non-connected) group behaviour, so both are gone.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ExpressiveConnectedButtonItem(
     selected: Boolean,
@@ -494,11 +499,13 @@ fun ExpressiveConnectedButtonItem(
     modifier: Modifier = Modifier,
     leadingIcon: (@Composable () -> Unit)? = null,
     trailingIcon: (@Composable () -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     isGlass: Boolean = false,
     isDark: Boolean = isSystemInDarkTheme(),
     size: ExpressiveButtonSize = ExpressiveButtonSize.Small,
     enabled: Boolean = true
 ) {
+    val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val innerRadius by animateDpAsState(
@@ -542,6 +549,23 @@ fun ExpressiveConnectedButtonItem(
         }
         val contentColor = if (selected) primaryColor else MaterialTheme.colorScheme.onSurface
 
+        val glassClickModifier = if (onLongClick != null) {
+            Modifier
+                .expressiveBounce(interactionSource, enabled = enabled)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    enabled = enabled,
+                    onClick = onClick,
+                    onLongClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onLongClick()
+                    }
+                )
+        } else {
+            Modifier.expressiveClickable(scaleDown = 0.95f, onClick = onClick)
+        }
+
         Box(
             modifier = modifier
                 .height(size.height)
@@ -549,7 +573,7 @@ fun ExpressiveConnectedButtonItem(
                 .background(bg)
                 .border(width = 0.6.dp, color = borderColor, shape = shape)
                 .clip(shape)
-                .expressiveClickable(scaleDown = 0.95f, onClick = onClick)
+                .then(glassClickModifier)
                 .padding(horizontal = size.containerSpace),
             contentAlignment = Alignment.Center
         ) {
@@ -583,17 +607,26 @@ fun ExpressiveConnectedButtonItem(
         } else null
 
         Surface(
-            onClick = onClick,
             shape = shape,
             color = containerColor,
             contentColor = contentColor,
             border = border,
-            enabled = enabled,
-            interactionSource = interactionSource,
             modifier = modifier
                 .height(size.height)
                 .clip(shape)
                 .expressiveBounce(interactionSource, enabled = enabled)
+                .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    enabled = enabled,
+                    onClick = onClick,
+                    onLongClick = onLongClick?.let { longAction ->
+                        {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            longAction()
+                        }
+                    }
+                )
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = size.containerSpace),

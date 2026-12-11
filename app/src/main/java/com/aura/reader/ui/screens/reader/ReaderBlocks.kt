@@ -259,6 +259,7 @@ fun RenderBlock(
     quotes: List<Quote> = emptyList(),
     ttsWordStart: Int = -1,
     ttsWordEnd: Int = -1,
+    ttsWordProgress: Float = 0f,
     ttsSpokenWord: String = "",
     onFootnoteClick: (ref: String, content: String) -> Unit,
     onNavigateToChapter: ((chapterIndex: Int, blockIndex: Int) -> Unit)? = null,
@@ -287,6 +288,7 @@ fun RenderBlock(
                     links = block.links,
                     ttsWordStart = ttsWordStart,
                     ttsWordEnd = ttsWordEnd,
+                    ttsWordProgress = ttsWordProgress,
                     ttsSpokenWord = ttsSpokenWord,
                     onFootnoteClick = onFootnoteClick,
                     onNavigateToChapter = onNavigateToChapter,
@@ -324,6 +326,7 @@ fun RenderBlock(
                     links = block.links,
                     ttsWordStart = ttsWordStart,
                     ttsWordEnd = ttsWordEnd,
+                    ttsWordProgress = ttsWordProgress,
                     ttsSpokenWord = ttsSpokenWord,
                     onFootnoteClick = onFootnoteClick,
                     onNavigateToChapter = onNavigateToChapter,
@@ -757,6 +760,7 @@ fun RenderBlock(
                 links = block.links,
                 ttsWordStart = ttsWordStart,
                 ttsWordEnd = ttsWordEnd,
+                ttsWordProgress = ttsWordProgress,
                 ttsSpokenWord = ttsSpokenWord,
                 isBionic = isBionic,
                 onFootnoteClick = onFootnoteClick,
@@ -783,6 +787,7 @@ fun InteractiveText(
     links: List<BookLink> = emptyList(),
     ttsWordStart: Int = -1,
     ttsWordEnd: Int = -1,
+    ttsWordProgress: Float = 0f,
     ttsSpokenWord: String = "",
     isBionic: Boolean = false,
     onFootnoteClick: (ref: String, content: String) -> Unit,
@@ -793,7 +798,8 @@ fun InteractiveText(
 ) {
     val strings = LocalAppStrings.current
     val primaryColor = MaterialTheme.colorScheme.primary
-    val annotated = remember(rawText, searchQuery, footnotes, quotes, links, primaryColor, ttsWordStart, ttsWordEnd, ttsSpokenWord, isBionic) {
+    val baseTextColor = if (style.color != Color.Unspecified) style.color else MaterialTheme.colorScheme.onBackground
+    val annotated = remember(rawText, searchQuery, footnotes, quotes, links, primaryColor, baseTextColor, ttsWordStart, ttsWordEnd, ttsWordProgress, ttsSpokenWord, isBionic) {
         buildAnnotatedString {
             append(rawText)
 
@@ -864,15 +870,40 @@ fun InteractiveText(
                 }
 
                 if (hlStart in 0 until rawText.length && hlEnd > hlStart) {
-                    addStyle(
-                        style = SpanStyle(
-                            background = primaryColor.copy(alpha = 0.28f),
-                            color = primaryColor,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        start = hlStart,
-                        end = minOf(hlEnd, rawText.length)
-                    )
+                    val safeEnd = minOf(hlEnd, rawText.length)
+                    val dimAlpha = 0.36f
+                    // 1. Already spoken prefix stays crisp at full brightness
+                    if (hlStart > 0) {
+                        addStyle(
+                            style = SpanStyle(color = baseTextColor),
+                            start = 0,
+                            end = hlStart
+                        )
+                    }
+                    // 2. Currently spoken word: smooth linear left-to-right feathered wave (Oto Music style)
+                    val wordLen = (safeEnd - hlStart).coerceAtLeast(1)
+                    val progress = ttsWordProgress.coerceIn(0f, 1f)
+                    val feather = (1.6f / wordLen.toFloat()).coerceIn(0.18f, 0.45f)
+                    val frontier = progress * (1f + feather) - feather * 0.25f
+                    for (i in 0 until wordLen) {
+                        val charCenter = (i + 0.5f) / wordLen.toFloat()
+                        val rawT = ((frontier - (charCenter - feather)) / (2f * feather)).coerceIn(0f, 1f)
+                        val smoothT = rawT * rawT * (3f - 2f * rawT)
+                        val charAlpha = dimAlpha + (1f - dimAlpha) * smoothT
+                        addStyle(
+                            style = SpanStyle(color = baseTextColor.copy(alpha = charAlpha)),
+                            start = hlStart + i,
+                            end = hlStart + i + 1
+                        )
+                    }
+                    // 3. Upcoming text in this paragraph is softly dimmed
+                    if (safeEnd < rawText.length) {
+                        addStyle(
+                            style = SpanStyle(color = baseTextColor.copy(alpha = dimAlpha)),
+                            start = safeEnd,
+                            end = rawText.length
+                        )
+                    }
                 }
             }
 

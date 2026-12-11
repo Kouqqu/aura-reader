@@ -186,8 +186,12 @@ fun BoxScope.ReaderTopBar(
 
                         IconButton(
                             onClick = {
-                                onSearchActiveChange(false)
-                                viewModel.clearSearch()
+                                if (searchQuery.isNotEmpty()) {
+                                    viewModel.clearSearch()
+                                } else {
+                                    onSearchActiveChange(false)
+                                    viewModel.clearSearch()
+                                }
                             },
                             modifier = Modifier.size(36.dp)
                         ) {

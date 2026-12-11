@@ -1228,12 +1228,7 @@ fun ReaderScreen(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = if (showControls) 185.dp else (44.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
             ) {
-                LiquidGlassSurface(
-                    shape = RoundedCornerShape(24.dp),
-                    isDark = isThemeDark,
-                    hazeState = readerHazeState,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                ) {
+                val autoScrollContent: @Composable () -> Unit = {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1294,6 +1289,28 @@ fun ReaderScreen(
                             )
                         }
                     }
+                }
+
+                if (isGlass && !isEInk) {
+                    LiquidGlassSurface(
+                        shape = RoundedCornerShape(24.dp),
+                        isDark = isThemeDark,
+                        hazeState = readerHazeState,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        content = autoScrollContent
+                    )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = if (isEInk) Color.White else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(
+                            width = if (isEInk) 1.dp else 0.8.dp,
+                            color = if (isEInk) Color.Black else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        ),
+                        shadowElevation = if (isEInk) 0.dp else 6.dp,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        content = autoScrollContent
+                    )
                 }
             }
 

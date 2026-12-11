@@ -245,6 +245,7 @@ fun ChapterContentView(
                         quotes = quotes,
                         ttsWordStart = if (highlightWords) ttsState.currentWordStart else -1,
                         ttsWordEnd = if (highlightWords) ttsState.currentWordEnd else -1,
+                        ttsWordProgress = if (highlightWords) ttsState.currentWordProgress else 0f,
                         ttsSpokenWord = if (highlightWords) ttsState.currentSpokenWord else "",
                         onFootnoteClick = onFootnoteClick,
                         onNavigateToChapter = { ch, blk -> onFootnoteClick("", "nav:$ch:$blk") },

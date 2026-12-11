@@ -27,10 +27,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -194,9 +194,11 @@ internal fun LibraryReadingStatsBanner(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            Text(
-                                text = "\uD83D\uDD25",
-                                fontSize = 11.sp
+                            Icon(
+                                imageVector = Icons.Rounded.LocalFireDepartment,
+                                contentDescription = null,
+                                tint = Color(0xFFFF9500),
+                                modifier = Modifier.size(13.dp)
                             )
                             Text(
                                 text = "$currentStreakDays",
@@ -245,12 +247,23 @@ internal fun LibraryReadingStatsBanner(
                     modifier = Modifier.weight(1f)
                 )
                 if (currentStreakDays > 0) {
-                    Text(
-                        text = "\uD83D\uDD25 ${currentStreakDays}",
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.LocalFireDepartment,
+                            contentDescription = null,
+                            tint = Color(0xFFFF9500),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "$currentStreakDays",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     Spacer(modifier = Modifier.width(6.dp))
                 }
                 Icon(
@@ -342,18 +355,10 @@ internal fun LibraryCollectionChips(
                     ExpressiveConnectedButtonItem(
                         selected = isSelected,
                         onClick = { onFilterChange(ActiveCollectionFilter(CollectionFilterType.CUSTOM, colName)) },
+                        onLongClick = { onDeleteCollection(colName) },
                         index = index,
                         totalCount = userCollections.size,
                         label = { Text(colName) },
-                        trailingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = strings.delete,
-                                modifier = Modifier
-                                    .size(14.dp)
-                                    .clickable { onDeleteCollection(colName) }
-                            )
-                        },
                         isGlass = isGlass,
                         isDark = isThemeDark
                     )

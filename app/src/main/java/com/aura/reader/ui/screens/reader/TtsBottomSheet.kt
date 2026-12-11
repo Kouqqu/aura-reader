@@ -714,7 +714,7 @@ fun TtsBottomSheet(
                                     OutlinedTextField(
                                         value = voiceSearchQuery,
                                         onValueChange = { voiceSearchQuery = it },
-                                        placeholder = { Text(strings.searchLibraryPlaceholder) },
+                                        placeholder = { Text(strings.search) },
                                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(12.dp),

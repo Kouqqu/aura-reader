@@ -218,6 +218,31 @@ fun PopupBlurBehind(
 }
 
 /**
+ * Unified Liquid Glass material tokens shared by docks, action bars, and floating glass panels
+ * so blur strength and translucency look consistent across the entire app.
+ */
+internal val LIQUID_GLASS_BLUR_RADIUS: Dp = 18.dp
+internal const val LIQUID_GLASS_NOISE_FACTOR: Float = 0.01f
+
+internal fun liquidGlassContainerFill(
+    isDark: Boolean,
+    isAmoled: Boolean,
+    hasHaze: Boolean
+): Color = if (hasHaze) {
+    if (isDark) {
+        if (isAmoled) Color(0xA60A0A0C) else Color(0xA8141416)
+    } else {
+        Color(0xB8F7F8FA)
+    }
+} else {
+    if (isDark) {
+        if (isAmoled) Color(0xF20A0A0C) else Color(0xEE141416)
+    } else {
+        Color(0xF4F7F8FA)
+    }
+}
+
+/**
  * Authentic Apple iOS-inspired Liquid Glass Surface.
  * Balanced translucent frosted glass with delicate specular rim highlights and optional Haze blur.
  */
@@ -239,25 +264,17 @@ fun LiquidGlassSurface(
         Modifier.clip(shape).hazeBlur(
             input = HazeInput.Sources(hazeState),
             style = HazeBlurStyle {
-                blurRadius(24.dp)
-                noiseFactor(0.015f)
+                blurRadius(LIQUID_GLASS_BLUR_RADIUS)
+                noiseFactor(LIQUID_GLASS_NOISE_FACTOR)
             }
         )
     } else Modifier
 
-    val baseFill = if (hazeState != null) {
-        tintColor ?: if (isDark) {
-            if (isAmoled) Color(0x5508080A) else Color(0x60141416)
-        } else {
-            Color(0x66F7F8FA)
-        }
-    } else {
-        tintColor ?: if (isDark) {
-            if (isAmoled) Color(0xF20A0A0C) else Color(0xEE141416)
-        } else {
-            Color(0xF5F7F8FA)
-        }
-    }
+    val baseFill = tintColor ?: liquidGlassContainerFill(
+        isDark = isDark,
+        isAmoled = isAmoled,
+        hasHaze = hazeState != null
+    )
 
     val borderBrush = if (isDark) {
         Brush.verticalGradient(
@@ -343,18 +360,17 @@ fun FloatingNavigationIsland(
             Modifier.clip(dockShape).hazeBlur(
                 input = HazeInput.Sources(hazeState),
                 style = HazeBlurStyle {
-                    blurRadius(16.dp)
-                    noiseFactor(0f)
+                    blurRadius(LIQUID_GLASS_BLUR_RADIUS)
+                    noiseFactor(LIQUID_GLASS_NOISE_FACTOR)
                 }
             )
         } else Modifier
 
-        val dockBgColor = if (isDark) {
-            if (isAmoled) Color(0xF20A0A0C)
-            else Color(0xEE141416)
-        } else {
-            Color(0xF4F7F8FA)
-        }
+        val dockBgColor = liquidGlassContainerFill(
+            isDark = isDark,
+            isAmoled = isAmoled,
+            hasHaze = hazeState != null
+        )
         val dockBorderColor = if (isDark) {
             Color.White.copy(alpha = 0.06f)
         } else {
@@ -865,8 +881,8 @@ fun FloatingAddGlassButton(
         Modifier.clip(shape).hazeBlur(
             input = HazeInput.Sources(hazeState),
             style = HazeBlurStyle {
-                blurRadius(16.dp)
-                noiseFactor(0f)
+                blurRadius(LIQUID_GLASS_BLUR_RADIUS)
+                noiseFactor(LIQUID_GLASS_NOISE_FACTOR)
             }
         )
     } else Modifier
@@ -887,11 +903,11 @@ fun FloatingAddGlassButton(
     if (isGlass) {
         val isAmoled = isDark && MaterialTheme.colorScheme.background == Color.Black
         // Exact same dock glass styling as FloatingNavigationIsland
-        val dockBgColor = if (isDark) {
-            if (isAmoled) Color(0xF20A0A0C) else Color(0xEE141416)
-        } else {
-            Color(0xF4F7F8FA)
-        }
+        val dockBgColor = liquidGlassContainerFill(
+            isDark = isDark,
+            isAmoled = isAmoled,
+            hasHaze = hazeState != null
+        )
         val dockBorderColor = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)
 
         // Exact same inner pill styling as the sliding tablet in the dock

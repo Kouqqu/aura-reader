@@ -320,13 +320,14 @@ fun ReaderSettingsBottomSheet(
             }
         },
         containerColor = sheetBgColor,
-        scrimColor = Color.Black.copy(alpha = if (isGlass) 0.70f else 0.50f),
+        scrimColor = Color.Black.copy(alpha = if (isEInk) 0.15f else 0.25f),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
             .statusBarsPadding()
             .padding(top = 24.dp)
     ) {
         SyncBottomSheetSystemBars(isThemeDark = isThemeDark)
+        var selectedTab by remember { mutableStateOf(0) }
         val contentScrollState = rememberScrollState()
         Box(
             modifier = Modifier
@@ -339,17 +340,68 @@ fun ReaderSettingsBottomSheet(
                     .jellyOverscroll(allowTopBounce = false)
                     .verticalScroll(contentScrollState)
                     .padding(horizontal = 24.dp)
-                    .padding(bottom = 32.dp)
+                    .padding(bottom = 24.dp)
             ) {
                 Text(
                     text = strings.readerSettingsTitle,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = headerTitleColor,
-                    modifier = Modifier.padding(bottom = 20.dp)
+                    modifier = Modifier.padding(bottom = 14.dp)
                 )
 
-                if (!isEInk) {
+                // Compact 3-tab segmented switcher: Текст / Страница / Чтение
+                val tabLabels = listOf("Текст", "Страница", "Чтение")
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (isEInk) Color(0xFFEEEEEE) else cardBg,
+                    border = if (isEInk) BorderStroke(1.dp, Color.Black) else if (isGlass) BorderStroke(0.6.dp, cardBorder) else null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 18.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        tabLabels.forEachIndexed { idx, title ->
+                            val isSelected = selectedTab == idx
+                            val tabBg = when {
+                                isEInk && isSelected -> Color.Black
+                                isEInk -> Color.Transparent
+                                isSelected -> MaterialTheme.colorScheme.primaryContainer
+                                else -> Color.Transparent
+                            }
+                            val tabTextColor = when {
+                                isEInk && isSelected -> Color.White
+                                isEInk -> Color.Black
+                                isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> itemSubtitleColor
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(tabBg)
+                                    .clickable { selectedTab = idx }
+                                    .padding(vertical = 9.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = tabTextColor,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (selectedTab == 1 && !isEInk) {
                     // --- Theme Mode ---
                     Text(
                         text = strings.themeModeTitle,
@@ -428,9 +480,10 @@ fun ReaderSettingsBottomSheet(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(18.dp))
             }
 
+                if (selectedTab == 0) {
                 // --- Font Size ---
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -628,9 +681,9 @@ fun ReaderSettingsBottomSheet(
                         Text("+ Загрузить свой шрифт (.ttf / .otf)", maxLines = 1)
                     }
                 }
+                } // end Tab 0 (Текст)
 
-                Spacer(modifier = Modifier.height(16.dp))
-
+                if (selectedTab == 1) {
                 // --- Line Height ---
                 Text(
                     text = strings.lineHeightTitle,
@@ -754,9 +807,10 @@ fun ReaderSettingsBottomSheet(
                         border = chipBorder
                     )
                 }
+                } // end Tab 1 (Страница)
 
+                if (selectedTab == 2) {
                 if (!isEInk) {
-                Spacer(modifier = Modifier.height(16.dp))
 
                 // --- Reading Mode (Continuous / Paging) ---
                 Surface(
@@ -1041,10 +1095,11 @@ fun ReaderSettingsBottomSheet(
                         Text(strings.resetReadingSpeedTitle)
                     }
                 }
+                } // end Tab 2 (Чтение)
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Spacer(modifier = Modifier.navigationBarsPadding())
-                Spacer(modifier = Modifier.height(32.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
 
             if (burstTriggerKey > 0L && burstColors.isNotEmpty()) {

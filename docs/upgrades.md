@@ -3,6 +3,151 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-11, release `2.4.0-beta.32` (`versionCode 255`).
+`2.4.0-beta.32` changed no dependencies:
+- Frame-synced TTS playback & smooth word-by-word highlight (`BookTtsService.kt`, `ReaderBlocks.kt`, `ChapterContentView.kt`, `ChapterPagingView.kt`): Switched TTS to per-paragraph WAV synthesis (`synthesizeToFile`) with next-paragraph prefetch and `MediaPlayer` playback synced to `onRangeStart` `frame` offsets (with duration-calibrated fallback and in-place pause/resume). Replaced the flat word highlight box with a 60fps smooth left-to-right feathered brightness wave (Oto Music style).
+- Reader settings redesign & reader fixes (`ReaderSettingsBottomSheet.kt`, `ReaderTopBar.kt`, `TtsBottomSheet.kt`, `ReaderScreen.kt`): Split reader settings into 3 tabs (Текст / Страница / Чтение) with lighter scrim (`0.25f`) for live preview while keeping the theme-switch particle burst; search `X` button now clears query before closing; fixed TTS voice search placeholder; respected Material 3 and E-Ink styling on the Auto-Scroll bar.
+- Library & Liquid Glass polish (`LiquidGlass.kt`, `MorphingBottomDock.kt`, `LibraryScreen.kt`, `LibraryBanners.kt`, `ExpressiveButtons.kt`): Unified Liquid Glass blur (`18.dp`) and container translucency (`~65–72%`) across docks and floating panels; Multi-Select bar now replaces the bottom dock; custom collection chips delete on long-press (removing the inline `X` icon); replaced `🔥` emoji in the stats strip with `Icons.Rounded.LocalFireDepartment`.
+
+Last updated: 2026-12-11, release `2.4.0-beta.31` (`versionCode 254`).
+`2.4.0-beta.31` changed no dependencies:
+- OPDS edition matching (`OpdsViewModel.kt`): Match downloaded OPDS editions strictly by book ID so different editions or translations with similar titles are not conflated.
+- Branding & launcher icons (`ic_launcher*`, `mipmap-*`): Restored the classic purple "A" launcher icon across adaptive and legacy mipmap resources.
+
+Last updated: 2026-12-11, release `2.4.0-beta.30` (`versionCode 253`).
+`2.4.0-beta.30` changed no dependencies:
+- Lazy Flibusta search metadata (`FlibustaWebService.kt`, `OpdsScreen.kt`, `OpdsViewModel.kt`): Lazily load covers, annotations, and metadata for Flibusta search books on demand instead of blocking initial search rendering.
+
+Last updated: 2026-12-09, release `2.4.0-beta.29` (`versionCode 252`).
+`2.4.0-beta.29` changed no dependencies:
+- Flibusta series/author page fixes (`FlibustaWebService.kt`, `OpdsService.kt`): Fixed empty Flibusta series and author pages by using the actual `bchk` parent container, adding `/b/{id}` link fallback, and automatic OPDS fallback (`/sequencebooks/{id}`, `/author/{id}/alphabet`).
+- Collapsible OPDS search sections & lazy covers (`OpdsScreen.kt`): Made "Найденные серии" and "Найденные авторы" sections collapsible (showing top 3 + "Показать все" by default) and added lazy cover loading with in-memory caching and concurrency limit.
+
+Last updated: 2026-12-09, release `2.4.0-beta.28` (`versionCode 251`).
+`2.4.0-beta.28` changed no dependencies:
+- Native Flibusta web parser (`FlibustaWebService.kt`, `OpdsService.kt`, `OpdsScreen.kt`, `OpdsViewModel.kt`): Added direct `/booksearch` HTML parsing (50 books/page, real series counts, no sidebar noise) with automatic fallback to standard OPDS XML for third-party catalogs. Author pages (`/a/{id}?order=b`) group books by series with numbering, translators, size, and formats; series pages (`/s/{id}`) preserve strict book ordering.
+
+Last updated: 2026-12-09, release `2.4.0-beta.27` (`versionCode 250`).
+`2.4.0-beta.27` changed no dependencies:
+- Quote card typography (`QuoteCardGenerator.kt`): Rendered book title, author, and caption in Google Sans.
+- Reader text selection & search return (`ReaderPreferences.kt`, `PreferencesManager.kt`, `ReaderViewModel.kt`): Restored `Start` default text alignment to fix selection offset under `Justify`, and saved reading return point when jumping from in-book search.
+- Flibusta parser scoping (`OpdsService.kt`): Scoped `/booksearch` parsing to `#main` to eliminate sidebar author leakage and fake counts.
+
+Last updated: 2026-12-09, release `2.4.0-beta.26` (`versionCode 249`).
+`2.4.0-beta.26` changed no dependencies:
+- Quote card font fix (`QuoteCardGenerator.kt`): Fixed `textSize` variable shadowing so book title, author, and caption render at full readable size.
+- Characters sheet polish (`CharactersBottomSheet.kt`, `CharacterAutoDiscovery.kt`): Compact half-sheet layout without avatars, header "+" dropdown menu, real short roles from Wikipedia, and sentence-boundary truncation.
+- OPDS search boost (`OpdsService.kt`): Auto-loaded up to 3 pages of series, added cross-search of matched author's books for multi-word queries, and boosted popular Flibusta series/authors.
+
+Last updated: 2026-12-09, release `2.4.0-beta.25` (`versionCode 248`).
+`2.4.0-beta.25` changed no dependencies:
+- Smart OPDS search ranking & pagination (`OpdsService.kt`, `OpdsBook.kt`, `OpdsScreen.kt`, `OpdsViewModel.kt`): Ranked series, authors, and books by exact match, series size, downloads, covers, and formats; fixed relevance order reset in default sort; added `rel=next` pagination ("Загрузить ещё результаты").
+- Character auto-discovery (`CharacterAutoDiscovery.kt`, `CharactersBottomSheet.kt`, `ReaderScreen.kt`): Added AI-free character discovery via MediaWiki API ("Из Википедии") and offline book-text frequency/case-folding analyzer ("Из текста").
+
+Last updated: 2026-12-01, release `2.4.0-beta.24` (`versionCode 247`).
+`2.4.0-beta.24` changed no dependencies:
+- Quote card polish (`QuoteCardGenerator.kt`): Enlarged book cover with soft shadow and increased title/author typography.
+- Removed experimental procedural page-turn sounds (`PageTurnSoundPlayer.kt` deleted; cleaned up `ReaderPreferences.kt`, `PreferencesManager.kt`, `ChapterPagingView.kt`, `ReaderSettingsBottomSheet.kt`, `ReaderViewModel.kt`).
+
+Last updated: 2026-12-01, release `2.4.0-beta.23` (`versionCode 246`).
+`2.4.0-beta.23` changed no dependencies:
+- Quote card sharing (`QuoteCardGenerator.kt`, `BookmarksAndQuotesBottomSheet.kt`): PNG export in 1:1 and 9:16 formats with 4 visual themes and book cover.
+- Book notes & file metadata writer (`BookFileMetadataWriter.kt`, `BookProfileBottomSheet.kt`, `BookRepository.kt`): Personal book notes plus writing updated metadata (title, author, series, annotation) directly back into `.epub` and `.fb2` files.
+- Characters directory (`CharactersBottomSheet.kt`, `ReaderScreen.kt`, `ReaderViewModel.kt`): Per-book character notes with one-tap text search.
+- Reader layout, ambient sleep timer & reading stats (`ReaderSettingsBottomSheet.kt`, `AmbientSoundBottomSheet.kt`, `AmbientSoundPlayer.kt`, `ReadingStatsBottomSheet.kt`): Paragraph indent, margins, text alignment, in-reader `.ttf`/`.otf` font import, ambient sleep timer (15–60 min fade-out), and 12-week reading activity heatmap with streak freeze and records.
+
+Last updated: 2026-12-01, release `2.4.0-beta.22` (`versionCode 245`).
+`2.4.0-beta.22` changed no dependencies:
+- Seasonal holiday Canvas effects (`SeasonalHolidayVisualEffects.kt`, `LibraryTopBar.kt`, `CurrentlyReadingHeroCard.kt`, `LibraryScreen.kt`, `ChapterPagingView.kt`): Added bespoke Canvas visuals and tap bursts for Halloween, Valentine's Day, and Easter.
+
+Last updated: 2026-12-01, release `2.3.1` (`versionCode 224`, `main` branch hotfix).
+`2.3.1` stable hotfix (cherry-picked to `main` from `beta` fixes):
+- Backup recovery (`ZipFile` + truncated-archive recovery + skipping corrupted ZLIB entries), reader scroll inertia / TOC jump / 100% rewind / pagination / error screen fixes, Flibusta EPUB/CBZ download validation, XML XXE protection, and Haze blur / settings layout fixes.
+
+Last updated: 2026-11-30, release `2.4.0-beta.21` (`versionCode 244`).
+`2.4.0-beta.21` changed no dependencies:
+- Resilient backup restore (`BackupArchive.kt`): Skip individual corrupted ZLIB entries inside `ZipFile` instead of discarding all books.
+
+Last updated: 2026-11-30, release `2.4.0-beta.20` (`versionCode 243`).
+`2.4.0-beta.20` changed no dependencies:
+- Reader error state & OPDS cleanup (`ReaderScreen.kt`, `ReaderViewModel.kt`, `OpdsService.kt`): Surface `openBook` errors with a recovery UI instead of an infinite spinner, close OkHttp responses cleanly, and avoid false HTML rejection on FB2 downloads.
+
+Last updated: 2026-11-30, release `2.4.0-beta.19` (`versionCode 242`).
+`2.4.0-beta.19` changed no dependencies:
+- Backup, OPDS & settings fixes (`BackupArchive.kt`, `BackupManager.kt`, `OpdsService.kt`, `OpdsViewModel.kt`, `SettingsSections.kt`): Switched backup restore to `ZipFile` with truncated-archive recovery, validated Flibusta EPUB downloads (ZIP magic/HTML guard), and fixed version row layout in Settings.
+
+Last updated: 2026-11-27, release `2.4.0-beta.18` (`versionCode 241`).
+`2.4.0-beta.18` changed no dependencies:
+- New Year & Winter Holidays effects (`ChristmasVisualEffects.kt`, `LibraryScreen.kt`, `LibraryTopBar.kt`): Fixed logo ornament clipping/tilt and added New Year & Winter Holidays Canvas effects with fireworks.
+
+Last updated: 2026-11-27, release `2.4.0-beta.17` (`versionCode 240`).
+`2.4.0-beta.17` changed no dependencies:
+- Christmas Canvas effects (`ChristmasVisualEffects.kt`, `CurrentlyReadingHeroCard.kt`, `LibraryScreen.kt`, `LibraryTopBar.kt`, `ChapterPagingView.kt`): Added garland, starry sky, snow, logo ornament, hero frost shimmer, and snow globe burst.
+
+Last updated: 2026-11-25, release `2.4.0-beta.16` (`versionCode 239`).
+`2.4.0-beta.16` changed no dependencies:
+- Reader hyphenation & OPDS tracking (`ReaderBlocks.kt`, `ChapterPagingView.kt`, `OpdsScreen.kt`, `OpdsViewModel.kt`): Restored `LineBreak.Paragraph` for hyphenation, tightened status pill clearance, and tracked all downloaded OPDS formats per book.
+
+Last updated: 2026-11-25, release `2.4.0-beta.15` (`versionCode 238`).
+`2.4.0-beta.15` changed no dependencies:
+- Reader pagination refinement (`ReaderBlocks.kt`, `ReaderPagination.kt`, `ChapterPagingView.kt`): Tested `LineBreak.Simple` with `Hyphens.Auto`, tightened pill clearance, and fixed chunk shrink edge case.
+
+Last updated: 2026-11-25, release `2.4.0-beta.14` (`versionCode 237`).
+`2.4.0-beta.14` changed no dependencies:
+- Reader pagination geometry (`ReaderPagination.kt`, `ReaderBlocks.kt`, `ChapterPagingView.kt`): Verified split paragraph heights against pixel geometry, aligned measurement/render styles, and removed the first-page workaround.
+
+Last updated: 2026-11-25, release `2.4.0-beta.13` (`versionCode 236`).
+`2.4.0-beta.13` changed no dependencies:
+- Global vocabulary UX (`VocabularyBottomSheet.kt`, `LibraryTopBar.kt`, `LibraryScreen.kt`, `NavGraph.kt`, `ReaderViewModel.kt`): Switched to `MenuBook` icon, dropdown book filter, and exact word-position jump into the reader.
+
+Last updated: 2026-11-25, release `2.4.0-beta.12` (`versionCode 235`).
+`2.4.0-beta.12` changed no dependencies:
+- Global vocabulary & reader top bar (`VocabularyBottomSheet.kt`, `LibraryScreen.kt`, `LibraryViewModel.kt`, `PreferencesManager.kt`, `ReaderTopBar.kt`): Added global dictionary across all books with book filters, flashcards, TTS pronunciation, and export; displayed book author in `ReaderTopBar`.
+
+Last updated: 2026-11-25, release `2.4.0-beta.11` (`versionCode 234`).
+`2.4.0-beta.11` changed no dependencies:
+- Reader navigation & hero card (`ReaderScreen.kt`, `ReaderViewModel.kt`, `BookRepository.kt`, `CurrentlyReadingHeroCard.kt`): Fixed TOC chapter jump to start, rewinding from 100% status back to reading, detached progress persistence, and restored linear progress indicator on the hero card.
+
+Last updated: 2026-11-25, release `2.4.0-beta.10` (`versionCode 233`).
+`2.4.0-beta.10` changed no dependencies:
+- Material 3 Expressive adoption (`Theme.kt`, `Type.kt`, `ExpressiveModifiers.kt`, `LiquidGlass.kt`, `MorphingBottomDock.kt`, `WavyProgressIndicator.kt`, screens): Adopted native Material 3 Expressive theme, `MotionScheme.expressive`, `LoadingIndicator`, `LinearWavyProgressIndicator`, and morphing `ButtonDefaults.shapes`.
+
+Last updated: 2026-11-25, release `2.4.0-beta.9` (`versionCode 232`).
+`2.4.0-beta.9` changed no dependencies:
+- Reader scroll fling (`ChapterContentView.kt`): Prevented progress echo-back from cancelling vertical scroll fling inertia.
+
+Last updated: 2026-11-25, release `2.4.0-beta.8` (`versionCode 231`).
+`2.4.0-beta.8` changed no dependencies:
+- Haze blur uniformity (`LiquidGlass.kt`, `LibraryScreen.kt`, `ChapterContentView.kt`): Provided opaque backdrop inside `hazeSource` and `HazeBlurStyle.backgroundColor` for uniform frosted glass blur.
+
+Last updated: 2026-11-25, release `2.4.0-beta.7` (`versionCode 230`).
+`2.4.0-beta.7` changed no dependencies:
+- Haze overlay isolation (`LibraryScreen.kt`, `ChapterContentView.kt`): Used dedicated `menuHazeState` for library overlays and wrapped `ChapterContentView` list in a `hazeSource` `Box`.
+
+Last updated: 2026-11-25, release `2.4.0-beta.6` (`versionCode 229`).
+`2.4.0-beta.6` changed no dependencies:
+- Haze status pill & OPDS multi-format (`LiquidGlass.kt`, `ChapterContentView.kt`, `OpdsScreen.kt`): Fixed reader status pill Haze blur, increased menu translucency, and allowed downloading remaining formats of an already-downloaded OPDS book.
+
+Last updated: 2026-11-25, release `2.4.0-beta.5` (`versionCode 228`).
+`2.4.0-beta.5` changed no dependencies:
+- Haze & OPDS alignment (`ChapterContentView.kt`, `LibraryScreen.kt`, `CurrentlyReadingHeroCard.kt`, `OpdsScreen.kt`): Added Haze blur to reader scroll status pill, fixed EPUB star icon alignment, and included `topBar` in library `hazeSource`.
+
+Last updated: 2026-11-25, release `2.4.0-beta.4` (`versionCode 227`).
+`2.4.0-beta.4` changed no dependencies:
+- Android XML crash & OPDS format matching (`BoundedStreams.kt`, `OpdsBook.kt`): Fixed EPUB/CBZ crash caused by `isXIncludeAware` on Android's XML parser and refined OPDS format recommendation matching.
+
+Last updated: 2026-11-25, release `2.4.0-beta.3` (`versionCode 226`).
+`2.4.0-beta.3` changed no dependencies:
+- Security & stability (`BoundedStreams.kt`, `BookIngestionPipeline.kt`, `CbzParser.kt`, `EpubParser.kt`, `ReaderScreen.kt`, `ReaderViewModel.kt`, `.github/workflows/build-apk.yml`): Added XXE protection for EPUB/CBZ XML parsers, decompression size limits for CBZ/HTML/MD/TXT in ZIPs, immediate reading progress flush on reader exit, and per-beta release notes in CI.
+
+Last updated: 2026-11-24, release `2.4.0-beta.2` (`versionCode 225`).
+`2.4.0-beta.2` changed no dependencies:
+- Reader & OPDS polish (`ReaderBlocks.kt`, `ChapterContentView.kt`, `ChapterPagingView.kt`, `ReaderViewModel.kt`, `BookCards.kt`, `OpdsScreen.kt`): Raised status pill, fixed inline image zoom and chapter jump reset, showed all OPDS format badges, and moved book volume display to profile only.
+
+Last updated: 2026-11-24, release `2.4.0-beta.1` (`versionCode 224`).
+`2.4.0-beta.1` added `io.coil-kt:coil-svg` (`libs.coil.svg`, version `2.7.0`, matching `coil-compose`):
+- Inline images, nested TOC, book volume & OPDS format hints (`EpubParser.kt`, `Fb2Parser.kt`, `HtmlParser.kt`, `MarkdownParser.kt`, `ChaptersBottomSheet.kt`, `ReaderBlocks.kt`, `ReaderPagination.kt`, `OpdsBook.kt`, `OpdsScreen.kt`, `OnboardingScreen.kt`, `Beta24RegressionTest.kt`): Added SVG/inline image rendering in books, hierarchical nested table of contents, book volume estimation, OPDS format recommendations, and regression tests.
+
 Last updated: 2026-11-23, release `2.3.0` (`versionCode 223`).
 `2.3.0` stable release:
 - Major update combining all features from `2.3.0-beta.1` through `2.3.0-beta.57`:

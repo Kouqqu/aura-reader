@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -695,7 +696,7 @@ fun LibraryScreen(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
-            } else {
+            } else if (!isSelectionMode) {
                 MorphingFloatingBottomBar(
                     isSettingsOpen = isSettingsOpen,
                     selectedMainTab = selectedMainTab,
@@ -1801,14 +1802,15 @@ fun LibraryScreen(
             }
         }
 
-        // --- Multi-Select Floating Action Bar (Placed outside hazeSource to sample genuine blur) ---
+        // --- Multi-Select Floating Action Bar (Replaces bottom dock; placed outside hazeSource to sample genuine blur) ---
         AnimatedVisibility(
             visible = isSelectionMode,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 96.dp, start = 16.dp, end = 16.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 12.dp, start = 16.dp, end = 16.dp)
                 .fillMaxWidth()
         ) {
             MultiSelectBarContainer(

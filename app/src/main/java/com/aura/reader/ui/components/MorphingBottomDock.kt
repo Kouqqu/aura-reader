@@ -99,18 +99,18 @@ fun RoundBackGlassButton(
         Modifier.clip(CircleShape).hazeBlur(
             input = HazeInput.Sources(hazeState),
             style = HazeBlurStyle {
-                blurRadius(16.dp)
-                noiseFactor(0f)
+                blurRadius(LIQUID_GLASS_BLUR_RADIUS)
+                noiseFactor(LIQUID_GLASS_NOISE_FACTOR)
             }
         )
     } else Modifier
 
     val dockBgColor = if (isGlass) {
-        if (isDark) {
-            if (isAmoled) Color(0xF20A0A0C) else Color(0xEE141416)
-        } else {
-            Color(0xF4F7F8FA)
-        }
+        liquidGlassContainerFill(
+            isDark = isDark,
+            isAmoled = isAmoled,
+            hasHaze = hazeState != null
+        )
     } else {
         if (isDark) {
             if (isAmoled) Color(0xF40A0A0C) else Color(0xF4141416)
@@ -235,18 +235,18 @@ fun SettingsCategoryDock(
         Modifier.clip(dockShape).hazeBlur(
             input = HazeInput.Sources(hazeState),
             style = HazeBlurStyle {
-                blurRadius(16.dp)
-                noiseFactor(0f)
+                blurRadius(LIQUID_GLASS_BLUR_RADIUS)
+                noiseFactor(LIQUID_GLASS_NOISE_FACTOR)
             }
         )
     } else Modifier
 
     val dockBgColor = if (isGlass) {
-        if (isDark) {
-            if (isAmoled) Color(0xF20A0A0C) else Color(0xEE141416)
-        } else {
-            Color(0xF4F7F8FA)
-        }
+        liquidGlassContainerFill(
+            isDark = isDark,
+            isAmoled = isAmoled,
+            hasHaze = hazeState != null
+        )
     } else {
         if (isDark) {
             if (isAmoled) Color(0xF40A0A0C) else Color(0xF4141416)

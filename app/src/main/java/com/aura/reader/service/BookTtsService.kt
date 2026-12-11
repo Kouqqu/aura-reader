@@ -15,6 +15,7 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaPlayer
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
@@ -24,6 +25,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import com.aura.reader.MainActivity
 import com.aura.reader.R
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,8 +36,13 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.File
+import java.io.RandomAccessFile
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import android.graphics.drawable.Icon
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 
@@ -63,11 +70,39 @@ data class TtsState(
     val isInitialized: Boolean = false,
     val currentWordStart: Int = -1,
     val currentWordEnd: Int = -1,
+    val currentWordProgress: Float = 0f,
     val currentSpokenWord: String = "",
     val currentOriginalBlockIndex: Int = -1,
     val chapterFinishedEvent: Long = 0L,
     val highlightDelayMs: Int = -1,
     val isWordHighlightEnabled: Boolean = true
+)
+
+private data class WordTiming(
+    val start: Int,
+    val end: Int,
+    val word: String,
+    val startMs: Long,
+    val endMs: Long
+)
+
+private data class RawRangeEvent(
+    val start: Int,
+    val end: Int,
+    val frame: Int
+)
+
+private data class PreparedParagraph(
+    val index: Int,
+    val charOffset: Int,
+    val fullText: String,
+    val textToSpeak: String,
+    val wavFile: File,
+    val durationMs: Long,
+    val words: List<WordTiming>,
+    val speed: Float,
+    val pitch: Float,
+    val voice: String?
 )
 
 data class TtsHighlightEvent(
@@ -289,6 +324,423 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
     private val highlightChannel = Channel<TtsHighlightEvent>(Channel.UNLIMITED)
     private var highlightConsumerJob: Job? = null
 
+    // Frame-synced WAV synthesis & MediaPlayer playback state
+    private var mediaPlayer: MediaPlayer? = null
+    private var activePrepared: PreparedParagraph? = null
+    private var prefetchedParagraph: PreparedParagraph? = null
+    private var playbackJob: Job? = null
+    private var preSynthJob: Job? = null
+    private var tickerJob: Job? = null
+    private var isPausedInPlace: Boolean = false
+    private val synthSessionId = java.util.concurrent.atomic.AtomicLong(0)
+    private val pendingSynthMap = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
+    private val synthRangesMap = ConcurrentHashMap<String, MutableList<RawRangeEvent>>()
+    private val synthSampleRateMap = ConcurrentHashMap<String, Int>()
+
+    private fun getSynthCacheDir(): File {
+        val dir = File(cacheDir, "tts_synth")
+        if (!dir.exists()) dir.mkdirs()
+        return dir
+    }
+
+    private fun cleanupSynthCache() {
+        try {
+            getSynthCacheDir().listFiles()?.forEach { it.delete() }
+        } catch (_: Throwable) {}
+    }
+
+    private fun releaseMediaPlayer() {
+        tickerJob?.cancel()
+        tickerJob = null
+        try {
+            mediaPlayer?.setOnCompletionListener(null)
+            mediaPlayer?.setOnErrorListener(null)
+            if (mediaPlayer?.isPlaying == true) {
+                mediaPlayer?.stop()
+            }
+            mediaPlayer?.release()
+        } catch (_: Throwable) {}
+        mediaPlayer = null
+        isPausedInPlace = false
+    }
+
+    private fun cancelAllSynthesis() {
+        synthSessionId.incrementAndGet()
+        playbackJob?.cancel()
+        playbackJob = null
+        preSynthJob?.cancel()
+        preSynthJob = null
+        pendingSynthMap.values.forEach { it.complete(false) }
+        pendingSynthMap.clear()
+        synthRangesMap.clear()
+        synthSampleRateMap.clear()
+        prefetchedParagraph?.wavFile?.delete()
+        prefetchedParagraph = null
+    }
+
+    private fun readWavInfo(wavFile: File): Pair<Int, Long> {
+        // Returns Pair(sampleRateHz, durationMs) by parsing standard RIFF/WAVE header chunks.
+        return try {
+            RandomAccessFile(wavFile, "r").use { raf ->
+                if (raf.length() < 44) return 0 to 0L
+                val header = ByteArray(12)
+                raf.readFully(header)
+                if (String(header, 0, 4) != "RIFF" || String(header, 8, 4) != "WAVE") {
+                    return 0 to 0L
+                }
+                var sampleRate = 0
+                var byteRate = 0
+                var dataSize = 0L
+                while (raf.filePointer + 8 <= raf.length()) {
+                    val chunkHeader = ByteArray(8)
+                    raf.readFully(chunkHeader)
+                    val chunkId = String(chunkHeader, 0, 4)
+                    val chunkSize = ((chunkHeader[4].toInt() and 0xFF)) or
+                        ((chunkHeader[5].toInt() and 0xFF) shl 8) or
+                        ((chunkHeader[6].toInt() and 0xFF) shl 16) or
+                        ((chunkHeader[7].toInt() and 0xFF) shl 24)
+                    val unsignedSize = chunkSize.toLong() and 0xFFFFFFFFL
+                    when (chunkId) {
+                        "fmt " -> {
+                            if (unsignedSize >= 16) {
+                                val fmt = ByteArray(16)
+                                raf.readFully(fmt)
+                                sampleRate = ((fmt[4].toInt() and 0xFF)) or
+                                    ((fmt[5].toInt() and 0xFF) shl 8) or
+                                    ((fmt[6].toInt() and 0xFF) shl 16) or
+                                    ((fmt[7].toInt() and 0xFF) shl 24)
+                                byteRate = ((fmt[8].toInt() and 0xFF)) or
+                                    ((fmt[9].toInt() and 0xFF) shl 8) or
+                                    ((fmt[10].toInt() and 0xFF) shl 16) or
+                                    ((fmt[11].toInt() and 0xFF) shl 24)
+                                if (unsignedSize > 16) {
+                                    raf.seek(raf.filePointer + (unsignedSize - 16))
+                                }
+                            } else {
+                                raf.seek(raf.filePointer + unsignedSize)
+                            }
+                        }
+                        "data" -> {
+                            dataSize = unsignedSize
+                            break
+                        }
+                        else -> {
+                            val padded = unsignedSize + (unsignedSize and 1L)
+                            raf.seek((raf.filePointer + padded).coerceAtMost(raf.length()))
+                        }
+                    }
+                }
+                val durationMs = if (byteRate > 0 && dataSize > 0L) {
+                    (dataSize * 1000L) / byteRate
+                } else 0L
+                sampleRate to durationMs
+            }
+        } catch (_: Throwable) {
+            0 to 0L
+        }
+    }
+
+    private fun buildWordTimings(
+        fullText: String,
+        textToSpeak: String,
+        charOffset: Int,
+        rawRanges: List<RawRangeEvent>,
+        sampleRate: Int,
+        durationMs: Long
+    ): List<WordTiming> {
+        if (durationMs <= 0L || textToSpeak.isBlank()) return emptyList()
+
+        // Case A: TTS engine supplied real frame offsets via onRangeStart
+        val hasRealFrames = sampleRate > 0 && rawRanges.size >= 2 && rawRanges.any { it.frame > 0 }
+        if (hasRealFrames) {
+            val sorted = rawRanges
+                .filter { it.start >= 0 && it.end > it.start && it.end <= textToSpeak.length }
+                .sortedBy { it.start }
+            if (sorted.isNotEmpty()) {
+                val result = ArrayList<WordTiming>(sorted.size)
+                var prevStartMs = 0L
+                for (i in sorted.indices) {
+                    val ev = sorted[i]
+                    val rawMs = ((ev.frame.toLong() * 1000L) / sampleRate).coerceIn(0L, durationMs)
+                    val startMs = maxOf(rawMs, prevStartMs)
+                    prevStartMs = startMs
+                    val nextStartMs = if (i + 1 < sorted.size) {
+                        ((sorted[i + 1].frame.toLong() * 1000L) / sampleRate).coerceIn(startMs + 30L, durationMs)
+                    } else {
+                        durationMs
+                    }
+                    val adjStart = (ev.start + charOffset).coerceIn(0, fullText.length)
+                    val adjEnd = (ev.end + charOffset).coerceIn(adjStart, fullText.length)
+                    val word = fullText.substring(adjStart, adjEnd).trim()
+                    if (adjEnd > adjStart && word.isNotEmpty()) {
+                        result.add(
+                            WordTiming(
+                                start = adjStart,
+                                end = adjEnd,
+                                word = word,
+                                startMs = startMs,
+                                endMs = maxOf(nextStartMs, startMs + 30L)
+                            )
+                        )
+                    }
+                }
+                if (result.isNotEmpty()) return result
+            }
+        }
+
+        // Case B: Duration-calibrated weighted fallback locked to exact WAV duration
+        val wordRegex = Regex("\\S+")
+        val matches = wordRegex.findAll(textToSpeak).toList()
+        if (matches.isEmpty()) return emptyList()
+
+        val weights = FloatArray(matches.size)
+        var totalWeight = 0f
+        for (i in matches.indices) {
+            val token = matches[i].value
+            val cleanLen = token.count { it.isLetterOrDigit() }.coerceAtLeast(1)
+            val pauseWeight = when {
+                token.endsWith(".") || token.endsWith("!") || token.endsWith("?") || token.endsWith("…") -> 3.8f
+                token.endsWith(",") || token.endsWith(";") || token.endsWith(":") || token.endsWith("—") -> 2.0f
+                else -> 0f
+            }
+            val w = 1.2f + cleanLen * 0.65f + pauseWeight
+            weights[i] = w
+            totalWeight += w
+        }
+        if (totalWeight <= 0f) return emptyList()
+
+        val result = ArrayList<WordTiming>(matches.size)
+        var acc = 0f
+        for (i in matches.indices) {
+            val m = matches[i]
+            val startMs = ((acc / totalWeight) * durationMs).toLong()
+            acc += weights[i]
+            val endMs = if (i == matches.lastIndex) durationMs else ((acc / totalWeight) * durationMs).toLong()
+            val adjStart = (m.range.first + charOffset).coerceIn(0, fullText.length)
+            val adjEnd = (m.range.last + 1 + charOffset).coerceIn(adjStart, fullText.length)
+            val word = fullText.substring(adjStart, adjEnd).trim()
+            result.add(
+                WordTiming(
+                    start = adjStart,
+                    end = adjEnd,
+                    word = word,
+                    startMs = startMs,
+                    endMs = maxOf(endMs, startMs + 30L)
+                )
+            )
+        }
+        return result
+    }
+
+    private suspend fun synthesizeParagraphToFile(
+        index: Int,
+        fullText: String,
+        textToSpeak: String,
+        charOffset: Int
+    ): PreparedParagraph? {
+        val engine = tts ?: return null
+        val synthId = "aura_synth_${utteranceCounter.incrementAndGet()}_$index"
+        val outFile = File(getSynthCacheDir(), "$synthId.wav")
+        val deferred = CompletableDeferred<Boolean>()
+        val rangeList = java.util.Collections.synchronizedList(mutableListOf<RawRangeEvent>())
+        pendingSynthMap[synthId] = deferred
+        synthRangesMap[synthId] = rangeList
+
+        val params = Bundle().apply {
+            putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, synthId)
+        }
+        val res = try {
+            engine.synthesizeToFile(textToSpeak, params, outFile, synthId)
+        } catch (_: Throwable) {
+            TextToSpeech.ERROR
+        }
+        if (res != TextToSpeech.SUCCESS) {
+            pendingSynthMap.remove(synthId)
+            synthRangesMap.remove(synthId)
+            synthSampleRateMap.remove(synthId)
+            outFile.delete()
+            return null
+        }
+
+        val ok = withTimeoutOrNull(12_000L) { deferred.await() } == true
+        val capturedRanges = synthRangesMap.remove(synthId)?.toList() ?: emptyList()
+        val reportedRate = synthSampleRateMap.remove(synthId) ?: 0
+        pendingSynthMap.remove(synthId)
+
+        if (!ok || !outFile.exists() || outFile.length() <= 44L) {
+            outFile.delete()
+            return null
+        }
+
+        val (wavSampleRate, wavDurationMs) = readWavInfo(outFile)
+        val effectiveRate = if (reportedRate > 0) reportedRate else wavSampleRate
+        val durationMs = if (wavDurationMs > 0L) wavDurationMs else {
+            // Fallback probe via MediaPlayer metadata if WAV header was non-standard
+            try {
+                val probe = MediaPlayer()
+                probe.setDataSource(outFile.absolutePath)
+                probe.prepare()
+                val d = probe.duration.toLong()
+                probe.release()
+                d
+            } catch (_: Throwable) {
+                0L
+            }
+        }
+        if (durationMs <= 0L) {
+            outFile.delete()
+            return null
+        }
+
+        val words = buildWordTimings(
+            fullText = fullText,
+            textToSpeak = textToSpeak,
+            charOffset = charOffset,
+            rawRanges = capturedRanges,
+            sampleRate = effectiveRate,
+            durationMs = durationMs
+        )
+
+        return PreparedParagraph(
+            index = index,
+            charOffset = charOffset,
+            fullText = fullText,
+            textToSpeak = textToSpeak,
+            wavFile = outFile,
+            durationMs = durationMs,
+            words = words,
+            speed = speechRate,
+            pitch = speechPitch,
+            voice = selectedVoice
+        )
+    }
+
+    private fun getMediaPlayerSyncOffsetMs(): Long {
+        if (userHighlightDelayMs >= 0) return userHighlightDelayMs.toLong()
+        return if (isBluetoothAudioConnected()) 180L else 0L
+    }
+
+    private fun startMediaPlayerHighlightTicker(prepared: PreparedParagraph, sessionId: Long) {
+        tickerJob?.cancel()
+        tickerJob = serviceScope.launch(Dispatchers.Main) {
+            val words = prepared.words
+            if (words.isEmpty()) return@launch
+            var hintIdx = 0
+            while (isActive && sessionId == synthSessionId.get()) {
+                val mp = mediaPlayer ?: break
+                val playing = try { mp.isPlaying } catch (_: Throwable) { false }
+                if (!playing) {
+                    delay(32L)
+                    continue
+                }
+                if (_ttsState.value.isWordHighlightEnabled) {
+                    val rawPosMs = try { mp.currentPosition.toLong() } catch (_: Throwable) { 0L }
+                    val posMs = (rawPosMs - getMediaPlayerSyncOffsetMs()).coerceAtLeast(0L)
+
+                    // Advance hint index smoothly
+                    while (hintIdx < words.lastIndex && posMs >= words[hintIdx].endMs) {
+                        hintIdx++
+                    }
+                    while (hintIdx > 0 && posMs < words[hintIdx].startMs) {
+                        hintIdx--
+                    }
+                    val active = words[hintIdx]
+                    val span = (active.endMs - active.startMs).coerceAtLeast(1L)
+                    val progress = ((posMs - active.startMs).toFloat() / span.toFloat()).coerceIn(0f, 1f)
+
+                    val cur = _ttsState.value
+                    if (cur.currentWordStart != active.start ||
+                        cur.currentWordEnd != active.end ||
+                        kotlin.math.abs(cur.currentWordProgress - progress) >= 0.015f
+                    ) {
+                        _ttsState.value = cur.copy(
+                            currentWordStart = active.start,
+                            currentWordEnd = active.end,
+                            currentWordProgress = progress,
+                            currentSpokenWord = active.word
+                        )
+                    }
+                }
+                delay(16L)
+            }
+        }
+    }
+
+    private fun playPreparedParagraph(prepared: PreparedParagraph, sessionId: Long) {
+        if (sessionId != synthSessionId.get()) {
+            prepared.wavFile.delete()
+            return
+        }
+        releaseMediaPlayer()
+        val prevFile = activePrepared?.wavFile
+        if (prevFile != null && prevFile != prepared.wavFile) {
+            prevFile.delete()
+        }
+        activePrepared = prepared
+
+        val mp = MediaPlayer()
+        try {
+            mp.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+            )
+            mp.setDataSource(prepared.wavFile.absolutePath)
+            mp.prepare()
+            mp.setOnCompletionListener {
+                if (sessionId == synthSessionId.get() && _ttsState.value.isPlaying) {
+                    serviceScope.launch(Dispatchers.Main) {
+                        if (sessionId == synthSessionId.get() && _ttsState.value.isPlaying) {
+                            nextParagraph()
+                        }
+                    }
+                }
+            }
+            mp.setOnErrorListener { _, _, _ ->
+                if (sessionId == synthSessionId.get() && _ttsState.value.isPlaying) {
+                    serviceScope.launch(Dispatchers.Main) {
+                        if (sessionId == synthSessionId.get()) {
+                            speakCurrentParagraphFallback(prepared.fullText, prepared.textToSpeak)
+                        }
+                    }
+                }
+                true
+            }
+            mediaPlayer = mp
+            mp.start()
+            startMediaPlayerHighlightTicker(prepared, sessionId)
+            scheduleNextParagraphPrefetch(prepared.index + 1, sessionId)
+        } catch (_: Throwable) {
+            try { mp.release() } catch (_: Throwable) {}
+            mediaPlayer = null
+            speakCurrentParagraphFallback(prepared.fullText, prepared.textToSpeak)
+        }
+    }
+
+    private fun scheduleNextParagraphPrefetch(nextIdx: Int, sessionId: Long) {
+        preSynthJob?.cancel()
+        if (nextIdx >= paragraphs.size) return
+        val nextText = paragraphs.getOrNull(nextIdx)?.trim() ?: return
+        if (nextText.isBlank()) return
+        preSynthJob = serviceScope.launch(Dispatchers.IO) {
+            val prepared = synthesizeParagraphToFile(
+                index = nextIdx,
+                fullText = nextText,
+                textToSpeak = nextText,
+                charOffset = 0
+            )
+            if (prepared != null) {
+                if (sessionId == synthSessionId.get()) {
+                    prefetchedParagraph?.wavFile?.delete()
+                    prefetchedParagraph = prepared
+                } else {
+                    prepared.wavFile.delete()
+                }
+            }
+        }
+    }
+
     private fun isBluetoothAudioConnected(): Boolean {
         val am = audioManager ?: (getSystemService(Context.AUDIO_SERVICE) as? AudioManager) ?: return false
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -357,6 +809,7 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
                         _ttsState.value = _ttsState.value.copy(
                             currentWordStart = event.start,
                             currentWordEnd = event.end,
+                            currentWordProgress = 1f,
                             currentSpokenWord = event.word
                         )
                     }
@@ -553,12 +1006,26 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
                     )
                 }
 
+                override fun onBeginSynthesis(utteranceId: String?, sampleRateInHz: Int, audioFormat: Int, channelCount: Int) {
+                    if (utteranceId != null && synthRangesMap.containsKey(utteranceId)) {
+                        synthSampleRateMap[utteranceId] = sampleRateInHz
+                    }
+                }
+
                 override fun onDone(utteranceId: String?) {
                     if (utteranceId == "utterance_preview") return
+                    if (utteranceId != null) {
+                        val deferred = pendingSynthMap[utteranceId]
+                        if (deferred != null) {
+                            deferred.complete(true)
+                            return
+                        }
+                    }
                     if (utteranceId != currentActiveUtteranceId) return
                     _ttsState.value = _ttsState.value.copy(
                         currentWordStart = -1,
                         currentWordEnd = -1,
+                        currentWordProgress = 0f,
                         currentSpokenWord = ""
                     )
                     if (_ttsState.value.isPlaying) {
@@ -573,36 +1040,62 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
                 @Deprecated("Deprecated in Java")
                 override fun onError(utteranceId: String?) {
                     if (utteranceId == "utterance_preview") return
+                    if (utteranceId != null) {
+                        val deferred = pendingSynthMap[utteranceId]
+                        if (deferred != null) {
+                            deferred.complete(false)
+                            return
+                        }
+                    }
                     if (utteranceId != currentActiveUtteranceId) return
                     _ttsState.value = _ttsState.value.copy(
                         currentWordStart = -1,
                         currentWordEnd = -1,
+                        currentWordProgress = 0f,
                         currentSpokenWord = ""
                     )
                 }
 
                 override fun onError(utteranceId: String?, errorCode: Int) {
                     if (utteranceId == "utterance_preview") return
+                    if (utteranceId != null) {
+                        val deferred = pendingSynthMap[utteranceId]
+                        if (deferred != null) {
+                            deferred.complete(false)
+                            return
+                        }
+                    }
                     if (utteranceId != currentActiveUtteranceId) return
                     _ttsState.value = _ttsState.value.copy(
                         currentWordStart = -1,
                         currentWordEnd = -1,
+                        currentWordProgress = 0f,
                         currentSpokenWord = ""
                     )
                 }
 
                 override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                    if (utteranceId != null) {
+                        pendingSynthMap[utteranceId]?.complete(false)
+                    }
                     if (utteranceId == currentActiveUtteranceId) {
                         _ttsState.value = _ttsState.value.copy(
                             currentWordStart = -1,
                             currentWordEnd = -1,
+                            currentWordProgress = 0f,
                             currentSpokenWord = ""
                         )
                     }
                 }
 
                 override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
-                    if (utteranceId != null && utteranceId == currentActiveUtteranceId) {
+                    if (utteranceId == null) return
+                    val synthList = synthRangesMap[utteranceId]
+                    if (synthList != null) {
+                        synthList.add(RawRangeEvent(start = start, end = end, frame = frame))
+                        return
+                    }
+                    if (utteranceId == currentActiveUtteranceId) {
                         val fullText = paragraphs.getOrNull(currentIndex) ?: _ttsState.value.currentText
                         val adjustedStart = start + currentBlockCharOffset
                         val adjustedEnd = end + currentBlockCharOffset
@@ -861,14 +1354,31 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
             return
         }
 
-        val utteranceId = "aura_utterance_${utteranceCounter.incrementAndGet()}_$currentIndex"
-        currentActiveUtteranceId = utteranceId
+        // Check if we already pre-synthesized this exact paragraph with matching speed/pitch/voice
+        val cached = prefetchedParagraph
+        val canUsePrefetched = cached != null &&
+            cached.index == currentIndex &&
+            cached.charOffset == charOffset &&
+            cached.textToSpeak == textToSpeak &&
+            cached.speed == speechRate &&
+            cached.pitch == speechPitch &&
+            cached.voice == selectedVoice &&
+            cached.wavFile.exists()
 
-        val params = Bundle().apply {
-            putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId)
+        releaseMediaPlayer()
+        tts?.stop()
+        drainHighlightChannel()
+        currentActiveUtteranceId = null
+
+        val sessionId = synthSessionId.incrementAndGet()
+        playbackJob?.cancel()
+        preSynthJob?.cancel()
+        if (!canUsePrefetched) {
+            prefetchedParagraph?.wavFile?.delete()
+            prefetchedParagraph = null
+        } else {
+            prefetchedParagraph = null
         }
-
-        tts?.speak(textToSpeak, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
 
         _ttsState.value = _ttsState.value.copy(
             isPlaying = true,
@@ -877,12 +1387,49 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
             currentText = fullText,
             currentWordStart = -1,
             currentWordEnd = -1,
+            currentWordProgress = 0f,
             currentSpokenWord = ""
         )
 
         val notification = buildNotification(isPlaying = true)
         safeStartForeground(notification)
         updateMediaSessionState(isPlaying = true)
+
+        if (canUsePrefetched && cached != null) {
+            playPreparedParagraph(cached, sessionId)
+            return
+        }
+
+        val targetIdx = currentIndex
+        playbackJob = serviceScope.launch(Dispatchers.IO) {
+            val prepared = synthesizeParagraphToFile(
+                index = targetIdx,
+                fullText = fullText,
+                textToSpeak = textToSpeak,
+                charOffset = charOffset
+            )
+            serviceScope.launch(Dispatchers.Main) {
+                if (sessionId != synthSessionId.get() || !_ttsState.value.isPlaying) {
+                    prepared?.wavFile?.delete()
+                    return@launch
+                }
+                if (prepared != null) {
+                    playPreparedParagraph(prepared, sessionId)
+                } else {
+                    speakCurrentParagraphFallback(fullText, textToSpeak)
+                }
+            }
+        }
+    }
+
+    private fun speakCurrentParagraphFallback(fullText: String, textToSpeak: String) {
+        val utteranceId = "aura_utterance_${utteranceCounter.incrementAndGet()}_$currentIndex"
+        currentActiveUtteranceId = utteranceId
+
+        val params = Bundle().apply {
+            putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, utteranceId)
+        }
+        tts?.speak(textToSpeak, TextToSpeech.QUEUE_FLUSH, params, utteranceId)
     }
 
     private fun safeStartForeground(notification: Notification) {
@@ -909,16 +1456,23 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun pausePlayback() {
-        currentActiveUtteranceId = null
-        tts?.stop()
-        drainHighlightChannel()
+        val mp = mediaPlayer
+        if (mp != null) {
+            try {
+                if (mp.isPlaying) {
+                    mp.pause()
+                }
+                isPausedInPlace = true
+            } catch (_: Throwable) {
+                releaseMediaPlayer()
+            }
+        } else {
+            currentActiveUtteranceId = null
+            tts?.stop()
+            drainHighlightChannel()
+        }
         abandonAudioFocus()
-        _ttsState.value = _ttsState.value.copy(
-            isPlaying = false,
-            currentWordStart = -1,
-            currentWordEnd = -1,
-            currentSpokenWord = ""
-        )
+        _ttsState.value = _ttsState.value.copy(isPlaying = false)
 
         val notification = buildNotification(isPlaying = false)
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -928,6 +1482,23 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
 
     private fun resumePlayback() {
         requestAudioFocus()
+        val mp = mediaPlayer
+        val prepared = activePrepared
+        if (isPausedInPlace && mp != null && prepared != null && prepared.index == currentIndex &&
+            prepared.speed == speechRate && prepared.pitch == speechPitch && prepared.voice == selectedVoice
+        ) {
+            try {
+                isPausedInPlace = false
+                mp.start()
+                _ttsState.value = _ttsState.value.copy(isPlaying = true)
+                val notification = buildNotification(isPlaying = true)
+                safeStartForeground(notification)
+                updateMediaSessionState(isPlaying = true)
+                return
+            } catch (_: Throwable) {
+                releaseMediaPlayer()
+            }
+        }
         _ttsState.value = _ttsState.value.copy(isPlaying = true)
         speakCurrentParagraph()
     }
@@ -959,6 +1530,11 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
     }
 
     private fun stopPlayback() {
+        cancelAllSynthesis()
+        releaseMediaPlayer()
+        activePrepared?.wavFile?.delete()
+        activePrepared = null
+        cleanupSynthCache()
         currentActiveUtteranceId = null
         tts?.stop()
         drainHighlightChannel()
@@ -1129,6 +1705,11 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
             unregisterReceiver(noisyReceiver)
         } catch (e: Exception) {}
 
+        cancelAllSynthesis()
+        releaseMediaPlayer()
+        activePrepared?.wavFile?.delete()
+        activePrepared = null
+        cleanupSynthCache()
         mediaSession?.release()
         tts?.stop()
         tts?.shutdown()
