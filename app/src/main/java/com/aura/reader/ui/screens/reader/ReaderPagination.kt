@@ -37,7 +37,7 @@ internal fun paginateBlocks(
     // Minimal margin for font descender overhang and antialiasing
     val safetyBufferPx = with(density) { 2.dp.roundToPx() }
     val maxHeightPx = (contentHeightPx - safetyBufferPx).coerceAtLeast(100)
-    val paragraphSpacingPx = with(density) { 8.dp.roundToPx() }
+    val paragraphSpacingPx = with(density) { settings.paragraphSpacingDp.dp.roundToPx() }
 
     val pages = mutableListOf<List<Pair<Int, FormattedBlock>>>()
     var currentPage = mutableListOf<Pair<Int, FormattedBlock>>()
@@ -85,8 +85,54 @@ internal fun paginateBlocks(
     for ((originalIndex, block) in blocks.withIndex()) {
         when (block.type) {
             BlockType.IMAGE -> {
-                flushPage()
-                pages.add(listOf(originalIndex to block))
+                val isGraphicBlock = block.text.startsWith("aura-pdf:") ||
+                    block.text.startsWith("aurapdf://") ||
+                    block.text.contains("cbz_", ignoreCase = true) ||
+                    block.text.contains("cbr_", ignoreCase = true) ||
+                    block.text.contains("cbt_", ignoreCase = true) ||
+                    block.subText?.contains("comic", ignoreCase = true) == true ||
+                    block.subText?.contains("pdf", ignoreCase = true) == true ||
+                    block.subText?.contains("image_page", ignoreCase = true) == true
+
+                if (isGraphicBlock) {
+                    flushPage()
+                    pages.add(listOf(originalIndex to block))
+                } else {
+                    val ratio = com.aura.reader.util.GraphicPageDimensionsCache
+                        .getOrReadAspectRatio(block.text)
+                        .coerceIn(0.25f, 4.0f)
+                    val cardInnerWidthPx = (safeWidthPx - with(density) { 24.dp.roundToPx() }).coerceAtLeast(100)
+                    val rawImgHeightPx = (cardInnerWidthPx / ratio).toInt()
+                    val maxImgHeightPx = minOf(with(density) { 420.dp.roundToPx() }, (maxHeightPx * 0.68f).toInt())
+                    val imgHeightPx = minOf(rawImgHeightPx, maxImgHeightPx)
+
+                    var captionHeightPx = 0
+                    if (!block.subText.isNullOrBlank()) {
+                        val capStyle = baseTextStyle.merge(
+                            TextStyle(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp,
+                                fontStyle = FontStyle.Italic,
+                                textAlign = TextAlign.Center
+                            )
+                        )
+                        val capWidthPx = (safeWidthPx - with(density) { 32.dp.roundToPx() }).coerceAtLeast(80)
+                        val capLayout = textMeasurer.measure(
+                            block.subText,
+                            capStyle,
+                            constraints = Constraints(maxWidth = capWidthPx)
+                        )
+                        captionHeightPx = capLayout.size.height + with(density) { 8.dp.roundToPx() }
+                    }
+
+                    val verticalPadPx = with(density) { 28.dp.roundToPx() + 24.dp.roundToPx() }
+                    val totalImageBlockHeightPx = imgHeightPx + captionHeightPx + verticalPadPx
+                    if (currentHeightPx + totalImageBlockHeightPx > maxHeightPx && currentPage.isNotEmpty()) {
+                        flushPage()
+                    }
+                    currentPage.add(originalIndex to block)
+                    currentHeightPx += totalImageBlockHeightPx
+                }
             }
             BlockType.TITLE -> {
                 val style = readerTitleTextStyle(settings, resolvedFontFamily, baseTextStyle)

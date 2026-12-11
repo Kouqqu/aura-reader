@@ -486,84 +486,6 @@ ExpressiveSettingsGroup {
             }
         }
     )
-    ExpressiveDivider()
-    Column(modifier = Modifier.padding(16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f).padding(end = 12.dp)
-            ) {
-                SettingsIconBox(Icons.Rounded.Dns)
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = strings.customOpdsToggle,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = strings.customOpdsSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            if (isGlass) {
-                LiquidGlassSwitch(
-                    checked = appSettings.customOpdsEnabled,
-                    onCheckedChange = { v -> onUpdateSettings { it.copy(customOpdsEnabled = v) } }
-                )
-            } else {
-                Switch(
-                    checked = appSettings.customOpdsEnabled,
-                    onCheckedChange = { v -> onUpdateSettings { it.copy(customOpdsEnabled = v) } },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.primary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-                    )
-                )
-            }
-        }
-        AnimatedVisibility(
-            visible = appSettings.customOpdsEnabled,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically()
-        ) {
-            Column {
-                Spacer(modifier = Modifier.height(14.dp))
-                var urlText by remember(appSettings.customOpdsUrl) {
-                    mutableStateOf(if (appSettings.customOpdsUrl == OpdsService.DEFAULT_BASE_URL || appSettings.customOpdsUrl.contains("flibusta", ignoreCase = true)) "" else appSettings.customOpdsUrl)
-                }
-                OutlinedTextField(
-                    value = urlText,
-                    onValueChange = {
-                        urlText = it
-                        onUpdateSettings { s -> s.copy(customOpdsUrl = it) }
-                    },
-                    placeholder = { Text("https://example.com/opds") },
-                    label = { Text(strings.customOpdsUrl) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                    trailingIcon = {
-                        if (urlText.isNotBlank()) {
-                            IconButton(onClick = {
-                                urlText = ""
-                                onUpdateSettings { s -> s.copy(customOpdsUrl = "") }
-                            }) {
-                                Icon(Icons.Rounded.Clear, contentDescription = strings.clear)
-                            }
-                        }
-                    }
-                )
-            }
-        }
-    }
 }
 
 Spacer(modifier = Modifier.height(14.dp))
@@ -590,20 +512,6 @@ ExpressiveSettingsGroup {
                     )
                 )
             }
-        }
-    )
-    ExpressiveDivider()
-    ExpressiveSettingsRow(
-        title = strings.readingSpeedSettingTitle,
-        subtitle = strings.resetReadingSpeedSubtitle,
-        icon = { SettingsIconBox(Icons.Rounded.Speed) },
-        onClick = onResetReadingSpeed,
-        trailing = {
-            Icon(
-                imageVector = Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     )
     if (onClearCache != null) {

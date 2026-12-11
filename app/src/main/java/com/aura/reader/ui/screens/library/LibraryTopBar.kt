@@ -1,5 +1,6 @@
 package com.aura.reader.ui.screens.library
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.GridView
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -90,6 +92,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.aura.reader.data.model.HolidaySeason
 import com.aura.reader.data.model.LocalHolidaySeason
+import com.aura.reader.ui.components.ChristmasLogoDecoration
+import com.aura.reader.ui.components.ChristmasTopBarOverlay
+import com.aura.reader.ui.components.SeasonalHolidayLogoDecoration
+import com.aura.reader.ui.components.SeasonalHolidayTopBarOverlay
+import com.aura.reader.ui.components.hasAnyCanvasEffects
+import com.aura.reader.ui.components.hasSeasonalCanvasEffects
+import com.aura.reader.ui.components.hasWinterEffects
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.platform.LocalDensity
 import kotlin.math.sin
@@ -109,6 +118,7 @@ internal fun LibraryTopBar(
     onSearchQueryChange: (String) -> Unit,
     onToggleViewMode: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenVocabulary: () -> Unit = {},
     onHolidayBadgeClick: (Offset) -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
@@ -282,6 +292,23 @@ AnimatedContent(
                     }
                 }
         ) {
+            val topBarScrollAlpha = (1f - scrollBehavior.state.collapsedFraction / 0.35f).coerceIn(0f, 1f) *
+                (1f - pageOffset).coerceIn(0f, 1f)
+            if (holidaySeason.hasWinterEffects()) {
+                ChristmasTopBarOverlay(
+                    holidaySeason = holidaySeason,
+                    scrollAlpha = topBarScrollAlpha,
+                    isThemeDark = isThemeDark,
+                    modifier = Modifier.matchParentSize()
+                )
+            } else if (holidaySeason.hasSeasonalCanvasEffects()) {
+                SeasonalHolidayTopBarOverlay(
+                    holidaySeason = holidaySeason,
+                    scrollAlpha = topBarScrollAlpha,
+                    isThemeDark = isThemeDark,
+                    modifier = Modifier.matchParentSize()
+                )
+            }
             LargeTopAppBar(
                 modifier = Modifier.graphicsLayer {
                     translationX = -pageOffset * size.width * 0.35f
@@ -303,22 +330,58 @@ AnimatedContent(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(titleSpacing)
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(logoCorner),
-                                color = Color(0xFF1E1B4B),
-                                modifier = Modifier
-                                    .size(logoBoxSize)
-                                    .onGloballyPositioned { logoCoords ->
-                                        if (!isSmallTitle) {
-                                            expandedLogoCoords = logoCoords
+                            val hasLogoOrnament = holidaySeason.hasAnyCanvasEffects()
+                            val ornamentTopPad = if (hasLogoOrnament) (if (isSmallTitle) 5.dp else 9.dp) else 0.dp
+                            val ornamentEndPad = if (hasLogoOrnament) (if (isSmallTitle) 4.dp else 7.dp) else 0.dp
+                            Box(contentAlignment = Alignment.BottomStart) {
+                                Surface(
+                                    shape = RoundedCornerShape(logoCorner),
+                                    color = Color.Transparent,
+                                    modifier = Modifier
+                                        .padding(top = ornamentTopPad, end = ornamentEndPad)
+                                        .size(logoBoxSize)
+                                        .onGloballyPositioned { logoCoords ->
+                                            if (!isSmallTitle) {
+                                                expandedLogoCoords = logoCoords
+                                            }
                                         }
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.linearGradient(
+                                                    colors = listOf(
+                                                        Color(0xFF3F4DC4),
+                                                        Color(0xFF313A9E),
+                                                        Color(0xFF2A227A)
+                                                    )
+                                                )
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        AuraLogoIcon(
+                                            modifier = Modifier.size(if (isSmallTitle) 25.dp else 40.dp),
+                                            bookColor = MaterialTheme.colorScheme.primary,
+                                            lineColor = MaterialTheme.colorScheme.primaryContainer
+                                        )
                                     }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    AuraLogoIcon(
-                                        modifier = Modifier.size(if (isSmallTitle) 20.dp else 34.dp),
-                                        bookColor = MaterialTheme.colorScheme.primary,
-                                        lineColor = MaterialTheme.colorScheme.primaryContainer
+                                }
+                                if (holidaySeason.hasWinterEffects()) {
+                                    ChristmasLogoDecoration(
+                                        holidaySeason = holidaySeason,
+                                        isSmallTitle = isSmallTitle,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(if (isSmallTitle) 15.dp else 24.dp)
+                                    )
+                                } else if (holidaySeason.hasSeasonalCanvasEffects()) {
+                                    SeasonalHolidayLogoDecoration(
+                                        holidaySeason = holidaySeason,
+                                        isSmallTitle = isSmallTitle,
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .size(if (isSmallTitle) 15.dp else 24.dp)
                                     )
                                 }
                             }
@@ -385,7 +448,15 @@ AnimatedContent(
                 }
             }
         },
-        actions = {},
+        actions = {
+            IconButton(onClick = onOpenVocabulary) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                    contentDescription = strings.savedWordsTabTitle,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
         scrollBehavior = scrollBehavior,
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Transparent,

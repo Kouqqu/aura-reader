@@ -20,7 +20,8 @@ enum class ReaderFontFamily {
 enum class PageTurnAnimation {
     SLIDE,
     INSTANT,
-    CURL
+    CURL,
+    REALISTIC_CURL
 }
 
 enum class TwoColumnMode {
@@ -32,6 +33,11 @@ enum class TwoColumnMode {
 enum class AppDesignStyle {
     MATERIAL,       // Google Material 3 Expressive
     LIQUID_GLASS    // Apple-style Frosted Liquid Glass
+}
+
+enum class ReaderTextAlign {
+    JUSTIFY,
+    START
 }
 
 @Immutable
@@ -56,5 +62,9 @@ data class ReaderSettings(
     val appDesignStyle: AppDesignStyle = AppDesignStyle.LIQUID_GLASS,
     val glassClarity: Float = 0.85f,
     val bottomProgressMode: Int = 0,
-    val mangaModeRtl: Boolean = false
+    val mangaModeRtl: Boolean = false,
+    val paragraphSpacingDp: Float = 8f,
+    val horizontalMarginDp: Float = 24f,
+    val textAlign: ReaderTextAlign = ReaderTextAlign.START,
+    val customFontPath: String = ""
 )

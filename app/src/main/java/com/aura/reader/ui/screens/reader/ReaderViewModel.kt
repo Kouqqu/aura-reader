@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -59,10 +60,41 @@ class ReaderViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val colorPreset: StateFlow<String> = preferencesManager.colorPreset
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "PURPLE")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "INDIGO")
 
     val appLanguage: StateFlow<com.aura.reader.ui.theme.AppLanguage> = preferencesManager.appLanguage
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), com.aura.reader.ui.theme.AppLanguage.RU)
+
+    val bookCharacters: StateFlow<List<com.aura.reader.data.model.BookCharacter>> = combine(
+        preferencesManager.bookCharacters,
+        bookRepository.currentBook
+    ) { all, book ->
+        val id = book?.id ?: return@combine emptyList()
+        all.filter { it.bookId == id }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun saveBookCharacter(name: String, role: String, notes: String, existingId: String? = null) {
+        val book = currentBook.value ?: return
+        val chapterIdx = _currentChapterIndex.value
+        viewModelScope.launch {
+            preferencesManager.saveBookCharacter(
+                com.aura.reader.data.model.BookCharacter(
+                    id = existingId ?: java.util.UUID.randomUUID().toString(),
+                    bookId = book.id,
+                    name = name,
+                    role = role,
+                    notes = notes,
+                    firstChapterIndex = chapterIdx
+                )
+            )
+        }
+    }
+
+    fun removeBookCharacter(id: String) {
+        viewModelScope.launch {
+            preferencesManager.removeBookCharacter(id)
+        }
+    }
 
     val tapZonesHintShown: StateFlow<Boolean> = preferencesManager.readerTapZonesHintShown
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
@@ -188,15 +220,61 @@ class ReaderViewModel(
         }
     }
 
+    fun openBookAtWord(book: Book, savedWord: com.aura.reader.data.model.SavedWord) {
+        isAtBookEnd = false
+        _openError.value = null
+        val initialChapter = savedWord.chapterIndex.coerceAtLeast(0)
+        _currentChapterIndex.value = initialChapter
+        _savedScrollOffset.value = 0
+        _savedTextOffset.value = 0
+        _savedPixelOffset.value = 0
+        bookRepository.prepareBook(book)
+        viewModelScope.launch {
+            val result = bookRepository.openBook(book)
+            result.onSuccess { opened ->
+                val targetChapter = savedWord.chapterIndex.coerceIn(0, (opened.chapters.size - 1).coerceAtLeast(0))
+                val chapter = opened.chapters.getOrNull(targetChapter)
+                val word = savedWord.word.trim()
+                val context = savedWord.contextText.trim()
+                val targetBlock = if (chapter != null) {
+                    val foundContext = if (context.isNotBlank()) {
+                        chapter.blocks.indexOfFirst {
+                            it.text.contains(context) || (context.length > 20 && it.text.contains(context.take(30)))
+                        }
+                    } else -1
+                    if (foundContext >= 0) {
+                        foundContext
+                    } else if (word.isNotBlank()) {
+                        val foundWord = chapter.blocks.indexOfFirst { it.text.contains(word, ignoreCase = true) }
+                        if (foundWord >= 0) foundWord else 0
+                    } else 0
+                } else 0
+                _currentChapterIndex.value = targetChapter
+                _savedScrollOffset.value = targetBlock
+                _savedTextOffset.value = 0
+                _savedPixelOffset.value = 0
+                _targetTextOffset.value = 0
+                _targetScrollOffset.value = targetBlock
+                saveCurrentProgress()
+                if (word.isNotBlank()) {
+                    _highlightedWord.value = word
+                    kotlinx.coroutines.delay(2500)
+                    if (_highlightedWord.value == word) {
+                        _highlightedWord.value = null
+                    }
+                }
+            }.onFailure { err ->
+                _openError.value = err.localizedMessage ?: "Не удалось открыть книгу"
+            }
+        }
+    }
+
     fun setChapter(index: Int, offset: Int = 0, textOffset: Int = 0) {
         val book = currentBook.value ?: return
         if (index in book.chapters.indices) {
+            pendingProgressSave?.cancel()
             val chapterChanged = _currentChapterIndex.value != index
-            if (index < book.chapters.size - 1) {
-                isAtBookEnd = false
-            } else {
-                isAtBookEnd = true
-            }
+            isAtBookEnd = (index >= book.chapters.size - 1) && (offset == Int.MAX_VALUE)
             _currentChapterIndex.value = index
             _savedScrollOffset.value = offset
             _savedTextOffset.value = textOffset
@@ -352,6 +430,34 @@ class ReaderViewModel(
         }
     }
 
+    fun setParagraphSpacing(dp: Float) {
+        viewModelScope.launch {
+            preferencesManager.updateParagraphSpacingDp(dp)
+        }
+    }
+
+    fun setHorizontalMargin(dp: Float) {
+        viewModelScope.launch {
+            preferencesManager.updateHorizontalMarginDp(dp)
+        }
+    }
+
+    fun setTextAlign(align: com.aura.reader.data.model.ReaderTextAlign) {
+        viewModelScope.launch {
+            preferencesManager.updateTextAlign(align)
+        }
+    }
+
+    fun importCustomReaderFont(uri: android.net.Uri, onResult: (Result<String>) -> Unit = {}) {
+        viewModelScope.launch {
+            val res = preferencesManager.importCustomFont(uri)
+            res.onSuccess { fileName ->
+                preferencesManager.updateFontName("CUSTOM:$fileName")
+            }
+            onResult(res)
+        }
+    }
+
     fun setLightImageBackground(enabled: Boolean) {
         viewModelScope.launch {
             preferencesManager.updateLightImageBackground(enabled)
@@ -464,7 +570,23 @@ class ReaderViewModel(
         _searchResults.value = results
         _currentSearchIndex.value = 0
         if (results.isNotEmpty()) {
-            jumpToMatch(results[0])
+            // Save original reading position once so user can jump back after searching
+            val first = results[0]
+            val curCh = _currentChapterIndex.value
+            val curBlk = _savedScrollOffset.value
+            if (_navReturnStack.value.isEmpty() && (curCh != first.chapterIndex || kotlin.math.abs(curBlk - first.blockIndex) > 1)) {
+                val curTitle = book.chapters.getOrNull(curCh)?.title ?: "Глава ${curCh + 1}"
+                _navReturnStack.value = listOf(
+                    NavReturnPoint(
+                        chapterIndex = curCh,
+                        blockIndex = curBlk,
+                        textOffset = _savedTextOffset.value,
+                        pixelOffset = _savedPixelOffset.value,
+                        chapterTitle = curTitle
+                    )
+                )
+            }
+            jumpToMatch(first)
         }
     }
 
@@ -540,33 +662,49 @@ class ReaderViewModel(
         }
     }
 
-    private val _navReturnPoint = MutableStateFlow<NavReturnPoint?>(null)
-    val navReturnPoint: StateFlow<NavReturnPoint?> = _navReturnPoint.asStateFlow()
+    private val _targetTextOffset = MutableStateFlow(0)
+    val targetTextOffset: StateFlow<Int> = _targetTextOffset.asStateFlow()
+
+    private val _navReturnStack = MutableStateFlow<List<NavReturnPoint>>(emptyList())
+    val navReturnStack: StateFlow<List<NavReturnPoint>> = _navReturnStack.asStateFlow()
+    val navReturnPoint: StateFlow<NavReturnPoint?> = _navReturnStack
+        .map { it.lastOrNull() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     fun navigateToPositionWithReturn(targetChapter: Int, targetBlock: Int, title: String = "") {
         val curCh = _currentChapterIndex.value
         val curBlk = _savedScrollOffset.value
+        val curTextOffset = _savedTextOffset.value
+        val curPixelOffset = _savedPixelOffset.value
         val curTitle = currentBook.value?.chapters?.getOrNull(curCh)?.title ?: "Глава ${curCh + 1}"
         if (curCh != targetChapter || kotlin.math.abs(curBlk - targetBlock) > 1) {
-            _navReturnPoint.value = NavReturnPoint(
+            _navReturnStack.value = _navReturnStack.value + NavReturnPoint(
                 chapterIndex = curCh,
                 blockIndex = curBlk,
+                textOffset = curTextOffset,
+                pixelOffset = curPixelOffset,
                 chapterTitle = curTitle
             )
         }
         jumpToPosition(targetChapter, targetBlock)
     }
 
-    fun jumpToPosition(chapterIndex: Int, blockIndex: Int) {
+    fun jumpToPosition(chapterIndex: Int, blockIndex: Int, textOffset: Int = 0, pixelOffset: Int = 0) {
         val book = currentBook.value ?: return
         if (chapterIndex in book.chapters.indices) {
             val safeBlock = blockIndex.coerceAtLeast(0)
+            val safeText = textOffset.coerceAtLeast(0)
+            val safePixel = pixelOffset.coerceAtLeast(0)
             if (chapterIndex != _currentChapterIndex.value) {
-                setChapter(chapterIndex, safeBlock)
+                setChapter(chapterIndex, safeBlock, safeText)
+                _savedPixelOffset.value = safePixel
             } else {
                 _savedScrollOffset.value = safeBlock
+                _savedTextOffset.value = safeText
+                _savedPixelOffset.value = safePixel
                 saveCurrentProgress()
             }
+            _targetTextOffset.value = safeText
             _targetScrollOffset.value = safeBlock
         }
     }
@@ -596,22 +734,25 @@ class ReaderViewModel(
         val curCh = _currentChapterIndex.value
         val curBlk = _savedScrollOffset.value
         val curTitle = book.chapters.getOrNull(curCh)?.title ?: "Глава ${curCh + 1}"
-        _navReturnPoint.value = NavReturnPoint(
+        _navReturnStack.value = _navReturnStack.value + NavReturnPoint(
             chapterIndex = curCh,
             blockIndex = curBlk,
+            textOffset = _savedTextOffset.value,
+            pixelOffset = _savedPixelOffset.value,
             chapterTitle = curTitle
         )
         jumpToPosition(quote.chapterIndex, targetBlock)
     }
 
     fun returnToPreviousPosition() {
-        val point = _navReturnPoint.value ?: return
-        _navReturnPoint.value = null
-        jumpToPosition(point.chapterIndex, point.blockIndex)
+        val stack = _navReturnStack.value
+        val point = stack.lastOrNull() ?: return
+        _navReturnStack.value = stack.dropLast(1)
+        jumpToPosition(point.chapterIndex, point.blockIndex, point.textOffset, point.pixelOffset)
     }
 
     fun clearNavReturnPoint() {
-        _navReturnPoint.value = null
+        _navReturnStack.value = emptyList()
     }
 
     fun updateBottomProgressMode(mode: Int) {
@@ -693,9 +834,11 @@ class ReaderViewModel(
         val curCh = _currentChapterIndex.value
         val curBlk = _savedScrollOffset.value
         val curTitle = book.chapters.getOrNull(curCh)?.title ?: "Глава ${curCh + 1}"
-        _navReturnPoint.value = NavReturnPoint(
+        _navReturnStack.value = _navReturnStack.value + NavReturnPoint(
             chapterIndex = curCh,
             blockIndex = curBlk,
+            textOffset = _savedTextOffset.value,
+            pixelOffset = _savedPixelOffset.value,
             chapterTitle = curTitle
         )
         jumpToPosition(targetChapter, targetBlock)
@@ -841,6 +984,8 @@ class ReaderViewModel(
 data class NavReturnPoint(
     val chapterIndex: Int,
     val blockIndex: Int,
+    val textOffset: Int = 0,
+    val pixelOffset: Int = 0,
     val chapterTitle: String = ""
 )
 

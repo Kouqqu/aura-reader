@@ -1,4 +1,6 @@
 package com.aura.reader.ui.screens.library
+import com.aura.reader.ui.components.sheetTopClearance
+import androidx.compose.foundation.layout.displayCutoutPadding
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -832,8 +834,8 @@ private fun SearchGenresBottomSheet(
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .statusBarsPadding()
-            .padding(top = 24.dp)
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         SyncBottomSheetSystemBars(isThemeDark = isDark)
         Column(

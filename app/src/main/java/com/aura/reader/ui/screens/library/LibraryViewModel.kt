@@ -125,7 +125,7 @@ class LibraryViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     val colorPreset: StateFlow<String> = preferencesManager.colorPreset
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "PURPLE")
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "INDIGO")
 
     val libraryViewMode: StateFlow<String> = preferencesManager.libraryViewMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "LIST")
@@ -290,6 +290,14 @@ class LibraryViewModel(
         viewModelScope.launch { preferencesManager.resetReadingStats() }
     }
 
+    fun toggleTodayStreakFreeze() {
+        viewModelScope.launch {
+            val todayStr = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+                .format(java.util.Calendar.getInstance().time)
+            preferencesManager.toggleStreakFreezeDate(todayStr)
+        }
+    }
+
     val appFont: StateFlow<String> = preferencesManager.appFont
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "GOOGLE_SANS")
 
@@ -346,6 +354,17 @@ class LibraryViewModel(
 
     val userCollections: StateFlow<List<String>> = bookRepository.userCollections
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val savedWords: StateFlow<List<com.aura.reader.data.model.SavedWord>> = bookRepository.savedWords
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun deleteSavedWord(id: String) {
+        viewModelScope.launch { bookRepository.removeSavedWord(id) }
+    }
+
+    fun toggleSavedWordMastered(id: String) {
+        viewModelScope.launch { bookRepository.toggleSavedWordMastered(id) }
+    }
 
     val privateBookIds: StateFlow<Set<String>> = preferencesManager.privateBookIds
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
@@ -885,18 +904,26 @@ class LibraryViewModel(
         series: String?,
         seriesNumber: Int?,
         genres: List<String>,
-        description: String?
+        description: String?,
+        userNote: String? = null,
+        updateUserNote: Boolean = false,
+        writeToFile: Boolean = false,
+        onResult: ((Boolean) -> Unit)? = null
     ) {
         viewModelScope.launch {
-            bookRepository.updateBookMetadata(
+            val ok = bookRepository.updateBookMetadata(
                 bookId = bookId,
                 title = title,
                 author = author,
                 series = series,
                 seriesNumber = seriesNumber,
                 genres = genres,
-                description = description
+                description = description,
+                userNote = userNote,
+                updateUserNote = updateUserNote,
+                writeToFile = writeToFile
             )
+            onResult?.invoke(ok)
         }
     }
 

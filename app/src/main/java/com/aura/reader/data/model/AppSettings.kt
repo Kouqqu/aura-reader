@@ -18,7 +18,7 @@ data class AppSettings(
     val anonymousAnalyticsEnabled: Boolean = false,
     val readingStatsEnabled: Boolean = true,
     val materialYouEnabled: Boolean = false,
-    val colorPreset: String = "PURPLE",
+    val colorPreset: String = "INDIGO",
     val seasonalEffectsEnabled: Boolean = true,
     val holidayOverride: String = "AUTO",
     val customOpdsEnabled: Boolean = false,

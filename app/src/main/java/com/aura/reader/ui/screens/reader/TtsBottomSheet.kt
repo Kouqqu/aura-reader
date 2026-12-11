@@ -1,4 +1,6 @@
 package com.aura.reader.ui.screens.reader
+import com.aura.reader.ui.components.sheetTopClearance
+import androidx.compose.foundation.layout.displayCutoutPadding
 
 import androidx.compose.foundation.layout.statusBarsPadding
 import com.aura.reader.ui.components.SyncBottomSheetSystemBars
@@ -106,23 +108,47 @@ fun TtsBottomSheet(
     onSeekParagraph: (Int) -> Unit = {},
     onHighlightDelayChange: (Int) -> Unit = {},
     onToggleWordHighlight: (Boolean) -> Unit = {},
-    isGlass: Boolean = false
+    isGlass: Boolean = false,
+    coverBase64: String? = null
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val strings = LocalAppStrings.current
     var isVoiceDropdownExpanded by remember { mutableStateOf(false) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        dragHandle = null,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .statusBarsPadding()
-            .padding(top = 24.dp)
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         SyncBottomSheetSystemBars()
+        val isEInk = com.aura.reader.ui.theme.LocalEInkMode.current
+        val isDark = androidx.compose.foundation.isSystemInDarkTheme()
+        val coverAccent = com.aura.reader.ui.components.rememberCoverAccentColor(
+            coverBase64 = coverBase64,
+            fallback = MaterialTheme.colorScheme.primary
+        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            if (!isEInk && !coverBase64.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to coverAccent.copy(alpha = if (isDark) 0.24f else 0.15f),
+                                    0.55f to coverAccent.copy(alpha = if (isDark) 0.09f else 0.05f),
+                                    1.0f to Color.Transparent
+                                )
+                            )
+                        )
+                )
+            }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -131,6 +157,21 @@ fun TtsBottomSheet(
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (isDark) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f)
+                        )
+                )
+            }
             // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -167,10 +208,6 @@ fun TtsBottomSheet(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                }
-
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = strings.close)
                 }
             }
 
@@ -714,7 +751,7 @@ fun TtsBottomSheet(
                                     OutlinedTextField(
                                         value = voiceSearchQuery,
                                         onValueChange = { voiceSearchQuery = it },
-                                        placeholder = { Text(strings.searchLibraryPlaceholder) },
+                                        placeholder = { Text(strings.search) },
                                         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                                         singleLine = true,
                                         shape = RoundedCornerShape(12.dp),
@@ -822,6 +859,7 @@ fun TtsBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
             Spacer(modifier = Modifier.navigationBarsPadding())
+        }
         }
     }
 }

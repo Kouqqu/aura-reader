@@ -1,4 +1,7 @@
 package com.aura.reader.ui.screens.library
+
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.BorderStroke
@@ -34,6 +37,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -132,14 +136,14 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Timer
-import com.aura.reader.ui.screens.settings.SettingsBottomSheet
 import com.aura.reader.ui.screens.reader.ReaderSettingsBottomSheet
 import androidx.compose.animation.core.FastOutSlowInEasing
 import com.aura.reader.ui.theme.LocalAppStrings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -200,6 +204,7 @@ import com.aura.reader.data.model.LocalHolidaySeason
 fun LibraryScreen(
     viewModel: LibraryViewModel,
     onBookSelected: (Book) -> Unit,
+    onOpenBookAtWord: (Book, com.aura.reader.data.model.SavedWord) -> Unit = { b, _ -> onBookSelected(b) },
     onOpenCatalog: () -> Unit,
     onOpenOnboarding: () -> Unit = {}
 ) {
@@ -254,6 +259,8 @@ fun LibraryScreen(
     val librarySearchHistory by viewModel.librarySearchHistory.collectAsState()
     val todayMinutes by viewModel.todayReadingMinutes.collectAsState()
     val readingStatsData by viewModel.readingStatsData.collectAsState()
+    val savedWords by viewModel.savedWords.collectAsState()
+    var showVocabularySheet by remember { mutableStateOf(false) }
     var showReadingStatsSheet by remember { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsState()
     val updateInfo by viewModel.updateInfo.collectAsState()
@@ -321,7 +328,6 @@ fun LibraryScreen(
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyGridState()
     var showAddBooksSheet by remember { mutableStateOf(false) }
-    var showSettingsSheet by remember { mutableStateOf(false) }
 
     val pageAnimationSpec = spring<Float>(
         dampingRatio = Spring.DampingRatioNoBouncy,
@@ -381,19 +387,10 @@ fun LibraryScreen(
         showAddBooksSheet = false
     }
 
-    BackHandler(enabled = !isGlass && showSettingsSheet) {
-        showSettingsSheet = false
-    }
-
     BackHandler(enabled = pagerState.currentPage != 0 && !showAddBooksSheet && !isReorderMode) {
         smoothScrollToPage(0)
     }
 
-    LaunchedEffect(isGlass) {
-        if (showSettingsSheet) {
-            showSettingsSheet = false
-        }
-    }
     var showReaderThemeSheet by remember { mutableStateOf(false) }
     var bookToDelete by remember { mutableStateOf<Book?>(null) }
     var inspectingCoverBook by remember { mutableStateOf<Book?>(null) }
@@ -426,6 +423,11 @@ fun LibraryScreen(
     var showBatchCollectionDialog by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
     var showHeroMenu by remember { mutableStateOf(false) }
+
+    LaunchedEffect(activePage, isSearchExpanded) {
+        showSortMenu = false
+        showHeroMenu = false
+    }
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var sortButtonCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
 
@@ -660,6 +662,9 @@ fun LibraryScreen(
                             onOpenSettings = {
                                 smoothScrollToPage(2)
                             },
+                            onOpenVocabulary = {
+                                showVocabularySheet = true
+                            },
                             onHolidayBadgeClick = { origin ->
                                 holidayBurstKey = System.currentTimeMillis()
                                 holidayBurstOrigin = origin
@@ -681,7 +686,7 @@ fun LibraryScreen(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
-            } else {
+            } else if (!isSelectionMode) {
                 MorphingFloatingBottomBar(
                     isSettingsOpen = isSettingsOpen,
                     selectedMainTab = selectedMainTab,
@@ -1150,6 +1155,38 @@ fun LibraryScreen(
                                                         }
                                                     }
                                                 }
+                                            } else if (displayedRecentBooks.isEmpty() && activeCollectionFilter.type != CollectionFilterType.ALL) {
+                                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                                    val (emptyIcon, emptyTitle) = when (activeCollectionFilter.type) {
+                                                        CollectionFilterType.FAVORITES -> Icons.Rounded.FavoriteBorder to strings.colFavorites
+                                                        CollectionFilterType.READING -> Icons.Rounded.AutoStories to strings.colReading
+                                                        CollectionFilterType.FINISHED -> Icons.Rounded.CheckCircle to strings.colFinished
+                                                        CollectionFilterType.UNREAD -> Icons.AutoMirrored.Rounded.MenuBook to strings.colUnread
+                                                        CollectionFilterType.SERIES -> Icons.Rounded.CollectionsBookmark to strings.colSeries
+                                                        CollectionFilterType.CUSTOM -> Icons.Rounded.FolderOpen to (activeCollectionFilter.customName ?: "")
+                                                        else -> Icons.AutoMirrored.Rounded.MenuBook to ""
+                                                    }
+                                                    Column(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(vertical = 44.dp, horizontal = 24.dp),
+                                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = emptyIcon,
+                                                            contentDescription = null,
+                                                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
+                                                            modifier = Modifier.size(38.dp)
+                                                        )
+                                                        Text(
+                                                            text = emptyTitle,
+                                                            style = MaterialTheme.typography.titleMedium,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
+                                                        )
+                                                    }
+                                                }
                                             }
 
                                             val canReorder = librarySortOrder == LibrarySortOption.CUSTOM && !isSelectionMode && activeCollectionFilter.type != CollectionFilterType.TRASH
@@ -1363,7 +1400,8 @@ fun LibraryScreen(
                                                 .background(MaterialTheme.colorScheme.background.copy(alpha = 0.6f)),
                                             contentAlignment = Alignment.Center
                                         ) {
-                                            CircularProgressIndicator()
+                                            @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                                            LoadingIndicator()
                                         }
                                     }
                                 }
@@ -1488,6 +1526,23 @@ fun LibraryScreen(
                     }
                 }
             }
+            if (!isEInk) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .height(84.dp)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                colorStops = arrayOf(
+                                    0.0f to Color.Transparent,
+                                    0.55f to mainScreenBg.copy(alpha = if (isGlass) 0.45f else 0.72f),
+                                    1.0f to mainScreenBg.copy(alpha = if (isGlass) 0.85f else 0.96f)
+                                )
+                            )
+                        )
+                )
+            }
             }
         }
 
@@ -1495,7 +1550,8 @@ fun LibraryScreen(
         AnimatedVisibility(
             visible = showSortMenu,
             enter = fadeIn(tween(200, easing = FastOutSlowInEasing)),
-            exit = fadeOut(tween(160, easing = FastOutSlowInEasing))
+            exit = fadeOut(tween(160, easing = FastOutSlowInEasing)),
+            modifier = Modifier.zIndex(50f)
         ) {
             val menuWidthDp = 240.dp
             val estimatedMenuHeightDp = 250.dp
@@ -1658,7 +1714,8 @@ fun LibraryScreen(
             AnimatedVisibility(
                 visible = showHeroMenu,
                 enter = fadeIn(tween(220, easing = FastOutSlowInEasing)),
-                exit = fadeOut(tween(180, easing = FastOutSlowInEasing))
+                exit = fadeOut(tween(180, easing = FastOutSlowInEasing)),
+                modifier = Modifier.zIndex(50f)
             ) {
                 Box(
                     modifier = Modifier
@@ -1784,14 +1841,15 @@ fun LibraryScreen(
             }
         }
 
-        // --- Multi-Select Floating Action Bar (Placed outside hazeSource to sample genuine blur) ---
+        // --- Multi-Select Floating Action Bar (Replaces bottom dock; placed outside hazeSource to sample genuine blur) ---
         AnimatedVisibility(
             visible = isSelectionMode,
             enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 96.dp, start = 16.dp, end = 16.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 12.dp, start = 16.dp, end = 16.dp)
                 .fillMaxWidth()
         ) {
             MultiSelectBarContainer(
@@ -1984,45 +2042,6 @@ fun LibraryScreen(
         onNewCollectionRequested = { showNewCollectionDialog = true }
     )
 
-    if (!isGlass && showSettingsSheet) {
-        SettingsBottomSheet(
-            appSettings = appSettings,
-            onUpdateSettings = { viewModel.updateAppSettings(it) },
-            readerSettings = readerSettings,
-            onUpdateReaderSettings = { transform ->
-                val next = transform(readerSettings)
-                if (next.syncThemesWithApp != readerSettings.syncThemesWithApp) {
-                    viewModel.setSyncThemesWithApp(next.syncThemesWithApp)
-                }
-            },
-            onDismiss = { showSettingsSheet = false },
-            updateCheckState = updateCheckState,
-            onCheckUpdates = {
-                viewModel.checkForUpdates(manual = true, context = context)
-            },
-            onExportBackup = {
-                showSettingsSheet = false
-                backupTargetIsGoogleDrive = false
-                showBackupOptionsDialog = true
-            },
-            onSendToGoogleDrive = {
-                showSettingsSheet = false
-                backupTargetIsGoogleDrive = true
-                showBackupOptionsDialog = true
-            },
-            onRestoreBackup = {
-                showSettingsSheet = false
-                restoreBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream", "*/*"))
-            },
-            onOpenReaderThemeSettings = {
-                showSettingsSheet = false
-                showReaderThemeSheet = true
-            },
-            onResetReadingSpeed = { viewModel.resetReadingSpeed() },
-            onOpenOnboarding = onOpenOnboarding
-        )
-    }
-
     if (showReaderThemeSheet) {
         ReaderSettingsBottomSheet(
             settings = readerSettings,
@@ -2070,27 +2089,68 @@ fun LibraryScreen(
                 showReadingStatsSheet = false
                 viewModel.resetReadingStats()
             },
+            onToggleStreakFreeze = {
+                viewModel.toggleTodayStreakFreeze()
+            },
             isLiquidGlass = isGlass,
             isDark = isThemeDark
         )
     }
 
+    if (showVocabularySheet) {
+        VocabularyBottomSheet(
+            savedWords = savedWords,
+            books = recentBooks,
+            onToggleMastered = { viewModel.toggleSavedWordMastered(it) },
+            onDeleteWord = { viewModel.deleteSavedWord(it) },
+            onOpenBookAtWord = { word ->
+                recentBooks.firstOrNull { it.id == word.bookId }?.let { book ->
+                    onOpenBookAtWord(book, word)
+                }
+            },
+            onDismiss = { showVocabularySheet = false }
+        )
+    }
+
     if (holidayBurstKey != 0L) {
         val holidaySeason = com.aura.reader.data.model.LocalHolidaySeason.current
-        PixelFullScreenBurst(
-            triggerKey = holidayBurstKey,
-            origin = if (holidayBurstOrigin != Offset.Zero) {
-                holidayBurstOrigin
-            } else {
-                Offset(
-                    x = context.resources.displayMetrics.widthPixels / 2f,
-                    y = context.resources.displayMetrics.heightPixels / 4f
-                )
-            },
-            colors = holidaySeason.burstColors,
-            symbols = holidaySeason.burstSymbols,
-            durationMillis = 2600
-        )
+        val burstOrigin = if (holidayBurstOrigin != Offset.Zero) {
+            holidayBurstOrigin
+        } else {
+            Offset(
+                x = context.resources.displayMetrics.widthPixels / 2f,
+                y = context.resources.displayMetrics.heightPixels / 4f
+            )
+        }
+        if (holidaySeason == com.aura.reader.data.model.HolidaySeason.NEW_YEAR) {
+            com.aura.reader.ui.components.NewYearFireworksBurst(
+                triggerKey = holidayBurstKey,
+                origin = burstOrigin
+            )
+        } else if (holidaySeason.isWinterSeason) {
+            com.aura.reader.ui.components.ChristmasSnowGlobeBurst(
+                triggerKey = holidayBurstKey,
+                origin = burstOrigin,
+                holidaySeason = holidaySeason
+            )
+        } else if (holidaySeason == com.aura.reader.data.model.HolidaySeason.HALLOWEEN ||
+            holidaySeason == com.aura.reader.data.model.HolidaySeason.VALENTINE ||
+            holidaySeason == com.aura.reader.data.model.HolidaySeason.EASTER
+        ) {
+            com.aura.reader.ui.components.SeasonalHolidayTapBurst(
+                triggerKey = holidayBurstKey,
+                origin = burstOrigin,
+                holidaySeason = holidaySeason
+            )
+        } else {
+            PixelFullScreenBurst(
+                triggerKey = holidayBurstKey,
+                origin = burstOrigin,
+                colors = holidaySeason.burstColors,
+                symbols = holidaySeason.burstSymbols,
+                durationMillis = 2600
+            )
+        }
     }
 
     if (showSetupPrivatePasswordDialog) {
@@ -2263,6 +2323,31 @@ fun LibraryScreen(
                 scope.launch {
                     snackbarHostState.showSnackbar(strings.metadataSaved)
                 }
+            },
+            onSaveExtended = { title, author, series, seriesNumber, genres, description, userNote, writeToFile ->
+                viewModel.updateBookMetadata(
+                    bookId = book.id,
+                    title = title,
+                    author = author,
+                    series = series,
+                    seriesNumber = seriesNumber,
+                    genres = genres,
+                    description = description,
+                    userNote = userNote,
+                    updateUserNote = true,
+                    writeToFile = writeToFile,
+                    onResult = { ok ->
+                        scope.launch {
+                            val msg = if (writeToFile && ok) {
+                                "${strings.metadataSaved} (и записано в файл)"
+                            } else {
+                                strings.metadataSaved
+                            }
+                            snackbarHostState.showSnackbar(msg)
+                        }
+                    }
+                )
+                selectedBookForProfile = null
             },
             onOpenBook = {
                 val target = book

@@ -80,7 +80,7 @@ internal fun SettingsThemeSection(
     onSyncThemesChange: (Boolean) -> Unit,
     materialYouEnabled: Boolean,
     onToggleMaterialYou: (Boolean) -> Unit,
-    colorPreset: String = "PURPLE",
+    colorPreset: String = "INDIGO",
     onColorPresetChange: (String) -> Unit = {},
     seasonalEffectsEnabled: Boolean = true,
     onToggleSeasonalEffects: (Boolean) -> Unit = {},
@@ -296,15 +296,47 @@ internal fun SettingsThemeSection(
                 }
             }
         )
+        AnimatedVisibility(
+            visible = !materialYouEnabled,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            Column {
+                ExpressiveDivider()
+                AndroidColorPresetsSection(
+                    selectedPreset = colorPreset,
+                    materialYouEnabled = materialYouEnabled,
+                    isGlass = isGlass,
+                    isThemeDark = isThemeDark,
+                    onPresetSelected = { presetId ->
+                        onColorPresetChange(presetId)
+                        if (materialYouEnabled) onToggleMaterialYou(false)
+                    }
+                )
+            }
+        }
         ExpressiveDivider()
-        AndroidColorPresetsSection(
-            selectedPreset = colorPreset,
-            materialYouEnabled = materialYouEnabled,
-            isGlass = isGlass,
-            isThemeDark = isThemeDark,
-            onPresetSelected = { presetId ->
-                onColorPresetChange(presetId)
-                if (materialYouEnabled) onToggleMaterialYou(false)
+        ExpressiveSettingsRow(
+            title = strings.eInkModeTitle,
+            subtitle = strings.eInkModeSubtitle,
+            icon = { SettingsIconBox(Icons.Rounded.Contrast) },
+            onClick = { onToggleEInkMode(!eInkModeEnabled) },
+            trailing = {
+                if (isGlass) {
+                    LiquidGlassSwitch(
+                        checked = eInkModeEnabled,
+                        onCheckedChange = onToggleEInkMode
+                    )
+                } else {
+                    Switch(
+                        checked = eInkModeEnabled,
+                        onCheckedChange = onToggleEInkMode,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.primary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                        )
+                    )
+                }
             }
         )
         ExpressiveDivider()
@@ -331,30 +363,6 @@ internal fun SettingsThemeSection(
                 }
             }
         )
-        ExpressiveDivider()
-        ExpressiveSettingsRow(
-            title = strings.eInkModeTitle,
-            subtitle = strings.eInkModeSubtitle,
-            icon = { SettingsIconBox(Icons.Rounded.Contrast) },
-            onClick = { onToggleEInkMode(!eInkModeEnabled) },
-            trailing = {
-                if (isGlass) {
-                    LiquidGlassSwitch(
-                        checked = eInkModeEnabled,
-                        onCheckedChange = onToggleEInkMode
-                    )
-                } else {
-                    Switch(
-                        checked = eInkModeEnabled,
-                        onCheckedChange = onToggleEInkMode,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = MaterialTheme.colorScheme.primary,
-                            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-                        )
-                    )
-                }
-            }
-        )
     }
 
     AnimatedVisibility(
@@ -363,7 +371,7 @@ internal fun SettingsThemeSection(
         exit = fadeOut() + shrinkVertically()
     ) {
         Column {
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             SettingsHolidayStyleSection(
                 holidayOverride = holidayOverride,
                 seasonalEffectsEnabled = seasonalEffectsEnabled,

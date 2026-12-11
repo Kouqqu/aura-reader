@@ -24,7 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,7 +50,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
+import coil.decode.SvgDecoder
 import coil.request.ImageRequest
 import com.aura.reader.data.model.BlockType
 import com.aura.reader.data.model.FormattedBlock
@@ -160,6 +169,10 @@ internal fun readerParagraphTextStyle(
         lineHeight = (settings.fontSizeSp * settings.lineHeightMultiplier).sp,
         fontFamily = resolvedFontFamily,
         color = color,
+        textAlign = when (settings.textAlign) {
+            com.aura.reader.data.model.ReaderTextAlign.JUSTIFY -> TextAlign.Justify
+            com.aura.reader.data.model.ReaderTextAlign.START -> TextAlign.Start
+        },
         textIndent = if (isContinuation) TextIndent.None else TextIndent(firstLine = (settings.fontSizeSp * 1.2f).sp),
         hyphens = if (settings.autoHyphenation) Hyphens.Auto else Hyphens.None,
         lineBreak = if (settings.autoHyphenation) LineBreak.Paragraph else LineBreak.Simple
@@ -246,7 +259,9 @@ fun RenderBlock(
     quotes: List<Quote> = emptyList(),
     ttsWordStart: Int = -1,
     ttsWordEnd: Int = -1,
+    ttsWordProgress: Float = 0f,
     ttsSpokenWord: String = "",
+    ttsDimWholeBlock: Boolean = false,
     onFootnoteClick: (ref: String, content: String) -> Unit,
     onNavigateToChapter: ((chapterIndex: Int, blockIndex: Int) -> Unit)? = null,
     onToggleControls: () -> Unit,
@@ -274,7 +289,9 @@ fun RenderBlock(
                     links = block.links,
                     ttsWordStart = ttsWordStart,
                     ttsWordEnd = ttsWordEnd,
+                    ttsWordProgress = ttsWordProgress,
                     ttsSpokenWord = ttsSpokenWord,
+                    ttsDimWholeBlock = ttsDimWholeBlock,
                     onFootnoteClick = onFootnoteClick,
                     onNavigateToChapter = onNavigateToChapter,
                     onToggleControls = onToggleControls,
@@ -311,7 +328,9 @@ fun RenderBlock(
                     links = block.links,
                     ttsWordStart = ttsWordStart,
                     ttsWordEnd = ttsWordEnd,
+                    ttsWordProgress = ttsWordProgress,
                     ttsSpokenWord = ttsSpokenWord,
+                    ttsDimWholeBlock = ttsDimWholeBlock,
                     onFootnoteClick = onFootnoteClick,
                     onNavigateToChapter = onNavigateToChapter,
                     onToggleControls = onToggleControls,
@@ -527,10 +546,10 @@ fun RenderBlock(
                                 .then(if (isInScrollMode) Modifier.aspectRatio(pageRatio) else Modifier.fillMaxHeight()),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(32.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                            @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                            LoadingIndicator(
+                                modifier = Modifier.size(36.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
                             )
                         }
                     } else {
@@ -578,15 +597,15 @@ fun RenderBlock(
                 } else {
                     MaterialTheme.colorScheme.surfaceContainerLow
                 }
+                var zoomScale by remember { mutableFloatStateOf(1f) }
+                var zoomOffset by remember { mutableStateOf(Offset.Zero) }
+                val animScale by animateFloatAsState(zoomScale, label = "inlineImgZoomScale")
+                val animOffset by animateOffsetAsState(zoomOffset, label = "inlineImgZoomOffset")
 
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 14.dp)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onToggleControls() },
+                        .padding(vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Card(
@@ -595,29 +614,113 @@ fun RenderBlock(
                             containerColor = imageCardBg
                         ),
                         elevation = CardDefaults.cardElevation(defaultElevation = if (shouldApplyLightCard) 3.dp else 2.dp),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(onToggleControls) {
+                                detectTapGestures(
+                                    onDoubleTap = { tapOffset ->
+                                        if (zoomScale > 1.05f) {
+                                            zoomScale = 1f
+                                            zoomOffset = Offset.Zero
+                                        } else {
+                                            zoomScale = 2.2f
+                                            val center = Offset(size.width / 2f, size.height / 2f)
+                                            val delta = (center - tapOffset) * 1.2f
+                                            val maxX = (size.width * 1.2f) / 2f
+                                            val maxY = (size.height * 1.2f) / 2f
+                                            zoomOffset = Offset(
+                                                x = delta.x.coerceIn(-maxX, maxX),
+                                                y = delta.y.coerceIn(-maxY, maxY)
+                                            )
+                                        }
+                                    },
+                                    onTap = {
+                                        if (zoomScale > 1.05f) {
+                                            zoomScale = 1f
+                                            zoomOffset = Offset.Zero
+                                        } else {
+                                            onToggleControls()
+                                        }
+                                    }
+                                )
+                            }
+                            .pointerInput(Unit) {
+                                awaitEachGesture {
+                                    awaitFirstDown(requireUnconsumed = false)
+                                    do {
+                                        val event = awaitPointerEvent()
+                                        val pointerCount = event.changes.count { it.pressed }
+                                        if (zoomScale > 1.05f) {
+                                            val pan = event.calculatePan()
+                                            val zoom = event.calculateZoom()
+                                            val newScale = (zoomScale * zoom).coerceIn(1f, 4f)
+                                            zoomScale = newScale
+                                            if (newScale > 1.05f) {
+                                                val maxX = (size.width * (newScale - 1f)) / 2f
+                                                val maxY = (size.height * (newScale - 1f)) / 2f
+                                                zoomOffset = Offset(
+                                                    x = (zoomOffset.x + pan.x).coerceIn(-maxX, maxX),
+                                                    y = (zoomOffset.y + pan.y).coerceIn(-maxY, maxY)
+                                                )
+                                            } else {
+                                                zoomScale = 1f
+                                                zoomOffset = Offset.Zero
+                                            }
+                                            event.changes.forEach {
+                                                if (it.positionChanged()) it.consume()
+                                            }
+                                        } else if (pointerCount >= 2) {
+                                            val zoom = event.calculateZoom()
+                                            if (kotlin.math.abs(zoom - 1f) > 0.01f) {
+                                                val newScale = (zoomScale * zoom).coerceIn(1f, 4f)
+                                                zoomScale = newScale
+                                                if (newScale > 1.05f) {
+                                                    val pan = event.calculatePan()
+                                                    val maxX = (size.width * (newScale - 1f)) / 2f
+                                                    val maxY = (size.height * (newScale - 1f)) / 2f
+                                                    zoomOffset = Offset(
+                                                        x = (zoomOffset.x + pan.x).coerceIn(-maxX, maxX),
+                                                        y = (zoomOffset.y + pan.y).coerceIn(-maxY, maxY)
+                                                    )
+                                                }
+                                                event.changes.forEach {
+                                                    if (it.positionChanged()) it.consume()
+                                                }
+                                            }
+                                        }
+                                    } while (event.changes.any { it.pressed })
+                                }
+                            }
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(if (shouldApplyLightCard) 12.dp else 0.dp),
+                                .padding(if (shouldApplyLightCard) 12.dp else 0.dp)
+                                .clip(RoundedCornerShape(if (shouldApplyLightCard) 8.dp else 16.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             AsyncImage(
                                 model = ImageRequest.Builder(LocalContext.current)
                                     .data(imageModel)
+                                    .decoderFactory(SvgDecoder.Factory())
                                     .crossfade(true)
                                     .build(),
                                 contentDescription = block.subText,
-                                contentScale = ContentScale.FillWidth,
+                                contentScale = ContentScale.Fit,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(if (shouldApplyLightCard) 8.dp else 16.dp))
+                                    .heightIn(max = 420.dp)
                                     .then(
                                         if (shouldApplyLightCard) {
                                             Modifier.background(Color.White)
                                         } else Modifier
                                     )
+                                    .graphicsLayer {
+                                        scaleX = animScale
+                                        scaleY = animScale
+                                        translationX = animOffset.x
+                                        translationY = animOffset.y
+                                    }
                             )
                         }
                     }
@@ -629,7 +732,12 @@ fun RenderBlock(
                             fontStyle = FontStyle.Italic,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 16.dp)
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null
+                                ) { onToggleControls() }
                         )
                     }
                 }
@@ -655,13 +763,15 @@ fun RenderBlock(
                 links = block.links,
                 ttsWordStart = ttsWordStart,
                 ttsWordEnd = ttsWordEnd,
+                ttsWordProgress = ttsWordProgress,
                 ttsSpokenWord = ttsSpokenWord,
+                ttsDimWholeBlock = ttsDimWholeBlock,
                 isBionic = isBionic,
                 onFootnoteClick = onFootnoteClick,
                 onNavigateToChapter = onNavigateToChapter,
                 onToggleControls = onToggleControls,
                 onSaveQuote = onSaveQuote,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = settings.paragraphSpacingDp.dp)
             )
         }
     }
@@ -681,7 +791,9 @@ fun InteractiveText(
     links: List<BookLink> = emptyList(),
     ttsWordStart: Int = -1,
     ttsWordEnd: Int = -1,
+    ttsWordProgress: Float = 0f,
     ttsSpokenWord: String = "",
+    ttsDimWholeBlock: Boolean = false,
     isBionic: Boolean = false,
     onFootnoteClick: (ref: String, content: String) -> Unit,
     onNavigateToChapter: ((chapterIndex: Int, blockIndex: Int) -> Unit)? = null,
@@ -691,7 +803,8 @@ fun InteractiveText(
 ) {
     val strings = LocalAppStrings.current
     val primaryColor = MaterialTheme.colorScheme.primary
-    val annotated = remember(rawText, searchQuery, footnotes, quotes, links, primaryColor, ttsWordStart, ttsWordEnd, ttsSpokenWord, isBionic) {
+    val baseTextColor = if (style.color != Color.Unspecified) style.color else MaterialTheme.colorScheme.onBackground
+    val annotated = remember(rawText, searchQuery, footnotes, quotes, links, primaryColor, baseTextColor, ttsWordStart, ttsWordEnd, ttsWordProgress, ttsSpokenWord, ttsDimWholeBlock, isBionic) {
         buildAnnotatedString {
             append(rawText)
 
@@ -699,8 +812,14 @@ fun InteractiveText(
                 applyBionicStyles(rawText)
             }
 
-            // Highlight real-time spoken TTS word
-            if (ttsWordStart >= 0 || ttsSpokenWord.isNotBlank()) {
+            // Highlight real-time spoken TTS word, or softly dim upcoming unspoken blocks
+            if (ttsDimWholeBlock && rawText.isNotEmpty()) {
+                addStyle(
+                    style = SpanStyle(color = baseTextColor.copy(alpha = 0.36f)),
+                    start = 0,
+                    end = rawText.length
+                )
+            } else if (ttsWordStart >= 0 || ttsSpokenWord.isNotBlank()) {
                 var hlStart = -1
                 var hlEnd = -1
 
@@ -762,15 +881,40 @@ fun InteractiveText(
                 }
 
                 if (hlStart in 0 until rawText.length && hlEnd > hlStart) {
-                    addStyle(
-                        style = SpanStyle(
-                            background = primaryColor.copy(alpha = 0.28f),
-                            color = primaryColor,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        start = hlStart,
-                        end = minOf(hlEnd, rawText.length)
-                    )
+                    val safeEnd = minOf(hlEnd, rawText.length)
+                    val dimAlpha = 0.36f
+                    // 1. Already spoken prefix stays crisp at full brightness
+                    if (hlStart > 0) {
+                        addStyle(
+                            style = SpanStyle(color = baseTextColor),
+                            start = 0,
+                            end = hlStart
+                        )
+                    }
+                    // 2. Currently spoken word: smooth linear left-to-right feathered wave (Oto Music style)
+                    val wordLen = (safeEnd - hlStart).coerceAtLeast(1)
+                    val progress = ttsWordProgress.coerceIn(0f, 1f)
+                    val feather = (1.6f / wordLen.toFloat()).coerceIn(0.18f, 0.45f)
+                    val frontier = progress * (1f + feather) - feather * 0.25f
+                    for (i in 0 until wordLen) {
+                        val charCenter = (i + 0.5f) / wordLen.toFloat()
+                        val rawT = ((frontier - (charCenter - feather)) / (2f * feather)).coerceIn(0f, 1f)
+                        val smoothT = rawT * rawT * (3f - 2f * rawT)
+                        val charAlpha = dimAlpha + (1f - dimAlpha) * smoothT
+                        addStyle(
+                            style = SpanStyle(color = baseTextColor.copy(alpha = charAlpha)),
+                            start = hlStart + i,
+                            end = hlStart + i + 1
+                        )
+                    }
+                    // 3. Upcoming text in this paragraph is softly dimmed
+                    if (safeEnd < rawText.length) {
+                        addStyle(
+                            style = SpanStyle(color = baseTextColor.copy(alpha = dimAlpha)),
+                            start = safeEnd,
+                            end = rawText.length
+                        )
+                    }
                 }
             }
 

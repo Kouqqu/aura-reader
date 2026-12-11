@@ -70,20 +70,252 @@ object OpdsService {
         }
     }
 
-    fun executeFetchFeed(url: String): List<OpdsBook> {
+    fun executeFetchFeed(url: String): List<OpdsBook> = executeFetchFeedWithNext(url).first
+
+    fun executeFetchFeedWithNext(url: String): Pair<List<OpdsBook>, String?> {
         return try {
-            val httpUrl = url.toHttpUrlOrNull() ?: return emptyList()
+            val httpUrl = url.toHttpUrlOrNull() ?: return emptyList<OpdsBook>() to null
             val request = Request.Builder()
                 .url(httpUrl)
                 .header("User-Agent", USER_AGENT)
                 .build()
-            val response = client.newCall(request).execute()
-            if (!response.isSuccessful) return emptyList()
-            val body = response.body ?: return emptyList()
-            parseFeed(body.byteStream(), url)
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return emptyList<OpdsBook>() to null
+                val body = response.body ?: return emptyList<OpdsBook>() to null
+                parseFeedWithNext(body.byteStream(), url)
+            }
         } catch (e: Exception) {
-            emptyList()
+            emptyList<OpdsBook>() to null
         }
+    }
+
+    suspend fun fetchNextPage(nextUrl: String): Result<Pair<List<OpdsBook>, String?>> = withContext(Dispatchers.IO) {
+        if (nextUrl.startsWith(FlibustaWebService.PREFIX_SEARCH_PAGE)) {
+            return@withContext FlibustaWebService.fetchSearchNextPage(nextUrl)
+        }
+        runCatching { executeFetchFeedWithNext(nextUrl) }
+    }
+
+    /**
+     * Fetches up to [maxPages] consecutive OPDS pages following rel="next" so canonical
+     * series/books buried on page 2-3 of Flibusta's ID-ordered OPDS search are included.
+     */
+    private fun executeFetchMultiPage(startUrl: String, maxPages: Int): Pair<List<OpdsBook>, String?> {
+        val all = mutableListOf<OpdsBook>()
+        val seenIds = HashSet<String>()
+        var currentUrl: String? = startUrl
+        var pagesFetched = 0
+        while (currentUrl != null && pagesFetched < maxPages) {
+            val (items, nextUrl) = executeFetchFeedWithNext(currentUrl)
+            for (item in items) {
+                if (seenIds.add(item.id)) all.add(item)
+            }
+            pagesFetched++
+            if (items.isEmpty() || nextUrl == currentUrl) {
+                currentUrl = null
+                break
+            }
+            currentUrl = nextUrl
+        }
+        return all to currentUrl
+    }
+
+    /**
+     * Optional Flibusta web /booksearch helper: unlike Flibusta's OPDS search (which orders by ID),
+     * /booksearch orders by popularity and immediately surfaces famous series (e.g. "Ведьмак")
+     * and authors (e.g. "Анджей Сапковский"). Maps /s/<id> -> /opds/sequencebooks/<id> and
+     * /a/<id> -> /opds/author/<id>. Silently returns empty lists on non-Flibusta catalogs or errors.
+     */
+    private fun fetchFlibustaPopularityHints(
+        cleanOpdsBase: String,
+        encodedQuery: String
+    ): Pair<List<OpdsBook>, List<OpdsBook>> {
+        if (!cleanOpdsBase.endsWith("/opds", ignoreCase = true)) return emptyList<OpdsBook>() to emptyList()
+        return try {
+            val webRoot = cleanOpdsBase.substring(0, cleanOpdsBase.length - "/opds".length)
+            val url = "$webRoot/booksearch?ask=$encodedQuery&chs=on&cha=on"
+            val req = Request.Builder()
+                .url(url)
+                .header("User-Agent", USER_AGENT)
+                .build()
+            val html = statusClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return emptyList<OpdsBook>() to emptyList()
+                resp.body?.string() ?: return emptyList<OpdsBook>() to emptyList()
+            }
+            val doc = Jsoup.parse(html)
+            // Strictly scope to #main search results area — never scrape sidebar/footer links!
+            val mainContent = doc.selectFirst("#main") ?: return emptyList<OpdsBook>() to emptyList()
+            val seriesHints = mutableListOf<OpdsBook>()
+            val authorHints = mutableListOf<OpdsBook>()
+            val seenSeries = HashSet<String>()
+            val seenAuthors = HashSet<String>()
+
+            for (li in mainContent.select("ul > li")) {
+                val link = li.selectFirst("a[href]") ?: continue
+                val href = link.attr("href").trim()
+                val text = link.text().trim()
+                if (text.length < 2) continue
+
+                val sMatch = Regex("""^/s/(\d+)$""").matchEntire(href)
+                if (sMatch != null) {
+                    val sid = sMatch.groupValues[1]
+                    if (seenSeries.add(sid) && seriesHints.size < 8) {
+                        seriesHints.add(
+                            OpdsBook(
+                                id = "flibusta_series_$sid",
+                                title = text,
+                                isCategory = true,
+                                isSeries = true,
+                                categoryPath = "$cleanOpdsBase/sequencebooks/$sid",
+                                itemCount = null
+                            )
+                        )
+                    }
+                    continue
+                }
+
+                val aMatch = Regex("""^/a/(\d+)$""").matchEntire(href)
+                if (aMatch != null) {
+                    val aid = aMatch.groupValues[1]
+                    if (seenAuthors.add(aid) && authorHints.size < 6) {
+                        authorHints.add(
+                            OpdsBook(
+                                id = "flibusta_author_$aid",
+                                title = text,
+                                isCategory = true,
+                                isAuthorCategory = true,
+                                categoryPath = "$cleanOpdsBase/author/$aid",
+                                itemCount = null
+                            )
+                        )
+                    }
+                }
+            }
+            seriesHints to authorHints
+        } catch (_: Exception) {
+            emptyList<OpdsBook>() to emptyList()
+        }
+    }
+
+    /**
+     * Given an author category (e.g. /opds/author/1842), fetches their books feed
+     * (/opds/author/1842/alphabet or /opds/author/1842/time) for author+title cross-search.
+     */
+    private fun fetchBooksForAuthorCategory(authorCat: OpdsBook): List<OpdsBook> {
+        val path = authorCat.categoryPath ?: return emptyList()
+        // If this is a Flibusta author root (/opds/author/<id>), jump straight to /alphabet
+        val directUrl = if (Regex("""/author/\d+$""", RegexOption.IGNORE_CASE).containsMatchIn(path)) {
+            "$path/alphabet"
+        } else {
+            path
+        }
+        val items = executeFetchFeed(directUrl)
+        val books = items.filter { !it.isCategory }
+        if (books.isNotEmpty()) return books
+        // Otherwise look for a sub-category link containing "алфавит" / "все книги" / "alphabet"
+        val subLink = items.firstOrNull {
+            it.isCategory && it.categoryPath != null && (
+                it.categoryPath.contains("alphabet", ignoreCase = true) ||
+                it.title.contains("алфавит", ignoreCase = true) ||
+                it.title.contains("все книги", ignoreCase = true)
+            )
+        }?.categoryPath
+        return if (subLink != null) executeFetchFeed(subLink).filter { !it.isCategory } else emptyList()
+    }
+
+    private fun mergeUniqueByPath(items: List<OpdsBook>): List<OpdsBook> {
+        val seen = HashSet<String>()
+        val out = mutableListOf<OpdsBook>()
+        for (item in items) {
+            val key = (item.categoryPath?.trimEnd('/')?.lowercase(Locale.ROOT)) ?: item.id
+            if (seen.add(key)) out.add(item)
+        }
+        return out
+    }
+
+    private fun mergeUniqueById(items: List<OpdsBook>): List<OpdsBook> {
+        val seen = HashSet<String>()
+        val out = mutableListOf<OpdsBook>()
+        for (item in items) {
+            if (seen.add(item.id)) out.add(item)
+        }
+        return out
+    }
+
+    private fun normalizeSearchText(s: String): String =
+        s.trim().lowercase(Locale.ROOT).replace('ё', 'е')
+
+    internal fun rankSearchItems(
+        items: List<OpdsBook>,
+        query: String,
+        isCategory: Boolean
+    ): List<OpdsBook> {
+        if (items.size <= 1) return items
+        val normQuery = normalizeSearchText(query)
+        if (normQuery.isEmpty()) return items
+        val tokens = normQuery.split(Regex("""\s+""")).filter { it.length >= 2 }
+
+        fun score(item: OpdsBook): Int {
+            val rawTitle = item.title
+                .replace(Regex("""^(?:Серия|Автор)\s*:\s*""", RegexOption.IGNORE_CASE), "")
+                .replace(Regex("""\s*\(\d+\s*(?:книг|книги|книга|books?)\)\s*$""", RegexOption.IGNORE_CASE), "")
+                .trim()
+            val normTitle = normalizeSearchText(rawTitle)
+            val normAuthor = normalizeSearchText(item.author)
+
+            var s = 0
+            // Strong title match hierarchy
+            when {
+                normTitle == normQuery -> s += 240
+                normTitle.startsWith("$normQuery ") ||
+                    normTitle.startsWith("$normQuery:") ||
+                    normTitle.startsWith("$normQuery.") ||
+                    normTitle.startsWith("$normQuery(") ||
+                    normTitle.startsWith("$normQuery-") ||
+                    normTitle.startsWith("$normQuery—") -> s += 145
+                normTitle.startsWith(normQuery) -> s += 110
+                normTitle.contains(normQuery) -> s += 55
+            }
+
+            // Token matches across author & title
+            if (tokens.isNotEmpty()) {
+                var matchedTokens = 0
+                for (t in tokens) {
+                    val inAuthor = normAuthor.contains(t)
+                    val inTitle = normTitle.contains(t)
+                    if (inAuthor) s += 42
+                    if (inTitle) s += 24
+                    if (inAuthor || inTitle) matchedTokens++
+                }
+                if (matchedTokens == tokens.size && tokens.size >= 2) {
+                    s += 85
+                }
+            }
+
+            // Popularity / completeness signals
+            if (isCategory) {
+                val count = item.itemCount ?: 0
+                s += minOf(count, 80) * 2
+                // Prefer concise canonical series/author names over long fanfic sub-series
+                if (normTitle.length > normQuery.length + 25) s -= 15
+            } else {
+                if (item.downloadsCount > 0) {
+                    s += (kotlin.math.ln(item.downloadsCount.toDouble() + 1.0) * 6.0).toInt().coerceAtMost(50)
+                }
+                if (item.coverUrl != null) s += 12
+                if (item.annotation.isNotBlank()) s += 10
+                if (item.fb2Url != null && item.epubUrl != null) s += 10
+                if (normTitle.length > normQuery.length + 40) s -= 12
+            }
+            return s
+        }
+
+        return items.sortedWith(
+            compareByDescending<OpdsBook> { score(it) }
+                .thenByDescending { it.downloadsCount }
+                .thenByDescending { it.itemCount ?: 0 }
+                .thenBy { it.title.length }
+        )
     }
 
     suspend fun searchCatalog(
@@ -99,111 +331,149 @@ object OpdsService {
             }
             val encodedQuery = URLEncoder.encode(trimmedQuery, "UTF-8")
 
+            // For Flibusta, prefer direct /booksearch HTML parser (50 books/page, real series counts,
+            // zero sidebar junk, and native grouped author/series navigation). Falls back to OPDS on error.
+            if (FlibustaWebService.isFlibustaOpdsBase(cleanBase)) {
+                val webRoot = FlibustaWebService.webRootFromOpds(cleanBase)
+                val webRes = FlibustaWebService.search(webRoot, trimmedQuery, searchType, page = 0)
+                if (webRes.isSuccess) {
+                    return@withContext webRes
+                }
+            }
+
             when (searchType) {
                 OpdsSearchType.BOOKS -> {
-                    val books = executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=books")
-                    val fallbackBooks = if (books.isEmpty()) executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery") else emptyList()
+                    val (books, nextUrl) = executeFetchMultiPage("$cleanBase/search?searchTerm=$encodedQuery&searchType=books", maxPages = 2)
+                    val (fallbackBooks, fallbackNext) = if (books.isEmpty()) {
+                        executeFetchFeedWithNext("$cleanBase/search?searchTerm=$encodedQuery")
+                    } else emptyList<OpdsBook>() to null
                     val finalBooks = if (books.isNotEmpty()) books else fallbackBooks.filter { !it.isCategory }
-                    Result.success(OpdsSearchResult(query = trimmedQuery, books = finalBooks))
+                    val rankedBooks = rankSearchItems(finalBooks, trimmedQuery, isCategory = false)
+                    Result.success(
+                        OpdsSearchResult(
+                            query = trimmedQuery,
+                            books = rankedBooks,
+                            nextPageUrl = nextUrl ?: fallbackNext
+                        )
+                    )
                 }
                 OpdsSearchType.SERIES -> {
-                    val series = executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=sequences")
-                        .map { it.copy(isSeries = true, isCategory = true) }
-                    Result.success(OpdsSearchResult(query = trimmedQuery, series = series))
+                    val hintsDeferred = async { fetchFlibustaPopularityHints(cleanBase, encodedQuery).first }
+                    val (rawSeries, nextUrl) = executeFetchMultiPage("$cleanBase/search?searchTerm=$encodedQuery&searchType=sequences", maxPages = 3)
+                    val hints = hintsDeferred.await()
+                    val merged = mergeUniqueByPath(
+                        hints + rawSeries.map { it.copy(isSeries = true, isCategory = true) }
+                    )
+                    val series = rankSearchItems(merged, trimmedQuery, isCategory = true)
+                    Result.success(OpdsSearchResult(query = trimmedQuery, series = series, nextPageUrl = nextUrl))
                 }
                 OpdsSearchType.AUTHORS -> {
-                    val authors = executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=authors")
-                        .map { it.copy(isAuthorCategory = true, isCategory = true) }
-                    Result.success(OpdsSearchResult(query = trimmedQuery, authors = authors))
+                    val hintsDeferred = async { fetchFlibustaPopularityHints(cleanBase, encodedQuery).second }
+                    val (rawAuthors, nextUrl) = executeFetchMultiPage("$cleanBase/search?searchTerm=$encodedQuery&searchType=authors", maxPages = 2)
+                    val hints = hintsDeferred.await()
+                    val merged = mergeUniqueByPath(
+                        hints + rawAuthors.map { it.copy(isAuthorCategory = true, isCategory = true) }
+                    )
+                    val authors = rankSearchItems(merged, trimmedQuery, isCategory = true)
+                    Result.success(OpdsSearchResult(query = trimmedQuery, authors = authors, nextPageUrl = nextUrl))
                 }
                 OpdsSearchType.ALL -> {
                     val tokens = trimmedQuery.split(Regex("""\s+""")).filter { it.length >= 2 }
 
-                    val booksDeferred = async { executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=books") }
+                    val booksDeferred = async {
+                        executeFetchMultiPage("$cleanBase/search?searchTerm=$encodedQuery&searchType=books", maxPages = 2)
+                    }
                     val seriesDeferred = async {
-                        executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=sequences")
-                            .map { it.copy(isSeries = true, isCategory = true) }
+                        val (list, _) = executeFetchMultiPage("$cleanBase/search?searchTerm=$encodedQuery&searchType=sequences", maxPages = 3)
+                        list.map { it.copy(isSeries = true, isCategory = true) }
                     }
                     val authorsDeferred = async {
-                        executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery&searchType=authors")
-                            .map { it.copy(isAuthorCategory = true, isCategory = true) }
+                        val (list, _) = executeFetchMultiPage("$cleanBase/search?searchTerm=$encodedQuery&searchType=authors", maxPages = 2)
+                        list.map { it.copy(isAuthorCategory = true, isCategory = true) }
+                    }
+                    val hintsDeferred = async {
+                        fetchFlibustaPopularityHints(cleanBase, encodedQuery)
                     }
 
-                    var books = booksDeferred.await()
-                    var series = seriesDeferred.await()
-                    var authors = authorsDeferred.await()
+                    val (initialBooks, initialBooksNext) = booksDeferred.await()
+                    var books = initialBooks
+                    var booksNextUrl = initialBooksNext
+                    val (hintSeries, hintAuthors) = hintsDeferred.await()
+                    var series = mergeUniqueByPath(hintSeries + seriesDeferred.await())
+                    var authors = mergeUniqueByPath(hintAuthors + authorsDeferred.await())
 
-                    // If direct multi-word search yielded 0 books, run smart multi-token queries
+                    // Smart multi-word search (e.g. "ведьмак сапковский"):
+                    // Flibusta OPDS does NOT match author+title in one query, so search authors & series
+                    // per token and fetch books from the best matching author!
                     if (tokens.size >= 2) {
+                        val tokenAuthors = mutableListOf<OpdsBook>()
+                        val tokenSeries = mutableListOf<OpdsBook>()
+                        for (token in tokens) {
+                            val enc = URLEncoder.encode(token, "UTF-8")
+                            if (authors.isEmpty()) {
+                                val subA = executeFetchFeed("$cleanBase/search?searchTerm=$enc&searchType=authors")
+                                    .map { it.copy(isAuthorCategory = true, isCategory = true) }
+                                tokenAuthors.addAll(subA)
+                            }
+                            if (series.isEmpty()) {
+                                val subS = executeFetchFeed("$cleanBase/search?searchTerm=$enc&searchType=sequences")
+                                    .map { it.copy(isSeries = true, isCategory = true) }
+                                tokenSeries.addAll(subS)
+                            }
+                        }
+                        if (tokenAuthors.isNotEmpty()) {
+                            authors = mergeUniqueByPath(authors + tokenAuthors)
+                        }
+                        if (tokenSeries.isNotEmpty()) {
+                            series = mergeUniqueByPath(series + tokenSeries)
+                        }
+
+                        // Pull books directly from the top matched author so "ведьмак сапковский" finds Sapkowski's books
+                        val rankedAuthors = rankSearchItems(authors, trimmedQuery, isCategory = true)
+                        authors = rankedAuthors
+                        val topAuthor = rankedAuthors.firstOrNull()
+                        if (topAuthor != null) {
+                            val authorBooks = fetchBooksForAuthorCategory(topAuthor)
+                            if (authorBooks.isNotEmpty()) {
+                                books = mergeUniqueById(authorBooks + books)
+                            }
+                        }
+
                         if (books.isEmpty()) {
                             for (token in tokens) {
                                 val enc = URLEncoder.encode(token, "UTF-8")
-                                val subBooks = executeFetchFeed("$cleanBase/search?searchTerm=$enc&searchType=books")
+                                val (subBooks, subNext) = executeFetchFeedWithNext("$cleanBase/search?searchTerm=$enc&searchType=books")
                                 if (subBooks.isNotEmpty()) {
                                     books = subBooks
+                                    booksNextUrl = subNext
                                     break
                                 }
-                            }
-                        }
-
-                        if (authors.isEmpty()) {
-                            for (token in tokens) {
-                                val enc = URLEncoder.encode(token, "UTF-8")
-                                val subAuthors = executeFetchFeed("$cleanBase/search?searchTerm=$enc&searchType=authors")
-                                    .map { it.copy(isAuthorCategory = true, isCategory = true) }
-                                if (subAuthors.isNotEmpty()) {
-                                    authors = subAuthors
-                                    break
-                                }
-                            }
-                        }
-
-                        if (series.isEmpty()) {
-                            for (token in tokens) {
-                                val enc = URLEncoder.encode(token, "UTF-8")
-                                val subSeries = executeFetchFeed("$cleanBase/search?searchTerm=$enc&searchType=sequences")
-                                    .map { it.copy(isSeries = true, isCategory = true) }
-                                if (subSeries.isNotEmpty()) {
-                                    series = subSeries
-                                    break
-                                }
-                            }
-                        }
-
-                        // Smart ranking: books matching author and title tokens get highest priority
-                        if (books.isNotEmpty()) {
-                            books = books.sortedByDescending { book ->
-                                var score = 0
-                                for (token in tokens) {
-                                    val tLower = token.lowercase(Locale.ROOT)
-                                    if (book.author.lowercase(Locale.ROOT).contains(tLower)) score += 10
-                                    if (book.title.lowercase(Locale.ROOT).contains(tLower)) score += 5
-                                }
-                                score
                             }
                         }
                     }
 
                     // Fallback for generic non-Flibusta OPDS catalogs
                     if (books.isEmpty() && series.isEmpty() && authors.isEmpty()) {
-                        val rawFeed = executeFetchFeed("$cleanBase/search?searchTerm=$encodedQuery")
+                        val (rawFeed, rawNext) = executeFetchFeedWithNext("$cleanBase/search?searchTerm=$encodedQuery")
                         val catItems = rawFeed.filter { it.isCategory }
-                        val bookItems = rawFeed.filter { !it.isCategory }
+                        val bookItems = rankSearchItems(rawFeed.filter { !it.isCategory }, trimmedQuery, isCategory = false)
                         Result.success(
                             OpdsSearchResult(
                                 query = trimmedQuery,
                                 books = bookItems,
-                                series = catItems.filter { it.title.contains("сери", ignoreCase = true) },
-                                authors = catItems.filter { it.title.contains("автор", ignoreCase = true) }
+                                series = rankSearchItems(catItems.filter { it.title.contains("сери", ignoreCase = true) }, trimmedQuery, isCategory = true),
+                                authors = rankSearchItems(catItems.filter { it.title.contains("автор", ignoreCase = true) }, trimmedQuery, isCategory = true),
+                                nextPageUrl = rawNext
                             )
                         )
                     } else {
                         Result.success(
                             OpdsSearchResult(
                                 query = trimmedQuery,
-                                books = books.filter { !it.isCategory },
-                                series = series,
-                                authors = authors
+                                books = rankSearchItems(books.filter { !it.isCategory }, trimmedQuery, isCategory = false),
+                                series = rankSearchItems(series, trimmedQuery, isCategory = true),
+                                authors = rankSearchItems(authors, trimmedQuery, isCategory = true),
+                                nextPageUrl = booksNextUrl
                             )
                         )
                     }
@@ -243,7 +513,54 @@ object OpdsService {
 
     suspend fun getCategory(path: String, baseUrl: String = DEFAULT_BASE_URL): Result<List<OpdsBook>> = withContext(Dispatchers.IO) {
         try {
+            if (path.startsWith(FlibustaWebService.PREFIX_AUTHOR)) {
+                val authorUrl = path.removePrefix(FlibustaWebService.PREFIX_AUTHOR)
+                val webRes = FlibustaWebService.fetchAuthorPage(authorUrl)
+                if (webRes.isSuccess && webRes.getOrNull()?.isNotEmpty() == true) {
+                    return@withContext webRes
+                }
+                // Fallback to OPDS author feed if web HTML was empty/unavailable
+                val aid = Regex("""/a/(\d+)""").find(authorUrl)?.groupValues?.get(1)
+                if (aid != null) {
+                    val opdsUrl = "${baseUrl.trimEnd('/')}/author/$aid/alphabet"
+                    return@withContext Result.success(executeFetchFeed(opdsUrl))
+                }
+                return@withContext webRes
+            }
+            if (path.startsWith(FlibustaWebService.PREFIX_SERIES)) {
+                val seriesUrl = path.removePrefix(FlibustaWebService.PREFIX_SERIES)
+                val webRes = FlibustaWebService.fetchSeriesPage(seriesUrl)
+                if (webRes.isSuccess && webRes.getOrNull()?.isNotEmpty() == true) {
+                    return@withContext webRes
+                }
+                // Fallback to OPDS sequencebooks feed if web HTML was empty/unavailable
+                val sid = Regex("""/(?:s|sequence)/(\d+)""").find(seriesUrl)?.groupValues?.get(1)
+                if (sid != null) {
+                    val opdsUrl = "${baseUrl.trimEnd('/')}/sequencebooks/$sid"
+                    return@withContext Result.success(executeFetchFeed(opdsUrl))
+                }
+                return@withContext webRes
+            }
+
             val cleanBase = baseUrl.trimEnd('/')
+            if (FlibustaWebService.isFlibustaOpdsBase(cleanBase)) {
+                val webRoot = FlibustaWebService.webRootFromOpds(cleanBase)
+                val opdsAuthorMatch = Regex("""/opds/author/(\d+)$""", RegexOption.IGNORE_CASE).find(path.trimEnd('/'))
+                if (opdsAuthorMatch != null) {
+                    val webAuthor = FlibustaWebService.fetchAuthorPage("$webRoot/a/${opdsAuthorMatch.groupValues[1]}")
+                    if (webAuthor.isSuccess && webAuthor.getOrNull()?.isNotEmpty() == true) {
+                        return@withContext webAuthor
+                    }
+                }
+                val opdsSeriesMatch = Regex("""/opds/sequencebooks/(\d+)$""", RegexOption.IGNORE_CASE).find(path.trimEnd('/'))
+                if (opdsSeriesMatch != null) {
+                    val webSeries = FlibustaWebService.fetchSeriesPage("$webRoot/s/${opdsSeriesMatch.groupValues[1]}")
+                    if (webSeries.isSuccess && webSeries.getOrNull()?.isNotEmpty() == true) {
+                        return@withContext webSeries
+                    }
+                }
+            }
+
             val targetUrl = if (path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true)) {
                 path
             } else {
@@ -258,21 +575,26 @@ object OpdsService {
                 .header("User-Agent", USER_AGENT)
                 .build()
 
-            val response = client.newCall(request).execute()
-            if (!response.isSuccessful) {
-                return@withContext Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
-            }
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
+                }
 
-            val body = response.body ?: return@withContext Result.failure(Exception("Пустой ответ от сервера"))
-            val list = parseFeed(body.byteStream(), targetUrl)
-            Result.success(list)
+                val body = response.body ?: return@withContext Result.failure(Exception("Пустой ответ от сервера"))
+                val list = parseFeed(body.byteStream(), targetUrl)
+                Result.success(list)
+            }
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
-    fun parseFeed(inputStream: InputStream, feedUrl: String): List<OpdsBook> {
+    fun parseFeed(inputStream: InputStream, feedUrl: String): List<OpdsBook> =
+        parseFeedWithNext(inputStream, feedUrl).first
+
+    fun parseFeedWithNext(inputStream: InputStream, feedUrl: String): Pair<List<OpdsBook>, String?> {
         val results = mutableListOf<OpdsBook>()
+        var nextPageUrl: String? = null
         val parser = Xml.newPullParser()
         parser.setInput(inputStream, null)
 
@@ -289,6 +611,7 @@ object OpdsService {
         var currentPdfUrl: String? = null
         var currentDownloadSize: String? = null
         var currentCategoryPath: String? = null
+        val currentCategories = mutableListOf<String>()
         var inAuthor = false
 
         while (eventType != XmlPullParser.END_DOCUMENT) {
@@ -309,6 +632,17 @@ object OpdsService {
                             currentPdfUrl = null
                             currentDownloadSize = null
                             currentCategoryPath = null
+                            currentCategories.clear()
+                        }
+                        "category" -> {
+                            if (inEntry) {
+                                val label = parser.getAttributeValue(null, "label")?.trim()
+                                val term = parser.getAttributeValue(null, "term")?.trim()
+                                val value = label?.takeIf { it.isNotBlank() } ?: term?.takeIf { it.isNotBlank() }
+                                if (value != null) {
+                                    currentCategories.add(value)
+                                }
+                            }
                         }
                         "title" -> {
                             if (inEntry) {
@@ -343,7 +677,13 @@ object OpdsService {
                             }
                         }
                         "link" -> {
-                            if (inEntry) {
+                            if (!inEntry) {
+                                val rel = parser.getAttributeValue(null, "rel") ?: ""
+                                val href = parser.getAttributeValue(null, "href") ?: ""
+                                if (rel.equals("next", ignoreCase = true) && href.isNotBlank()) {
+                                    nextPageUrl = resolveUrl(feedUrl, href)
+                                }
+                            } else {
                                 val href = parser.getAttributeValue(null, "href") ?: ""
                                 val rel = parser.getAttributeValue(null, "rel") ?: ""
                                 val type = parser.getAttributeValue(null, "type") ?: ""
@@ -473,7 +813,8 @@ object OpdsService {
                                         downloadsCount = parsedDownloads,
                                         isSeries = isSeriesCategory,
                                         isAuthorCategory = isAuthorCat,
-                                        itemCount = parsedItemCount
+                                        itemCount = parsedItemCount,
+                                        categories = currentCategories.distinct()
                                     )
                                 )
                             }
@@ -483,7 +824,7 @@ object OpdsService {
             }
             eventType = parser.next()
         }
-        return results
+        return results to nextPageUrl
     }
 
     private fun formatFileSize(bytes: Long): String {
@@ -587,7 +928,7 @@ object OpdsService {
                 val headStr = tempDownload.inputStream().use { stream ->
                     val probe = ByteArray(256)
                     val n = stream.read(probe).coerceAtLeast(0)
-                    String(probe, 0, n, Charsets.UTF_8).trimStart().lowercase(java.util.Locale.ROOT)
+                    String(probe, 0, n, Charsets.UTF_8).trimStart().lowercase(Locale.ROOT)
                 }
                 val isXmlBook = headStr.startsWith("<?xml") || headStr.startsWith("<fictionbook")
                 val isHtmlDoc = headStr.startsWith("<!doctype html") || headStr.startsWith("<html")

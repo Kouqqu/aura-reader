@@ -10,6 +10,7 @@ import com.aura.reader.data.model.BookFormat
 import com.aura.reader.data.model.OpdsBook
 import com.aura.reader.data.model.OpdsSearchResult
 import com.aura.reader.data.model.OpdsSearchType
+import com.aura.reader.data.opds.FlibustaWebService
 import com.aura.reader.data.opds.OpdsService
 import com.aura.reader.data.opds.OpdsUrl
 import com.aura.reader.data.preferences.PreferencesManager
@@ -70,8 +71,13 @@ class OpdsViewModel(
 
     fun getSortedBooks(
         books: List<OpdsBook>,
-        option: CatalogSortOption
+        option: CatalogSortOption,
+        preserveDefaultOrder: Boolean = false
     ): List<OpdsBook> {
+        if (option == CatalogSortOption.DEFAULT && preserveDefaultOrder) {
+            // Preserve exact relevance order or Flibusta author-page series grouping (Series Header -> Books -> Next Series...)
+            return books
+        }
         val cats = books.filter { it.isCategory }
         val nonCats = books.filter { !it.isCategory }
 
@@ -97,6 +103,63 @@ class OpdsViewModel(
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _isLoadingMore = MutableStateFlow(false)
+    val isLoadingMore: StateFlow<Boolean> = _isLoadingMore.asStateFlow()
+
+    fun loadMoreSearchResults() {
+        val currentState = _uiState.value as? OpdsUiState.Success ?: return
+        val res = currentState.searchResult ?: return
+        val nextUrl = res.nextPageUrl ?: return
+        if (_isLoadingMore.value) return
+
+        viewModelScope.launch {
+            _isLoadingMore.value = true
+            try {
+                OpdsService.fetchNextPage(nextUrl).onSuccess { (moreItems, newNextUrl) ->
+                    val existingIds = currentState.books.map { it.id }.toHashSet()
+                    val fresh = moreItems.filter { it.id !in existingIds }
+                    val updatedRes = when (_searchScope.value) {
+                        OpdsSearchType.SERIES -> {
+                            val merged = OpdsService.rankSearchItems(
+                                res.series + fresh.map { it.copy(isSeries = true, isCategory = true) },
+                                res.query,
+                                isCategory = true
+                            )
+                            res.copy(series = merged, nextPageUrl = newNextUrl)
+                        }
+                        OpdsSearchType.AUTHORS -> {
+                            val merged = OpdsService.rankSearchItems(
+                                res.authors + fresh.map { it.copy(isAuthorCategory = true, isCategory = true) },
+                                res.query,
+                                isCategory = true
+                            )
+                            res.copy(authors = merged, nextPageUrl = newNextUrl)
+                        }
+                        else -> {
+                            val freshBooks = fresh.filter { !it.isCategory }
+                            val merged = OpdsService.rankSearchItems(
+                                res.books + freshBooks,
+                                res.query,
+                                isCategory = false
+                            )
+                            res.copy(books = merged, nextPageUrl = newNextUrl)
+                        }
+                    }
+                    val flat = when (_searchScope.value) {
+                        OpdsSearchType.ALL -> updatedRes.books + updatedRes.series + updatedRes.authors
+                        OpdsSearchType.BOOKS -> updatedRes.books
+                        OpdsSearchType.SERIES -> updatedRes.series
+                        OpdsSearchType.AUTHORS -> updatedRes.authors
+                    }
+                    matchCatalogWithLibrary(flat)
+                    _uiState.value = currentState.copy(books = flat, searchResult = updatedRes)
+                }
+            } finally {
+                _isLoadingMore.value = false
+            }
+        }
+    }
 
     fun setSearchQuery(query: String) {
         _searchQuery.value = query
@@ -187,8 +250,8 @@ class OpdsViewModel(
     val activeDownloads: StateFlow<Map<String, Int>> = _activeDownloads.asStateFlow()
     private val downloadJobs = mutableMapOf<String, kotlinx.coroutines.Job>()
 
-    private val _downloadedBooks = MutableStateFlow<Map<String, Book>>(emptyMap())
-    val downloadedBooks: StateFlow<Map<String, Book>> = _downloadedBooks.asStateFlow()
+    private val _downloadedBooks = MutableStateFlow<Map<String, List<Book>>>(emptyMap())
+    val downloadedBooks: StateFlow<Map<String, List<Book>>> = _downloadedBooks.asStateFlow()
 
     private val _selectedBookForDetails = MutableStateFlow<OpdsBook?>(null)
     val selectedBookForDetails: StateFlow<OpdsBook?> = _selectedBookForDetails.asStateFlow()
@@ -220,28 +283,49 @@ class OpdsViewModel(
     }
 
     private fun syncDownloadedBooks(libraryBooks: List<Book>) {
+        val byId = libraryBooks.associateBy { it.id }
         _downloadedBooks.update { currentMap ->
-            currentMap.filter { (_, book) ->
-                libraryBooks.any { it.id == book.id } &&
-                (book.uriString.isBlank() || !book.uriString.startsWith("file://") || File(Uri.parse(book.uriString).path ?: "").exists())
-            }
+            currentMap.mapValues { (_, list) ->
+                list.mapNotNull { book ->
+                    val fresh = byId[book.id] ?: return@mapNotNull null
+                    val exists = fresh.uriString.isBlank() ||
+                        !fresh.uriString.startsWith("file://") ||
+                        File(Uri.parse(fresh.uriString).path ?: "").exists()
+                    if (exists) fresh else null
+                }
+            }.filterValues { it.isNotEmpty() }
         }
+    }
+
+    private fun extractFlibustaBookId(book: OpdsBook): String? {
+        if (book.id.startsWith("flibusta_b_")) {
+            return book.id.removePrefix("flibusta_b_")
+                .takeIf { it.isNotBlank() && it.all { c -> c.isDigit() } }
+        }
+        Regex("""tag:book:(\d+)""").find(book.id)?.let { return it.groupValues[1] }
+        val url = book.fb2Url ?: book.epubUrl ?: book.mobiUrl ?: book.pdfUrl ?: return null
+        return Regex("""/b/(\d+)(?:/|$)""").find(url)?.groupValues?.get(1)
     }
 
     private fun matchCatalogWithLibrary(books: List<OpdsBook>) {
         val library = bookRepository.recentBooks.value
         if (library.isEmpty()) return
-        val newMatches = mutableMapOf<String, Book>()
+        val newMatches = mutableMapOf<String, List<Book>>()
         for (opdsBook in books) {
             val safeBookId = opdsBook.id.replace(Regex("[^a-zA-Z0-9_-]"), "_").takeLast(20)
-            val match = library.firstOrNull { lib ->
-                (lib.uriString.contains(safeBookId) ||
-                 (lib.title.isNotBlank() && lib.title.trim().equals(opdsBook.title.trim(), ignoreCase = true) &&
-                  (lib.author.isBlank() || opdsBook.author.isBlank() || lib.author.trim().equals(opdsBook.author.trim(), ignoreCase = true)))) &&
-                (!lib.uriString.startsWith("file://") || File(Uri.parse(lib.uriString).path ?: "").exists())
-            }
-            if (match != null) {
-                newMatches[opdsBook.id] = match
+            val flibustaNumericId = extractFlibustaBookId(opdsBook)
+            val matches = library.filter { lib ->
+                val uri = lib.uriString
+                val editionMatches = uri.contains("_${safeBookId}.") ||
+                    (flibustaNumericId != null && (
+                        uri.contains("_flibusta_b_${flibustaNumericId}.") ||
+                        uri.contains("_book_${flibustaNumericId}.")
+                    ))
+                editionMatches &&
+                    (!uri.startsWith("file://") || File(Uri.parse(uri).path ?: "").exists())
+            }.distinctBy { it.format }
+            if (matches.isNotEmpty()) {
+                newMatches[opdsBook.id] = matches
             }
         }
         if (newMatches.isNotEmpty()) {
@@ -250,7 +334,32 @@ class OpdsViewModel(
     }
 
     fun selectBookForDetails(book: OpdsBook?) {
-        _selectedBookForDetails.value = book
+        if (book == null) {
+            _selectedBookForDetails.value = null
+            return
+        }
+        val cached = if (book.id.startsWith("flibusta_b_")) {
+            FlibustaWebService.getCachedDetails(book.id)?.let {
+                FlibustaWebService.mergeDetails(book, it)
+            } ?: book
+        } else {
+            book
+        }
+        _selectedBookForDetails.value = cached
+
+        if (cached.id.startsWith("flibusta_b_") && (cached.coverUrl.isNullOrBlank() || cached.annotation.isBlank())) {
+            val targetId = cached.id
+            viewModelScope.launch {
+                val details = FlibustaWebService.resolveBookDetails(cached) ?: return@launch
+                _selectedBookForDetails.update { current ->
+                    if (current?.id == targetId) {
+                        FlibustaWebService.mergeDetails(current, details)
+                    } else {
+                        current
+                    }
+                }
+            }
+        }
     }
 
     fun setBaseUrl(url: String) {
@@ -420,7 +529,11 @@ class OpdsViewModel(
                 result.onSuccess { file ->
                     val openResult = bookRepository.openBookFromUri(Uri.fromFile(file))
                     openResult.onSuccess { loadedBook ->
-                        _downloadedBooks.update { it + (bookId to loadedBook) }
+                        _downloadedBooks.update { map ->
+                            val currentList = map[bookId].orEmpty()
+                                .filterNot { it.id == loadedBook.id || it.format == loadedBook.format }
+                            map + (bookId to (currentList + loadedBook))
+                        }
                         onComplete?.invoke(loadedBook)
                     }.onFailure { err ->
                         runCatching { file.delete() }

@@ -1,4 +1,7 @@
 package com.aura.reader.ui.screens.library
+import com.aura.reader.ui.components.sheetTopClearance
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
@@ -59,7 +62,7 @@ fun AddBooksBottomSheet(
     isDark: Boolean = isSystemInDarkTheme()
 ) {
     val strings = LocalAppStrings.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
 
     val isAmoled = isDark && MaterialTheme.colorScheme.background == Color.Black
 
@@ -99,12 +102,17 @@ fun AddBooksBottomSheet(
             }
         },
         modifier = if (isLiquidGlass) {
-            Modifier.border(
-                width = 0.6.dp,
-                color = sheetBorderColor,
-                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-            )
-        } else Modifier
+            Modifier
+                .sheetTopClearance()
+                .border(
+                    width = 0.6.dp,
+                    color = sheetBorderColor,
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+                )
+        } else {
+            Modifier.sheetTopClearance()
+        },
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         if (isLiquidGlass) {
             // Liquid Glass Apple-style layout
@@ -135,22 +143,6 @@ fun AddBooksBottomSheet(
                             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
                             color = if (isDark) Color.White.copy(alpha = 0.70f) else Color.Black.copy(alpha = 0.60f)
                         )
-                    }
-
-                    Surface(
-                        onClick = onDismiss,
-                        shape = CircleShape,
-                        color = if (isDark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f),
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = strings.cancel,
-                                tint = if (isDark) Color.White else Color(0xFF1C1B1F),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
                     }
                 }
 

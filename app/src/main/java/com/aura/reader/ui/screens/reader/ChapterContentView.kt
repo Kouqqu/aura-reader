@@ -3,7 +3,14 @@ package com.aura.reader.ui.screens.reader
 import com.aura.reader.data.model.Book
 import com.aura.reader.data.model.Quote
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.clip
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.WindowInsets
@@ -53,6 +60,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material3.Surface
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.aura.reader.ui.components.jellyOverscroll
 import com.aura.reader.data.model.BlockType
 import com.aura.reader.data.model.Chapter
@@ -93,6 +107,8 @@ fun ChapterContentView(
     onSelectionTextChange: (String) -> Unit = {},
     isAutoScrolling: Boolean = false,
     autoScrollSpeedMultiplier: Float = 1.0f,
+    overallProgress: Int? = null,
+    userWpm: Float = 200f,
     onBookFinished: () -> Unit = {}
 ) {
     val selectionState = rememberSelectionState()
@@ -184,17 +200,25 @@ fun ChapterContentView(
         blocks.isNotEmpty() && blocks.all { it.type == BlockType.IMAGE }
     }
 
+    val statusPillHazeState = remember { HazeState() }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        androidx.compose.runtime.key(selectionResetKey) {
-            SelectionContainer(state = selectionState) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .hazeSource(statusPillHazeState)
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            androidx.compose.runtime.key(selectionResetKey) {
+                SelectionContainer(state = selectionState) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
                         .jellyOverscroll()
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
@@ -203,15 +227,16 @@ fun ChapterContentView(
                             onToggleControls()
                         },
                     contentPadding = PaddingValues(
-                        start = if (isComicOrManga) 0.dp else 22.dp,
-                        end = if (isComicOrManga) 0.dp else 22.dp,
+                        start = if (isComicOrManga) 0.dp else settings.horizontalMarginDp.dp,
+                        end = if (isComicOrManga) 0.dp else settings.horizontalMarginDp.dp,
                         top = topPaddingDp,
                         bottom = if (isComicOrManga) 80.dp else 140.dp
                     )
                 ) {
                 itemsIndexed(blocks) { blockIndex, block ->
-                    val isSpeaking = isTtsHighlightActive && isCurrentChapter && (blockIndex == ttsState.currentOriginalBlockIndex)
-                    val highlightWords = isSpeaking && ttsState.isWordHighlightEnabled
+                    val ttsHighlightOn = isTtsHighlightActive && isCurrentChapter && ttsState.isWordHighlightEnabled && ttsState.currentOriginalBlockIndex >= 0
+                    val isSpeaking = ttsHighlightOn && (blockIndex == ttsState.currentOriginalBlockIndex)
+                    val isUpcomingBlock = ttsHighlightOn && (blockIndex > ttsState.currentOriginalBlockIndex)
                     RenderBlock(
                         block = block,
                         settings = settings,
@@ -219,9 +244,11 @@ fun ChapterContentView(
                         searchQuery = searchQuery,
                         footnotes = footnotes,
                         quotes = quotes,
-                        ttsWordStart = if (highlightWords) ttsState.currentWordStart else -1,
-                        ttsWordEnd = if (highlightWords) ttsState.currentWordEnd else -1,
-                        ttsSpokenWord = if (highlightWords) ttsState.currentSpokenWord else "",
+                        ttsWordStart = if (isSpeaking) ttsState.currentWordStart else -1,
+                        ttsWordEnd = if (isSpeaking) ttsState.currentWordEnd else -1,
+                        ttsWordProgress = if (isSpeaking) ttsState.currentWordProgress else 0f,
+                        ttsSpokenWord = if (isSpeaking) ttsState.currentSpokenWord else "",
+                        ttsDimWholeBlock = isUpcomingBlock || (isSpeaking && ttsState.currentWordStart < 0 && ttsState.currentSpokenWord.isBlank()),
                         onFootnoteClick = onFootnoteClick,
                         onNavigateToChapter = { ch, blk -> onFootnoteClick("", "nav:$ch:$blk") },
                         onToggleControls = onToggleControls,
@@ -314,6 +341,79 @@ fun ChapterContentView(
                 }
             }
         }
+        }
     }
+
+        if (!isComicOrManga && blocks.isNotEmpty()) {
+            val totalChapterChars = remember(blocks) {
+                blocks.sumOf { it.text.length.coerceAtLeast(1) }
+            }
+            val estTotalPages = remember(totalChapterChars) {
+                (totalChapterChars / 1400).coerceAtLeast(1)
+            }
+            val currentIdx = listState.firstVisibleItemIndex.coerceIn(0, (blocks.size - 1).coerceAtLeast(0))
+            val atScrollEnd = !listState.canScrollForward && (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= blocks.size - 1
+            val readChars = remember(blocks, currentIdx) {
+                blocks.take(currentIdx).sumOf { it.text.length.coerceAtLeast(1) }
+            }
+            val estCurrentPage = if (atScrollEnd) {
+                estTotalPages
+            } else {
+                ((readChars.toFloat() / totalChapterChars.coerceAtLeast(1)) * estTotalPages).toInt().plus(1).coerceIn(1, estTotalPages)
+            }
+            val remainingWords = remember(blocks, currentIdx) {
+                var w = 0
+                for (i in currentIdx until blocks.size) {
+                    w += blocks[i].text.split(Regex("\\s+")).count { it.isNotBlank() }
+                }
+                w
+            }
+            val minutesLeft = (remainingWords / userWpm.coerceAtLeast(80f)).roundToInt().coerceAtLeast(1)
+            val fallbackPercent = (((pageIndex + (estCurrentPage.toFloat() / estTotalPages.coerceAtLeast(1))) / chaptersCount.coerceAtLeast(1)) * 100).toInt().coerceIn(0, 100)
+            val displayPercent = if (atScrollEnd && pageIndex >= chaptersCount - 1) 100 else (overallProgress ?: fallbackPercent)
+
+            val pillBackdropBg = MaterialTheme.colorScheme.background
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = 18.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .hazeBlur(
+                        input = HazeInput.Sources(statusPillHazeState),
+                        style = HazeBlurStyle {
+                            blurRadius(18.dp)
+                            noiseFactor(0.015f)
+                            backgroundColor(pillBackdropBg)
+                        }
+                    )
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.72f))
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoStories,
+                        contentDescription = null,
+                        modifier = Modifier.size(13.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+
+                    Text(
+                        text = "${strings.page} $estCurrentPage/$estTotalPages  •  ~$minutesLeft мин  •  $displayPercent%",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
 }
 }

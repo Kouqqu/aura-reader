@@ -16,9 +16,16 @@ import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.aura.reader.R
 import com.aura.reader.ui.theme.Strings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 enum class AmbientSoundType(
     val id: String,
@@ -51,6 +58,15 @@ object AmbientSoundPlayer {
 
     private val _volume = MutableStateFlow(0.70f)
     val volume: StateFlow<Float> = _volume.asStateFlow()
+
+    private val _sleepTimerMinutes = MutableStateFlow(0)
+    val sleepTimerMinutes: StateFlow<Int> = _sleepTimerMinutes.asStateFlow()
+
+    private val _sleepTimerRemainingSec = MutableStateFlow(0)
+    val sleepTimerRemainingSec: StateFlow<Int> = _sleepTimerRemainingSec.asStateFlow()
+
+    private val timerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var sleepTimerJob: Job? = null
 
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -153,7 +169,42 @@ object AmbientSoundPlayer {
         } catch (_: Exception) {}
     }
 
+    fun setSleepTimer(minutes: Int) {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        val clamped = minutes.coerceAtLeast(0)
+        _sleepTimerMinutes.value = clamped
+        if (clamped == 0 || _currentSound.value == AmbientSoundType.OFF) {
+            _sleepTimerRemainingSec.value = 0
+            return
+        }
+        val totalSec = clamped * 60
+        _sleepTimerRemainingSec.value = totalSec
+        sleepTimerJob = timerScope.launch {
+            var remaining = totalSec
+            val baseVol = _volume.value
+            while (isActive && remaining > 0) {
+                delay(1000L)
+                remaining--
+                _sleepTimerRemainingSec.value = remaining
+                if (remaining in 1..10) {
+                    val fadeVol = (baseVol * (remaining / 10f)).coerceIn(0f, 1f)
+                    try {
+                        mediaPlayer?.setVolume(fadeVol, fadeVol)
+                    } catch (_: Exception) {}
+                }
+            }
+            if (isActive && remaining <= 0) {
+                stop()
+            }
+        }
+    }
+
     fun stop() {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        _sleepTimerMinutes.value = 0
+        _sleepTimerRemainingSec.value = 0
         try {
             mediaPlayer?.let { mp ->
                 if (mp.isPlaying) {

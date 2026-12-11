@@ -1,5 +1,7 @@
 package com.aura.reader.ui.screens.reader
 
+import androidx.compose.runtime.mutableStateOf
+
 import androidx.compose.foundation.BorderStroke
 import com.aura.reader.data.model.Quote
 import androidx.compose.foundation.background
@@ -21,6 +23,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import com.aura.reader.ui.components.rememberPageTurnHaptics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.displayCutout
@@ -109,6 +112,7 @@ fun ChapterPagingView(
     selectionResetKey: Int = 0,
     onPageTurn: (Int) -> Unit = {},
     targetBlockIndex: Int?,
+    targetTextOffset: Int = 0,
     targetPage: Int?,
     onConsumeTargetBlock: () -> Unit,
     onConsumeTargetPage: () -> Unit,
@@ -164,13 +168,14 @@ fun ChapterPagingView(
             topPaddingDp,
             bottomPaddingDp,
             isTwoColumn,
+            settings.horizontalMarginDp,
             density
         ) {
             with(density) {
                 val topPx = topPaddingDp.roundToPx()
                 val bottomPx = bottomPaddingDp.roundToPx()
                 val usableHeightPx = (maxRootHeightPx - topPx - bottomPx).coerceAtLeast(100)
-                val horizontalPadPx = 24.dp.roundToPx()
+                val horizontalPadPx = settings.horizontalMarginDp.dp.roundToPx()
                 val colWidthPx = if (isTwoColumn) {
                     val gapPx = 24.dp.roundToPx()
                     val dividerPx = 1.dp.roundToPx()
@@ -190,6 +195,9 @@ fun ChapterPagingView(
             settings.fontName,
             settings.autoHyphenation,
             settings.twoColumnMode,
+            settings.paragraphSpacingDp,
+            settings.horizontalMarginDp,
+            settings.textAlign,
             resolvedFontFamily,
             baseTextStyle,
             contentHeightPx,
@@ -229,11 +237,28 @@ fun ChapterPagingView(
         }
 
         val initialPagerSpread = prevPageOffset + calculatedInitialPage
+        val clampedInitialSpread = initialPagerSpread.coerceIn(prevPageOffset, (totalPagerSpreads - 1).coerceAtLeast(prevPageOffset))
         val pagerState = rememberPagerState(
-            initialPage = initialPagerSpread.coerceIn(prevPageOffset, (totalPagerSpreads - 1).coerceAtLeast(prevPageOffset)),
+            initialPage = clampedInitialSpread,
             pageCount = { totalPagerSpreads.coerceAtLeast(1) }
         )
         val coroutineScope = rememberCoroutineScope()
+        val isEInk = LocalEInkMode.current
+        val useRealisticCurl = !isEInk && settings.pageAnimation == PageTurnAnimation.REALISTIC_CURL
+        val realisticCurlController = rememberRealisticCurlController()
+        var curlCurrentSpread by remember { mutableIntStateOf(clampedInitialSpread) }
+        val effectiveCurrentSpread = if (useRealisticCurl) curlCurrentSpread else pagerState.currentPage
+
+        LaunchedEffect(useRealisticCurl) {
+            if (useRealisticCurl) {
+                curlCurrentSpread = pagerState.currentPage.coerceIn(0, (totalPagerSpreads - 1).coerceAtLeast(0))
+            } else {
+                val safeTarget = curlCurrentSpread.coerceIn(0, (totalPagerSpreads - 1).coerceAtLeast(0))
+                if (pagerState.currentPage != safeTarget) {
+                    pagerState.scrollToPage(safeTarget)
+                }
+            }
+        }
 
         LaunchedEffect(ttsState.currentOriginalBlockIndex, isTtsHighlightActive) {
             if (isTtsHighlightActive && ttsState.currentOriginalBlockIndex >= 0) {
@@ -244,24 +269,35 @@ fun ChapterPagingView(
                 if (targetPageIdx != -1) {
                     val targetSpread = if (isTwoColumn) targetPageIdx / 2 else targetPageIdx
                     val targetPagerSpread = targetSpread + prevPageOffset
-                    if (pagerState.currentPage != targetPagerSpread && targetPagerSpread in 0 until totalPagerSpreads) {
-                        pagerState.animateScrollToPage(targetPagerSpread)
+                    if (effectiveCurrentSpread != targetPagerSpread && targetPagerSpread in 0 until totalPagerSpreads) {
+                        if (useRealisticCurl) {
+                            if (targetPagerSpread == curlCurrentSpread + 1) {
+                                realisticCurlController.animateForward()
+                            } else {
+                                curlCurrentSpread = targetPagerSpread
+                            }
+                        } else {
+                            pagerState.animateScrollToPage(targetPagerSpread)
+                        }
                     }
                 }
             }
         }
-        val isEInk = LocalEInkMode.current
-        val haptic = LocalHapticFeedback.current
+        val pageHaptics = rememberPageTurnHaptics()
         var lastHapticSpread by remember { mutableIntStateOf(-1) }
         var lastHapticOffset by remember { mutableFloatStateOf(pagerState.currentPage.toFloat()) }
+        var hadDragRustle by remember { mutableStateOf(false) }
+        var hasNotifiedBookEnd by remember { mutableStateOf(false) }
 
-        // Continuous finger-following haptics during page flip
-        LaunchedEffect(pagerState.isScrollInProgress, pagerState.currentPageOffsetFraction, isEInk) {
-            if (!isEInk && settings.hapticFeedbackEnabled && pagerState.isScrollInProgress) {
+        // Smoothly rising paper-rustle haptics while dragging a page in HorizontalPager modes
+        LaunchedEffect(pagerState.isScrollInProgress, pagerState.currentPageOffsetFraction, isEInk, useRealisticCurl) {
+            if (!useRealisticCurl && !isEInk && settings.hapticFeedbackEnabled && pagerState.isScrollInProgress) {
                 val currentOffset = pagerState.currentPage + pagerState.currentPageOffsetFraction
                 val delta = kotlin.math.abs(currentOffset - lastHapticOffset)
-                if (delta >= 0.12f) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                if (delta >= 0.11f) {
+                    val progress = kotlin.math.abs(pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
+                    pageHaptics.performPaperRustle(progress)
+                    hadDragRustle = true
                     lastHapticOffset = currentOffset
                 }
             } else {
@@ -269,29 +305,36 @@ fun ChapterPagingView(
             }
         }
 
-        LaunchedEffect(pagerState, totalPagerSpreads, hasPrev, hasNext) {
+        LaunchedEffect(pagerState, totalPagerSpreads, hasPrev, hasNext, useRealisticCurl) {
+            if (useRealisticCurl) return@LaunchedEffect
             snapshotFlow { pagerState.settledPage }.collect { settled ->
                 if (hasPrev && settled == 0) {
-                    if (settings.hapticFeedbackEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (!isEInk && settings.hapticFeedbackEnabled) {
+                        pageHaptics.performChapterTurn()
                     }
+                    hadDragRustle = false
                     onPrevChapter()
                 } else if (hasNext && settled == totalPagerSpreads - 1) {
-                    if (settings.hapticFeedbackEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (!isEInk && settings.hapticFeedbackEnabled) {
+                        pageHaptics.performChapterTurn()
                     }
+                    hadDragRustle = false
                     onNextChapter()
                 }
             }
         }
 
-        LaunchedEffect(pagerState.currentPage, prevPageOffset, contentSpreadsCount, isTwoColumn, pages) {
-            val currentSpread = pagerState.currentPage - prevPageOffset
+        LaunchedEffect(effectiveCurrentSpread, prevPageOffset, contentSpreadsCount, isTwoColumn, pages) {
+            val currentSpread = effectiveCurrentSpread - prevPageOffset
             if (currentSpread in 0 until contentSpreadsCount) {
+                val userFlipped = lastHapticSpread != -1
+                val atBookEnd = currentSpread >= contentSpreadsCount - 1 && chapterIndex >= totalChapters - 1
+                val isNewBookEnd = userFlipped && atBookEnd && !hasNotifiedBookEnd
                 if (currentSpread != lastHapticSpread) {
-                    if (lastHapticSpread != -1 && settings.hapticFeedbackEnabled) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    if (userFlipped && !isEInk && settings.hapticFeedbackEnabled && !isNewBookEnd) {
+                        pageHaptics.performPaperFlip(fromTap = !hadDragRustle)
                     }
+                    hadDragRustle = false
                     lastHapticSpread = currentSpread
                 }
 
@@ -300,14 +343,25 @@ fun ChapterPagingView(
 
                 val currentBlock = pages.getOrNull(activePageIdx)?.firstOrNull()?.first ?: 0
                 val textOffset = pages.getOrNull(activePageIdx)?.firstOrNull()?.second?.sourceTextOffset ?: 0
-                onUpdateProgress(currentBlock, blocks.size.coerceAtLeast(1), textOffset, 0, false)
+                onUpdateProgress(currentBlock, blocks.size.coerceAtLeast(1), textOffset, 0, atBookEnd)
+                if (isNewBookEnd) {
+                    hasNotifiedBookEnd = true
+                    if (!isEInk && settings.hapticFeedbackEnabled) {
+                        pageHaptics.performBookEnd()
+                    }
+                    onBookFinished()
+                }
             }
         }
 
         LaunchedEffect(pages, isTwoColumn) {
             val targetPagerSpread = prevPageOffset + calculatedInitialPage
-            if (targetPagerSpread != pagerState.currentPage && targetPagerSpread in prevPageOffset until (prevPageOffset + contentSpreadsCount)) {
-                pagerState.scrollToPage(targetPagerSpread)
+            if (targetPagerSpread in prevPageOffset until (prevPageOffset + contentSpreadsCount)) {
+                if (useRealisticCurl) {
+                    curlCurrentSpread = targetPagerSpread
+                } else if (targetPagerSpread != pagerState.currentPage) {
+                    pagerState.scrollToPage(targetPagerSpread)
+                }
             }
         }
 
@@ -316,25 +370,33 @@ fun ChapterPagingView(
             if (targetPage != null) {
                 val targetSpread = if (isTwoColumn) targetPage / 2 else targetPage
                 val targetPagerSpread = prevPageOffset + targetSpread
-                if (targetPagerSpread in prevPageOffset until (prevPageOffset + contentSpreadsCount) && targetPagerSpread != pagerState.currentPage) {
+                if (targetPagerSpread in prevPageOffset until (prevPageOffset + contentSpreadsCount) && targetPagerSpread != effectiveCurrentSpread) {
                     lastHapticSpread = targetSpread
                     lastHapticOffset = targetPagerSpread.toFloat()
-                    pagerState.scrollToPage(targetPagerSpread)
+                    if (useRealisticCurl) {
+                        curlCurrentSpread = targetPagerSpread
+                    } else {
+                        pagerState.scrollToPage(targetPagerSpread)
+                    }
                 }
                 onConsumeTargetPage()
             }
         }
 
-        // Jump to search match page if target is given
-        LaunchedEffect(targetBlockIndex) {
+        // Jump to search match / return anchor page if target is given
+        LaunchedEffect(targetBlockIndex, targetTextOffset) {
             if (targetBlockIndex != null) {
-                val foundPage = pages.indexOfFirst { page ->
-                    page.any { it.first == targetBlockIndex }
-                }
-                if (foundPage >= 0) {
+                val foundPage = com.aura.reader.data.model.ReadingPosition.pageForAnchor(
+                    pages = pages,
+                    block = targetBlockIndex,
+                    textOffset = targetTextOffset
+                )
+                if (foundPage in pages.indices) {
                     val targetSpread = if (isTwoColumn) foundPage / 2 else foundPage
                     val targetPagerSpread = prevPageOffset + targetSpread
-                    if (settings.pageAnimation == PageTurnAnimation.INSTANT) {
+                    if (useRealisticCurl) {
+                        curlCurrentSpread = targetPagerSpread
+                    } else if (settings.pageAnimation == PageTurnAnimation.INSTANT) {
                         pagerState.scrollToPage(targetPagerSpread)
                     } else {
                         pagerState.animateScrollToPage(targetPagerSpread)
@@ -344,25 +406,59 @@ fun ChapterPagingView(
             }
         }
 
-        // Auto-turn page as TTS voice narration progresses
-        LaunchedEffect(ttsState.currentOriginalBlockIndex, ttsState.currentWordStart, isTtsHighlightActive) {
-            if (isTtsHighlightActive && ttsState.currentOriginalBlockIndex >= 0) {
-                val targetPageIdx = pages.indexOfFirst { page ->
-                    page.any { (origIdx, blk) ->
-                        origIdx == ttsState.currentOriginalBlockIndex &&
-                        (ttsState.currentWordStart < 0 || ttsState.currentWordStart >= blk.sourceTextOffset)
+        // Auto-turn page as TTS voice narration progresses.
+        // Key LaunchedEffect ONLY on the resolved targetPagerSpread (not every currentWordStart),
+        // otherwise every new spoken word (~250ms) cancels animateScrollToPage mid-flight.
+        val ttsTargetPagerSpread = remember(
+            pages,
+            ttsState.currentOriginalBlockIndex,
+            ttsState.currentWordStart,
+            isTtsHighlightActive,
+            isTwoColumn,
+            prevPageOffset,
+            contentSpreadsCount
+        ) {
+            if (!isTtsHighlightActive || ttsState.currentOriginalBlockIndex < 0) {
+                -1
+            } else {
+                val wordStart = ttsState.currentWordStart
+                val targetPageIdx = if (wordStart >= 0) {
+                    val exactIdx = pages.indexOfFirst { page ->
+                        page.any { (origIdx, blk) ->
+                            origIdx == ttsState.currentOriginalBlockIndex &&
+                                wordStart in blk.sourceTextOffset until (blk.sourceTextOffset + blk.text.length)
+                        }
+                    }
+                    if (exactIdx >= 0) exactIdx else pages.indexOfLast { page ->
+                        page.any { (origIdx, blk) ->
+                            origIdx == ttsState.currentOriginalBlockIndex && wordStart >= blk.sourceTextOffset
+                        }
+                    }
+                } else {
+                    pages.indexOfFirst { page ->
+                        page.any { (origIdx, _) -> origIdx == ttsState.currentOriginalBlockIndex }
                     }
                 }
                 if (targetPageIdx >= 0) {
                     val targetSpread = if (isTwoColumn) targetPageIdx / 2 else targetPageIdx
-                    val targetPagerSpread = prevPageOffset + targetSpread
-                    if (targetPagerSpread != pagerState.currentPage && targetPagerSpread in prevPageOffset until (prevPageOffset + contentSpreadsCount)) {
-                        if (settings.pageAnimation == PageTurnAnimation.INSTANT) {
-                            pagerState.scrollToPage(targetPagerSpread)
-                        } else {
-                            pagerState.animateScrollToPage(targetPagerSpread)
-                        }
+                    val spread = prevPageOffset + targetSpread
+                    if (spread in prevPageOffset until (prevPageOffset + contentSpreadsCount)) spread else -1
+                } else -1
+            }
+        }
+
+        LaunchedEffect(ttsTargetPagerSpread, isTtsHighlightActive) {
+            if (isTtsHighlightActive && ttsTargetPagerSpread >= 0 && ttsTargetPagerSpread != effectiveCurrentSpread) {
+                if (useRealisticCurl) {
+                    if (ttsTargetPagerSpread == curlCurrentSpread + 1) {
+                        realisticCurlController.animateForward()
+                    } else {
+                        curlCurrentSpread = ttsTargetPagerSpread
                     }
+                } else if (settings.pageAnimation == PageTurnAnimation.INSTANT) {
+                    pagerState.scrollToPage(ttsTargetPagerSpread)
+                } else {
+                    pagerState.animateScrollToPage(ttsTargetPagerSpread)
                 }
             }
         }
@@ -426,82 +522,27 @@ fun ChapterPagingView(
             }
         }
         val onPrevPageAction: () -> Unit = {
-            if (pagerState.currentPage > 0) {
+            if (useRealisticCurl) {
+                realisticCurlController.animateBackward()
+            } else if (pagerState.currentPage > 0) {
                 flipPage(pagerState.currentPage - 1)
             }
         }
         val onNextPageAction: () -> Unit = {
-            if (pagerState.currentPage < totalPagerSpreads - 1) {
+            if (useRealisticCurl) {
+                realisticCurlController.animateForward()
+            } else if (pagerState.currentPage < totalPagerSpreads - 1) {
                 flipPage(pagerState.currentPage + 1)
             }
         }
 
-        HorizontalPager(
-            state = pagerState,
-            userScrollEnabled = !isEInk && settings.pageAnimation != PageTurnAnimation.INSTANT,
-            modifier = Modifier
-                .fillMaxSize()
-                .then(instantSwipeModifier)
-        ) { spreadIdx ->
-            // Вычисляем, насколько страница сдвинута от центра (от -1.0 до 1.0)
-            val pageOffset = ((pagerState.currentPage - spreadIdx) + pagerState.currentPageOffsetFraction)
-            val animModifier = when (settings.pageAnimation) {
-                PageTurnAnimation.CURL -> {
-                    Modifier
-                        .graphicsLayer {
-                            // 1. Убираем стандартное плоское смещение Pager, возвращая страницу в центр
-                            translationX = pageOffset * size.width
-
-                            // 2. Устанавливаем точку вращения (левый корешок или правый край)
-                            transformOrigin = TransformOrigin(
-                                pivotFractionX = if (pageOffset > 0) 0f else 1f,
-                                pivotFractionY = 0.5f
-                            )
-
-                            // 3. Вычисляем угол вращения (разворот на 180 градусов)
-                            val rotation = pageOffset * -180f
-                            // Ограничиваем, чтобы не улетало
-                            rotationY = rotation.coerceIn(-180f, 180f)
-
-                            // 4. Добавляем глубину (перспективу)
-                            cameraDistance = 12f * density.density
-                        }
-                        // 5. Динамическое скрытие: скрываем тыльную сторону "листа" после поворота на 90 градусов
-                        .graphicsLayer {
-                            alpha = if (pageOffset.absoluteValue >= 0.5f) 0f else 1f
-                        }
-                        // 6. Реалистичная тень в месте сгиба/стыка страниц
-                        .drawWithContent {
-                            drawContent()
-                            if (pageOffset != 0f) {
-                                val shadowAlpha = (pageOffset.absoluteValue).coerceIn(0f, 0.6f)
-                                val brush = if (pageOffset > 0) {
-                                    Brush.horizontalGradient(
-                                        colors = listOf(Color.Black.copy(alpha = shadowAlpha), Color.Transparent),
-                                        startX = 0f,
-                                        endX = size.width
-                                    )
-                                } else {
-                                    Brush.horizontalGradient(
-                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = shadowAlpha)),
-                                        startX = 0f,
-                                        endX = size.width
-                                    )
-                                }
-                                drawRect(brush = brush)
-                            }
-                        }
-                }
-                PageTurnAnimation.SLIDE -> Modifier
-                PageTurnAnimation.INSTANT -> Modifier
-            }
-
+        val renderSpreadContent: @Composable (Int, Modifier) -> Unit = { spreadIdx, extraModifier ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(animModifier)
+                    .then(extraModifier)
                     .background(MaterialTheme.colorScheme.background)
-                    .pointerInput(pagerState.currentPage, totalPagerSpreads) {
+                    .pointerInput(effectiveCurrentSpread, totalPagerSpreads, useRealisticCurl) {
                         detectTapGestures { offset ->
                             val edgeThreshold = 72.dp.toPx()
                             if (offset.x < edgeThreshold) {
@@ -564,7 +605,7 @@ fun ChapterPagingView(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 24.dp)
+                                        .padding(horizontal = settings.horizontalMarginDp.dp)
                                         .padding(top = topPaddingDp, bottom = bottomPaddingDp),
                                     horizontalArrangement = Arrangement.spacedBy(24.dp)
                                 ) {
@@ -578,12 +619,16 @@ fun ChapterPagingView(
                                         verticalArrangement = Arrangement.Top
                                     ) {
                                         for ((originalIndex, block) in leftPageBlocks) {
-                                            val isSpeaking = isTtsHighlightActive && (originalIndex == ttsState.currentOriginalBlockIndex)
+                                            val ttsHighlightOn = isTtsHighlightActive && ttsState.isWordHighlightEnabled && ttsState.currentOriginalBlockIndex >= 0
+                                            val isSpeaking = ttsHighlightOn && (originalIndex == ttsState.currentOriginalBlockIndex)
                                             val blockOffset = block.sourceTextOffset
-                                            val highlightWords = isSpeaking && ttsState.isWordHighlightEnabled
-                                            val adjustedStart = if (highlightWords && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
-                                            val adjustedEnd = if (highlightWords && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
-                                            val isWordInChunk = highlightWords && adjustedStart in 0 until block.text.length
+                                            val adjustedStart = if (isSpeaking && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
+                                            val adjustedEnd = if (isSpeaking && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
+                                            val isWordInChunk = isSpeaking && adjustedStart in 0 until block.text.length
+                                            val isUpcomingChunk = ttsHighlightOn && (
+                                                originalIndex > ttsState.currentOriginalBlockIndex ||
+                                                    (isSpeaking && (ttsState.currentWordStart < 0 || ttsState.currentWordStart < blockOffset))
+                                                )
                                             RenderBlock(
                                                 block = block,
                                                 settings = settings,
@@ -593,7 +638,9 @@ fun ChapterPagingView(
                                                 quotes = quotes,
                                                 ttsWordStart = if (isWordInChunk) adjustedStart else -1,
                                                 ttsWordEnd = if (isWordInChunk) adjustedEnd else -1,
+                                                ttsWordProgress = if (isWordInChunk) ttsState.currentWordProgress else 0f,
                                                 ttsSpokenWord = if (isWordInChunk) ttsState.currentSpokenWord else "",
+                                                ttsDimWholeBlock = isUpcomingChunk,
                                                 onFootnoteClick = onFootnoteClick,
                                                 onNavigateToChapter = { ch, blk -> onFootnoteClick("", "nav:$ch:$blk") },
                                                 onToggleControls = onToggleControls,
@@ -620,12 +667,16 @@ fun ChapterPagingView(
                                         verticalArrangement = Arrangement.Top
                                     ) {
                                         for ((originalIndex, block) in rightPageBlocks) {
-                                            val isSpeaking = isTtsHighlightActive && (originalIndex == ttsState.currentOriginalBlockIndex)
+                                            val ttsHighlightOn = isTtsHighlightActive && ttsState.isWordHighlightEnabled && ttsState.currentOriginalBlockIndex >= 0
+                                            val isSpeaking = ttsHighlightOn && (originalIndex == ttsState.currentOriginalBlockIndex)
                                             val blockOffset = block.sourceTextOffset
-                                            val highlightWords = isSpeaking && ttsState.isWordHighlightEnabled
-                                            val adjustedStart = if (highlightWords && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
-                                            val adjustedEnd = if (highlightWords && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
-                                            val isWordInChunk = highlightWords && adjustedStart in 0 until block.text.length
+                                            val adjustedStart = if (isSpeaking && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
+                                            val adjustedEnd = if (isSpeaking && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
+                                            val isWordInChunk = isSpeaking && adjustedStart in 0 until block.text.length
+                                            val isUpcomingChunk = ttsHighlightOn && (
+                                                originalIndex > ttsState.currentOriginalBlockIndex ||
+                                                    (isSpeaking && (ttsState.currentWordStart < 0 || ttsState.currentWordStart < blockOffset))
+                                                )
                                             RenderBlock(
                                                 block = block,
                                                 settings = settings,
@@ -635,7 +686,9 @@ fun ChapterPagingView(
                                                 quotes = quotes,
                                                 ttsWordStart = if (isWordInChunk) adjustedStart else -1,
                                                 ttsWordEnd = if (isWordInChunk) adjustedEnd else -1,
+                                                ttsWordProgress = if (isWordInChunk) ttsState.currentWordProgress else 0f,
                                                 ttsSpokenWord = if (isWordInChunk) ttsState.currentSpokenWord else "",
+                                                ttsDimWholeBlock = isUpcomingChunk,
                                                 onFootnoteClick = onFootnoteClick,
                                                 onNavigateToChapter = { ch, blk -> onFootnoteClick("", "nav:$ch:$blk") },
                                                 onToggleControls = onToggleControls,
@@ -650,11 +703,20 @@ fun ChapterPagingView(
                                 }
                             } else {
                                 val pageBlocks = pages.getOrNull(contentSpreadIdx) ?: emptyList()
-                                val isSingleImagePage = pageBlocks.size == 1 && pageBlocks[0].second.type == BlockType.IMAGE
+                                val isSingleImagePage = pageBlocks.size == 1 &&
+                                    pageBlocks[0].second.type == BlockType.IMAGE &&
+                                    (pageBlocks[0].second.text.startsWith("aura-pdf:") ||
+                                     pageBlocks[0].second.text.startsWith("aurapdf://") ||
+                                     pageBlocks[0].second.text.contains("cbz_", ignoreCase = true) ||
+                                     pageBlocks[0].second.text.contains("cbr_", ignoreCase = true) ||
+                                     pageBlocks[0].second.text.contains("cbt_", ignoreCase = true) ||
+                                     pageBlocks[0].second.subText?.contains("comic", ignoreCase = true) == true ||
+                                     pageBlocks[0].second.subText?.contains("pdf", ignoreCase = true) == true ||
+                                     pageBlocks[0].second.subText?.contains("image_page", ignoreCase = true) == true)
                                 Column(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = if (isSingleImagePage) 0.dp else 24.dp)
+                                        .padding(horizontal = if (isSingleImagePage) 0.dp else settings.horizontalMarginDp.dp)
                                         .padding(
                                             top = if (isSingleImagePage) 0.dp else topPaddingDp,
                                             bottom = if (isSingleImagePage) 0.dp else bottomPaddingDp
@@ -662,12 +724,16 @@ fun ChapterPagingView(
                                     verticalArrangement = if (isSingleImagePage) Arrangement.Center else Arrangement.Top
                                 ) {
                                     for ((originalIndex, block) in pageBlocks) {
-                                        val isSpeaking = isTtsHighlightActive && (originalIndex == ttsState.currentOriginalBlockIndex)
+                                        val ttsHighlightOn = isTtsHighlightActive && ttsState.isWordHighlightEnabled && ttsState.currentOriginalBlockIndex >= 0
+                                        val isSpeaking = ttsHighlightOn && (originalIndex == ttsState.currentOriginalBlockIndex)
                                         val blockOffset = block.sourceTextOffset
-                                        val highlightWords = isSpeaking && ttsState.isWordHighlightEnabled
-                                        val adjustedStart = if (highlightWords && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
-                                        val adjustedEnd = if (highlightWords && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
-                                        val isWordInChunk = highlightWords && adjustedStart in 0 until block.text.length
+                                        val adjustedStart = if (isSpeaking && ttsState.currentWordStart >= 0) ttsState.currentWordStart - blockOffset else -1
+                                        val adjustedEnd = if (isSpeaking && ttsState.currentWordEnd >= 0) ttsState.currentWordEnd - blockOffset else -1
+                                        val isWordInChunk = isSpeaking && adjustedStart in 0 until block.text.length
+                                        val isUpcomingChunk = ttsHighlightOn && (
+                                            originalIndex > ttsState.currentOriginalBlockIndex ||
+                                                (isSpeaking && (ttsState.currentWordStart < 0 || ttsState.currentWordStart < blockOffset))
+                                            )
                                         RenderBlock(
                                             block = block,
                                             settings = settings,
@@ -677,7 +743,9 @@ fun ChapterPagingView(
                                             quotes = quotes,
                                             ttsWordStart = if (isWordInChunk) adjustedStart else -1,
                                             ttsWordEnd = if (isWordInChunk) adjustedEnd else -1,
+                                            ttsWordProgress = if (isWordInChunk) ttsState.currentWordProgress else 0f,
                                             ttsSpokenWord = if (isWordInChunk) ttsState.currentSpokenWord else "",
+                                            ttsDimWholeBlock = isUpcomingChunk,
                                             onFootnoteClick = onFootnoteClick,
                                             onNavigateToChapter = { ch, blk -> onFootnoteClick("", "nav:$ch:$blk") },
                                             onToggleControls = onToggleControls,
@@ -696,8 +764,97 @@ fun ChapterPagingView(
             }
         }
 
+        if (useRealisticCurl) {
+            RealisticPageCurlHost(
+                currentSpread = curlCurrentSpread.coerceIn(0, (totalPagerSpreads - 1).coerceAtLeast(0)),
+                totalSpreads = totalPagerSpreads.coerceAtLeast(1),
+                paperColor = MaterialTheme.colorScheme.background,
+                controller = realisticCurlController,
+                onDragRustle = { progress ->
+                    if (settings.hapticFeedbackEnabled) {
+                        pageHaptics.performPaperRustle(progress)
+                        hadDragRustle = true
+                    }
+                },
+                onCommitSpreadChange = { delta ->
+                    val nextSpread = (curlCurrentSpread + delta).coerceIn(0, (totalPagerSpreads - 1).coerceAtLeast(0))
+                    if (hasPrev && nextSpread == 0) {
+                        if (settings.hapticFeedbackEnabled) {
+                            pageHaptics.performChapterTurn()
+                        }
+                        hadDragRustle = false
+                        onPrevChapter()
+                    } else if (hasNext && nextSpread == totalPagerSpreads - 1) {
+                        if (settings.hapticFeedbackEnabled) {
+                            pageHaptics.performChapterTurn()
+                        }
+                        hadDragRustle = false
+                        onNextChapter()
+                    } else {
+                        curlCurrentSpread = nextSpread
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            ) { spreadIdx ->
+                renderSpreadContent(spreadIdx, Modifier)
+            }
+        } else {
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = !isEInk && settings.pageAnimation != PageTurnAnimation.INSTANT,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(instantSwipeModifier)
+            ) { spreadIdx ->
+                // Вычисляем, насколько страница сдвинута от центра (от -1.0 до 1.0)
+                val pageOffset = ((pagerState.currentPage - spreadIdx) + pagerState.currentPageOffsetFraction)
+                val animModifier = when (settings.pageAnimation) {
+                    PageTurnAnimation.CURL -> {
+                        Modifier
+                            .graphicsLayer {
+                                translationX = pageOffset * size.width
+                                transformOrigin = TransformOrigin(
+                                    pivotFractionX = if (pageOffset > 0) 0f else 1f,
+                                    pivotFractionY = 0.5f
+                                )
+                                val rotation = pageOffset * -180f
+                                rotationY = rotation.coerceIn(-180f, 180f)
+                                cameraDistance = 12f * density.density
+                            }
+                            .graphicsLayer {
+                                alpha = if (pageOffset.absoluteValue >= 0.5f) 0f else 1f
+                            }
+                            .drawWithContent {
+                                drawContent()
+                                if (pageOffset != 0f) {
+                                    val shadowAlpha = (pageOffset.absoluteValue).coerceIn(0f, 0.6f)
+                                    val brush = if (pageOffset > 0) {
+                                        Brush.horizontalGradient(
+                                            colors = listOf(Color.Black.copy(alpha = shadowAlpha), Color.Transparent),
+                                            startX = 0f,
+                                            endX = size.width
+                                        )
+                                    } else {
+                                        Brush.horizontalGradient(
+                                            colors = listOf(Color.Transparent, Color.Black.copy(alpha = shadowAlpha)),
+                                            startX = 0f,
+                                            endX = size.width
+                                        )
+                                    }
+                                    drawRect(brush = brush)
+                                }
+                            }
+                    }
+                    PageTurnAnimation.SLIDE,
+                    PageTurnAnimation.INSTANT,
+                    PageTurnAnimation.REALISTIC_CURL -> Modifier
+                }
+                renderSpreadContent(spreadIdx, animModifier)
+            }
+        }
+
         // Kindle-style Bottom Reading Progress Indicator (cycles: % -> time remaining -> page count)
-        val contentSpreadForProgress = (pagerState.currentPage - prevPageOffset).coerceIn(0, (contentSpreadsCount - 1).coerceAtLeast(0))
+        val contentSpreadForProgress = (effectiveCurrentSpread - prevPageOffset).coerceIn(0, (contentSpreadsCount - 1).coerceAtLeast(0))
         val intraChapterProgress = if (contentSpreadsCount > 1) {
             (contentSpreadForProgress.toFloat() / (contentSpreadsCount - 1)).coerceIn(0f, 1f)
         } else 0f
@@ -716,7 +873,7 @@ fun ChapterPagingView(
         }
         val minutesLeft = (remainingWords / userWpm.coerceAtLeast(80f)).roundToInt().coerceAtLeast(1)
 
-        LaunchedEffect(pagerState.currentPage) {
+        LaunchedEffect(effectiveCurrentSpread) {
             val pageBlocks = if (isTwoColumn) {
                 val p1 = contentSpreadForProgress * 2
                 val p2 = p1 + 1
@@ -730,30 +887,20 @@ fun ChapterPagingView(
             onPageTurn(wordsCount)
         }
 
-        val bottomProgressMode = settings.bottomProgressMode
-
-        val bottomText = when (bottomProgressMode) {
-            0 -> "$overallPercent%"
-            1 -> strings.minutesLeftInChapter(minutesLeft)
-            else -> {
-                if (isTwoColumn) {
-                    val p1 = contentSpreadForProgress * 2 + 1
-                    val p2 = (contentSpreadForProgress * 2 + 2).coerceAtMost(pages.size)
-                    if (p1 == p2) "${strings.page} $p1 ${strings.ofPages} ${pages.size}" else "${strings.page} $p1–$p2 ${strings.ofPages} ${pages.size}"
-                } else {
-                    "${strings.page} ${contentSpreadForProgress + 1} ${strings.ofPages} ${pages.size}"
-                }
-            }
+        val displayPercent = if (contentSpreadForProgress >= contentSpreadsCount - 1 && chapterIndex >= totalChapters - 1) {
+            100
+        } else {
+            overallPercent
+        }
+        val pageLabel = if (isTwoColumn) {
+            val p1 = contentSpreadForProgress * 2 + 1
+            val p2 = (contentSpreadForProgress * 2 + 2).coerceAtMost(pages.size)
+            if (p1 == p2) "${strings.page} $p1/${pages.size}" else "${strings.page} $p1–$p2/${pages.size}"
+        } else {
+            "${strings.page} ${contentSpreadForProgress + 1}/${pages.size}"
         }
 
         Surface(
-            onClick = {
-                val nextMode = (bottomProgressMode + 1) % 3
-                onBottomProgressModeChange(nextMode)
-                if (settings.hapticFeedbackEnabled) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-            },
             shape = RoundedCornerShape(12.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f),
             border = androidx.compose.foundation.BorderStroke(
@@ -763,7 +910,7 @@ fun ChapterPagingView(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(bottom = 8.dp)
+                .padding(bottom = 18.dp)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
@@ -771,40 +918,18 @@ fun ChapterPagingView(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Icon(
-                    imageVector = when (bottomProgressMode) {
-                        0 -> Icons.AutoMirrored.Rounded.MenuBook
-                        1 -> Icons.Rounded.Timer
-                        else -> Icons.Rounded.AutoStories
-                    },
+                    imageVector = Icons.Rounded.AutoStories,
                     contentDescription = null,
                     modifier = Modifier.size(13.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
 
                 Text(
-                    text = bottomText,
+                    text = "$pageLabel  •  ~$minutesLeft мин  •  $displayPercent%",
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                // 3 interactive indicator dots showing the 3 modes: • ○ ○
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(3) { idx ->
-                        Box(
-                            modifier = Modifier
-                                .size(if (idx == bottomProgressMode) 4.5.dp else 3.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (idx == bottomProgressMode) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                                )
-                        )
-                    }
-                }
             }
         }
     }
@@ -824,47 +949,64 @@ fun ChapterTransitionSpread(
     onClick: () -> Unit = {}
 ) {
     val strings = LocalAppStrings.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null
-            ) { onClick() }
-            .padding(horizontal = 32.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = if (isNext) Icons.Rounded.SkipNext else Icons.Rounded.SkipPrevious,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-            modifier = Modifier.size(40.dp)
+    val holidaySeason = com.aura.reader.data.model.LocalHolidaySeason.current
+    val isDark = settings.themeMode == com.aura.reader.data.model.ReaderThemeMode.DARK ||
+        settings.themeMode == com.aura.reader.data.model.ReaderThemeMode.AMOLED ||
+        (settings.themeMode == com.aura.reader.data.model.ReaderThemeMode.SYSTEM_DYNAMIC && androidx.compose.foundation.isSystemInDarkTheme())
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        com.aura.reader.ui.components.ChristmasChapterTransitionOverlay(
+            holidaySeason = holidaySeason,
+            isDark = isDark,
+            modifier = Modifier.matchParentSize()
         )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = if (isNext) strings.next.uppercase() else strings.previous.uppercase(),
-            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+        com.aura.reader.ui.components.SeasonalHolidayChapterTransitionOverlay(
+            holidaySeason = holidaySeason,
+            isDark = isDark,
+            modifier = Modifier.matchParentSize()
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "${strings.chapters} $chapterNumber",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.primary
-        )
-        if (chapterTitle.isNotBlank()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { onClick() }
+                .padding(horizontal = 32.dp, vertical = 48.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = if (isNext) Icons.Rounded.SkipNext else Icons.Rounded.SkipPrevious,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                modifier = Modifier.size(40.dp)
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = if (isNext) strings.next.uppercase() else strings.previous.uppercase(),
+                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.5.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = chapterTitle,
-                style = MaterialTheme.typography.bodyLarge,
-                fontFamily = resolvedFontFamily,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                text = "${strings.chapters} $chapterNumber",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
             )
+            if (chapterTitle.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = chapterTitle,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontFamily = resolvedFontFamily,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

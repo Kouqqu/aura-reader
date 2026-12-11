@@ -128,7 +128,7 @@ class MainActivity : FragmentActivity() {
                 initial = false
             )
             val colorPreset by preferencesManager.colorPreset.collectAsState(
-                initial = "PURPLE"
+                initial = "INDIGO"
             )
             val appFont by preferencesManager.appFont.collectAsState(
                 initial = "GOOGLE_SANS"

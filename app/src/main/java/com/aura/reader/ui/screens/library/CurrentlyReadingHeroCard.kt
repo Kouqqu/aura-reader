@@ -38,6 +38,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -162,7 +163,7 @@ fun CurrentlyReadingHeroCard(
                 if (isDark) {
                     if (isAmoled) Color(0xF2121316)
                     else Color(0xEE181A20)
-                } else Color(0xF6F7FA)
+                } else Color(0xEEF6F7FA)
             } else MaterialTheme.colorScheme.surfaceContainerHigh
         ),
         border = heroBorder,
@@ -172,29 +173,30 @@ fun CurrentlyReadingHeroCard(
             .clip(RoundedCornerShape(24.dp))
             .clickable { onBookClick(book) }
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    if (isGlass) {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                cardBg.copy(alpha = if (isDark) 0.18f else 0.08f),
-                                Color.Transparent
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        if (isGlass) {
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    cardBg.copy(alpha = if (isDark) 0.18f else 0.08f),
+                                    Color.Transparent
+                                )
                             )
-                        )
-                    } else {
-                        Brush.horizontalGradient(
-                            colors = listOf(
-                                cardBg.copy(alpha = if (isDark) 0.32f else 0.10f),
-                                cardBg.copy(alpha = if (isDark) 0.10f else 0.03f),
-                                Color.Transparent
+                        } else {
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    cardBg.copy(alpha = if (isDark) 0.32f else 0.10f),
+                                    cardBg.copy(alpha = if (isDark) 0.10f else 0.03f),
+                                    Color.Transparent
+                                )
                             )
-                        )
-                    }
-                )
-                .padding(18.dp)
-        ) {
+                        }
+                    )
+                    .padding(18.dp)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -375,14 +377,16 @@ fun CurrentlyReadingHeroCard(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Continue reading button (Material 3 Expressive pill button)
+                    // Continue reading button (Material 3 Expressive morphing pill button)
+                    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
                     Button(
                         onClick = { onBookClick(book) },
-                        shape = RoundedCornerShape(20.dp),
+                        shapes = ButtonDefaults.shapes(),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = primaryAccent,
                             contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
+                        border = com.aura.reader.ui.components.pearlescentButtonBorder(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(
                             horizontal = 18.dp,
                             vertical = 8.dp
@@ -403,6 +407,17 @@ fun CurrentlyReadingHeroCard(
                     }
                 }
             }
+            }
+            com.aura.reader.ui.components.ChristmasHeroCardDecoration(
+                holidaySeason = holidaySeason,
+                isDark = isDark,
+                modifier = Modifier.matchParentSize()
+            )
+            com.aura.reader.ui.components.SeasonalHolidayHeroCardDecoration(
+                holidaySeason = holidaySeason,
+                isDark = isDark,
+                modifier = Modifier.matchParentSize()
+            )
         }
     }
 }

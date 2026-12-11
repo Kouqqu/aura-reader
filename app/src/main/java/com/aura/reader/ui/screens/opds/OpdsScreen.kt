@@ -1,4 +1,8 @@
 package com.aura.reader.ui.screens.opds
+import androidx.compose.animation.animateContentSize
+import com.aura.reader.ui.components.sheetTopClearance
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 
 import com.aura.reader.ui.components.ParallaxCoverViewer
 import com.aura.reader.ui.components.liquidGlassMenuAppearance
@@ -54,9 +58,13 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -79,6 +87,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.rounded.Person
 import com.aura.reader.data.model.OpdsSearchType
@@ -178,42 +188,99 @@ fun OpdsScreen(
     }
 
     var showMirrorDialog by remember { mutableStateOf(false) }
-    var mirrorInput by remember(baseUrl) { mutableStateOf(baseUrl) }
 
-    // Mirror Settings Dialog
+    // Mirror / Custom OPDS Settings Dialog
     if (showMirrorDialog) {
-        val isUrlValid = OpdsUrl.isValid(mirrorInput)
+        var useCustomCatalog by remember(showMirrorDialog, customOpdsEnabled) {
+            mutableStateOf(customOpdsEnabled)
+        }
+        var mirrorInput by remember(showMirrorDialog, baseUrl, customOpdsEnabled) {
+            val initial = if (customOpdsEnabled &&
+                baseUrl != com.aura.reader.data.opds.OpdsService.DEFAULT_BASE_URL &&
+                !baseUrl.contains("flibusta", ignoreCase = true)
+            ) baseUrl else ""
+            mutableStateOf(initial)
+        }
+        val isUrlValid = !useCustomCatalog || OpdsUrl.isValid(mirrorInput)
         AlertDialog(
             onDismissRequest = { showMirrorDialog = false },
             title = { Text(strings.opdsMirrorTitle, fontWeight = FontWeight.Bold) },
             text = {
-                Column {
-                    Text(
-                        text = strings.opdsMirrorSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = mirrorInput,
-                        onValueChange = { mirrorInput = it },
-                        singleLine = true,
-                        isError = mirrorInput.isNotBlank() && !isUrlValid,
-                        supportingText = if (mirrorInput.isNotBlank() && !isUrlValid) {
-                            { Text(strings.opdsUrlInvalid) }
-                        } else {
-                            null
-                        },
-                        label = { Text("URL OPDS") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateContentSize(
+                            animationSpec = androidx.compose.animation.core.tween(durationMillis = 220)
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { useCustomCatalog = !useCustomCatalog }
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = strings.customOpdsToggle,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (useCustomCatalog) strings.customOpdsUrl else strings.opdsMirrorSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = useCustomCatalog,
+                            onCheckedChange = { useCustomCatalog = it }
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = useCustomCatalog,
+                        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)) +
+                            androidx.compose.animation.expandVertically(
+                                animationSpec = androidx.compose.animation.core.tween(220),
+                                expandFrom = Alignment.Top
+                            ),
+                        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
+                            androidx.compose.animation.shrinkVertically(
+                                animationSpec = androidx.compose.animation.core.tween(180),
+                                shrinkTowards = Alignment.Top
+                            )
+                    ) {
+                        OutlinedTextField(
+                            value = mirrorInput,
+                            onValueChange = { mirrorInput = it },
+                            singleLine = true,
+                            placeholder = { Text("https://example.com/opds") },
+                            isError = mirrorInput.isNotBlank() && !OpdsUrl.isValid(mirrorInput),
+                            supportingText = if (mirrorInput.isNotBlank() && !OpdsUrl.isValid(mirrorInput)) {
+                                { Text(strings.opdsUrlInvalid) }
+                            } else {
+                                null
+                            },
+                            label = { Text("URL OPDS") },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     enabled = isUrlValid,
                     onClick = {
-                        viewModel.setBaseUrl(mirrorInput)
+                        if (useCustomCatalog) {
+                            viewModel.setBaseUrl(mirrorInput)
+                        } else {
+                            viewModel.resetBaseUrl()
+                        }
                         showMirrorDialog = false
                     }
                 ) {
@@ -221,13 +288,8 @@ fun OpdsScreen(
                 }
             },
             dismissButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.resetBaseUrl()
-                        showMirrorDialog = false
-                    }
-                ) {
-                    Text(strings.reset)
+                TextButton(onClick = { showMirrorDialog = false }) {
+                    Text(strings.cancel)
                 }
             }
         )
@@ -238,7 +300,7 @@ fun OpdsScreen(
         OpdsBookDetailsBottomSheet(
             book = book,
             downloadProgress = activeDownloads[book.id],
-            downloadedBook = downloadedBooks[book.id],
+            downloadedBooks = downloadedBooks[book.id].orEmpty(),
             onDismiss = { viewModel.selectBookForDetails(null) },
             onCoverClick = { inspectingCoverBook = book },
             onDownload = { format ->
@@ -294,14 +356,12 @@ fun OpdsScreen(
                     }
                 },
                 actions = {
-                    if (customOpdsEnabled) {
-                        IconButton(onClick = { showMirrorDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Dns,
-                                contentDescription = strings.opdsMirrorTitle,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        }
+                    IconButton(onClick = { showMirrorDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Dns,
+                            contentDescription = strings.opdsMirrorTitle,
+                            tint = if (customOpdsEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -341,15 +401,27 @@ fun OpdsScreen(
                 },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = {
-                            focusManager.clearFocus()
-                            viewModel.clearSearchAndReturnHome()
-                        }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Clear,
-                                contentDescription = strings.clear,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                focusManager.clearFocus()
+                                viewModel.clearSearchAndReturnHome()
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Clear,
+                                    contentDescription = strings.clear,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = {
+                                focusManager.clearFocus()
+                                viewModel.search()
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = strings.search,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 },
@@ -669,13 +741,11 @@ fun OpdsScreen(
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            // Material 3 Expressive Circular Progress Indicator
-                            CircularProgressIndicator(
+                            // Material 3 Expressive Loading Indicator
+                            @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                            LoadingIndicator(
                                 modifier = Modifier.size(48.dp),
-                                strokeWidth = 4.dp,
-                                strokeCap = StrokeCap.Round,
-                                color = MaterialTheme.colorScheme.primary,
-                                trackColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                                color = MaterialTheme.colorScheme.primary
                             )
                             Spacer(modifier = Modifier.height(18.dp))
                             Text(
@@ -736,11 +806,23 @@ fun OpdsScreen(
                         } else {
                             val res = state.searchResult
                             val isAllSearch = res != null && searchScope == OpdsSearchType.ALL
+                            val isLoadingMore by viewModel.isLoadingMore.collectAsState()
                             val sortedSearchResultBooks = remember(res?.books, sortOption) {
-                                if (res != null) viewModel.getSortedBooks(res.books, sortOption) else emptyList()
+                                if (res != null) viewModel.getSortedBooks(res.books, sortOption, preserveDefaultOrder = true) else emptyList()
                             }
-                            val sortedStateBooks = remember(state.books, sortOption) {
-                                viewModel.getSortedBooks(state.books, sortOption)
+                            val isFlibustaStructuredList = remember(state.books) {
+                                state.books.any { it.id.startsWith("flibusta_") }
+                            }
+                            var seriesExpanded by remember(res?.query) { mutableStateOf(false) }
+                            var seriesCollapsed by remember(res?.query) { mutableStateOf(false) }
+                            var authorsExpanded by remember(res?.query) { mutableStateOf(false) }
+                            var authorsCollapsed by remember(res?.query) { mutableStateOf(false) }
+                            val sortedStateBooks = remember(state.books, sortOption, res, isFlibustaStructuredList) {
+                                viewModel.getSortedBooks(
+                                    state.books,
+                                    sortOption,
+                                    preserveDefaultOrder = res != null || isFlibustaStructuredList
+                                )
                             }
 
                             LazyColumn(
@@ -763,79 +845,133 @@ fun OpdsScreen(
                                 }
 
                                 if (isAllSearch && res != null) {
-                                    // 1. Found Series Section
+                                    // 1. Found Series Section (collapsible + top 3 preview by default)
                                     if (res.series.isNotEmpty()) {
                                         item(key = "header_found_series") {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(top = 8.dp, bottom = 4.dp),
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable { seriesCollapsed = !seriesCollapsed }
+                                                    .padding(vertical = 6.dp, horizontal = 4.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.AutoStories,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Text(
+                                                        text = strings.foundSeriesCount(res.series.size),
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
                                                 Icon(
-                                                    imageVector = Icons.Rounded.AutoStories,
+                                                    imageVector = if (seriesCollapsed) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
                                                     contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Text(
-                                                    text = strings.foundSeriesCount(res.series.size),
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary
+                                                    tint = MaterialTheme.colorScheme.primary
                                                 )
                                             }
                                         }
 
-                                        items(res.series, key = { "series_${it.id}_${it.title}" }) { seriesItem ->
-                                            OpdsCategoryItemCard(
-                                                item = seriesItem,
-                                                isSeries = true,
-                                                onClick = {
-                                                    if (seriesItem.categoryPath != null) {
-                                                        viewModel.loadCategory(seriesItem.categoryPath, seriesItem.title)
+                                        if (!seriesCollapsed) {
+                                            val visibleSeries = if (seriesExpanded || res.series.size <= 3) res.series else res.series.take(3)
+                                            items(visibleSeries, key = { "series_${it.id}_${it.title}" }) { seriesItem ->
+                                                OpdsCategoryItemCard(
+                                                    item = seriesItem,
+                                                    isSeries = true,
+                                                    onClick = {
+                                                        if (seriesItem.categoryPath != null) {
+                                                            viewModel.loadCategory(seriesItem.categoryPath, seriesItem.title)
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                            if (res.series.size > 3) {
+                                                item(key = "toggle_all_series") {
+                                                    TextButton(
+                                                        onClick = { seriesExpanded = !seriesExpanded },
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Text(
+                                                            text = if (seriesExpanded) "Свернуть серии" else "Показать все серии (${res.series.size})"
+                                                        )
                                                     }
                                                 }
-                                            )
+                                            }
                                         }
                                     }
 
-                                    // 2. Found Authors Section
+                                    // 2. Found Authors Section (collapsible + top 3 preview by default)
                                     if (res.authors.isNotEmpty()) {
                                         item(key = "header_found_authors") {
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .padding(top = 12.dp, bottom = 4.dp),
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable { authorsCollapsed = !authorsCollapsed }
+                                                    .padding(vertical = 6.dp, horizontal = 4.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                horizontalArrangement = Arrangement.SpaceBetween
                                             ) {
+                                                Row(
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Person,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp)
+                                                    )
+                                                    Text(
+                                                        text = strings.foundAuthorsCount(res.authors.size),
+                                                        style = MaterialTheme.typography.titleMedium,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
                                                 Icon(
-                                                    imageVector = Icons.Rounded.Person,
+                                                    imageVector = if (authorsCollapsed) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
                                                     contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp)
-                                                )
-                                                Text(
-                                                    text = strings.foundAuthorsCount(res.authors.size),
-                                                    style = MaterialTheme.typography.titleMedium,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = MaterialTheme.colorScheme.primary
+                                                    tint = MaterialTheme.colorScheme.primary
                                                 )
                                             }
                                         }
 
-                                        items(res.authors, key = { "author_${it.id}_${it.title}" }) { authorItem ->
-                                            OpdsCategoryItemCard(
-                                                item = authorItem,
-                                                isSeries = false,
-                                                onClick = {
-                                                    if (authorItem.categoryPath != null) {
-                                                        viewModel.loadCategory(authorItem.categoryPath, authorItem.title)
+                                        if (!authorsCollapsed) {
+                                            val visibleAuthors = if (authorsExpanded || res.authors.size <= 3) res.authors else res.authors.take(3)
+                                            items(visibleAuthors, key = { "author_${it.id}_${it.title}" }) { authorItem ->
+                                                OpdsCategoryItemCard(
+                                                    item = authorItem,
+                                                    isSeries = false,
+                                                    onClick = {
+                                                        if (authorItem.categoryPath != null) {
+                                                            viewModel.loadCategory(authorItem.categoryPath, authorItem.title)
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                            if (res.authors.size > 3) {
+                                                item(key = "toggle_all_authors") {
+                                                    TextButton(
+                                                        onClick = { authorsExpanded = !authorsExpanded },
+                                                        modifier = Modifier.fillMaxWidth()
+                                                    ) {
+                                                        Text(
+                                                            text = if (authorsExpanded) "Свернуть авторов" else "Показать всех авторов (${res.authors.size})"
+                                                        )
                                                     }
                                                 }
-                                            )
+                                            }
                                         }
                                     }
 
@@ -866,27 +1002,30 @@ fun OpdsScreen(
 
                                         itemsIndexed(sortedSearchResultBooks, key = { index, book -> "${book.id}_${book.title}_$index" }) { index, book ->
                                             val progress = activeDownloads[book.id]
-                                            val downloaded = downloadedBooks[book.id]
+                                            val downloaded = downloadedBooks[book.id]?.firstOrNull()
 
                                             OpdsBookCard(
                                                 book = book,
                                                 downloadProgress = progress,
                                                 downloadedBook = downloaded,
-                                                onClick = {
-                                                    if (book.isCategory && book.categoryPath != null) {
-                                                        viewModel.loadCategory(book.categoryPath, book.title)
+                                                onClick = { enrichedBook ->
+                                                    if (enrichedBook.isCategory && enrichedBook.categoryPath != null) {
+                                                        viewModel.loadCategory(enrichedBook.categoryPath, enrichedBook.title)
                                                     } else {
-                                                        viewModel.selectBookForDetails(book)
+                                                        viewModel.selectBookForDetails(enrichedBook)
                                                     }
                                                 },
-                                                onCoverClick = {
-                                                    inspectingCoverBook = book
+                                                onCoverClick = { enrichedBook ->
+                                                    inspectingCoverBook = enrichedBook
                                                 },
                                                 onDownloadFb2 = {
-                                                    viewModel.downloadBook(context, book, BookFormat.FB2)
+                                                    viewModel.downloadBook(context, book, book.recommendedFormat ?: BookFormat.FB2)
                                                 },
                                                 onOpenBook = { b ->
                                                     onOpenBook(b)
+                                                },
+                                                onCancelDownload = {
+                                                    viewModel.cancelDownload(book.id)
                                                 }
                                             )
                                         }
@@ -894,7 +1033,7 @@ fun OpdsScreen(
                                 } else {
                                     itemsIndexed(sortedStateBooks, key = { index, book -> "${book.id}_${book.title}_$index" }) { index, book ->
                                         val progress = activeDownloads[book.id]
-                                        val downloaded = downloadedBooks[book.id]
+                                        val downloaded = downloadedBooks[book.id]?.firstOrNull()
 
                                         if (book.isSeries || book.isAuthorCategory) {
                                             OpdsCategoryItemCard(
@@ -911,23 +1050,50 @@ fun OpdsScreen(
                                                 book = book,
                                                 downloadProgress = progress,
                                                 downloadedBook = downloaded,
-                                                onClick = {
-                                                    if (book.isCategory && book.categoryPath != null) {
-                                                        viewModel.loadCategory(book.categoryPath, book.title)
+                                                onClick = { enrichedBook ->
+                                                    if (enrichedBook.isCategory && enrichedBook.categoryPath != null) {
+                                                        viewModel.loadCategory(enrichedBook.categoryPath, enrichedBook.title)
                                                     } else {
-                                                        viewModel.selectBookForDetails(book)
+                                                        viewModel.selectBookForDetails(enrichedBook)
                                                     }
                                                 },
-                                                onCoverClick = {
-                                                    inspectingCoverBook = book
+                                                onCoverClick = { enrichedBook ->
+                                                    inspectingCoverBook = enrichedBook
                                                 },
                                                 onDownloadFb2 = {
-                                                    viewModel.downloadBook(context, book, BookFormat.FB2)
+                                                    viewModel.downloadBook(context, book, book.recommendedFormat ?: BookFormat.FB2)
                                                 },
                                                 onOpenBook = { b ->
                                                     onOpenBook(b)
+                                                },
+                                                onCancelDownload = {
+                                                    viewModel.cancelDownload(book.id)
                                                 }
                                             )
+                                        }
+                                    }
+                                }
+
+                                if (res?.nextPageUrl != null) {
+                                    item(key = "load_more_search_results") {
+                                        OutlinedButton(
+                                            onClick = { viewModel.loadMoreSearchResults() },
+                                            enabled = !isLoadingMore,
+                                            shape = RoundedCornerShape(14.dp),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(vertical = 8.dp)
+                                        ) {
+                                            if (isLoadingMore) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(16.dp),
+                                                    strokeWidth = 2.dp
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("Загружаем ещё…")
+                                            } else {
+                                                Text("Загрузить ещё результаты")
+                                            }
                                         }
                                     }
                                 }
@@ -958,18 +1124,39 @@ fun OpdsBookCard(
     book: OpdsBook,
     downloadProgress: Int?,
     downloadedBook: Book?,
-    onClick: () -> Unit,
-    onCoverClick: () -> Unit = {},
+    onClick: (OpdsBook) -> Unit,
+    onCoverClick: (OpdsBook) -> Unit = {},
     onDownloadFb2: () -> Unit,
     onOpenBook: (Book) -> Unit,
     onCancelDownload: (() -> Unit)? = null
 ) {
     val strings = LocalAppStrings.current
+    var enrichedDetails by remember(book.id) {
+        mutableStateOf(
+            if (!book.isCategory && book.id.startsWith("flibusta_b_")) {
+                com.aura.reader.data.opds.FlibustaWebService.getCachedDetails(book.id)
+            } else null
+        )
+    }
+    LaunchedEffect(book.id) {
+        if (enrichedDetails == null && !book.isCategory && book.id.startsWith("flibusta_b_") &&
+            (book.coverUrl.isNullOrBlank() || book.annotation.isBlank())
+        ) {
+            val resolved = com.aura.reader.data.opds.FlibustaWebService.resolveBookDetails(book)
+            if (resolved != null) {
+                enrichedDetails = resolved
+            }
+        }
+    }
+    val displayBook = remember(book, enrichedDetails) {
+        val d = enrichedDetails
+        if (d != null) com.aura.reader.data.opds.FlibustaWebService.mergeDetails(book, d) else book
+    }
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable { onClick(displayBook) },
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
@@ -986,14 +1173,14 @@ fun OpdsBookCard(
                 modifier = Modifier
                     .size(width = 56.dp, height = 80.dp)
                     .then(
-                        if (!book.isCategory) {
-                            Modifier.clickable { onCoverClick() }
+                        if (!displayBook.isCategory) {
+                            Modifier.clickable { onCoverClick(displayBook) }
                         } else Modifier
                     ),
                 shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.surfaceVariant
             ) {
-                if (book.isCategory) {
+                if (displayBook.isCategory) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.AutoStories,
@@ -1002,13 +1189,13 @@ fun OpdsBookCard(
                             modifier = Modifier.size(28.dp)
                         )
                     }
-                } else if (!book.coverUrl.isNullOrBlank()) {
+                } else if (!displayBook.coverUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(LocalContext.current)
-                            .data(book.coverUrl)
+                            .data(displayBook.coverUrl)
                             .crossfade(true)
                             .build(),
-                        contentDescription = book.title,
+                        contentDescription = displayBook.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -1031,7 +1218,7 @@ fun OpdsBookCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = book.title,
+                    text = displayBook.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 2,
@@ -1039,10 +1226,10 @@ fun OpdsBookCard(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                if (book.author.isNotBlank()) {
+                if (displayBook.author.isNotBlank()) {
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = book.author,
+                        text = displayBook.author,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
@@ -1050,10 +1237,10 @@ fun OpdsBookCard(
                     )
                 }
 
-                if (book.annotation.isNotBlank()) {
+                if (displayBook.annotation.isNotBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = book.annotation,
+                        text = displayBook.annotation,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
@@ -1093,54 +1280,49 @@ fun OpdsBookCard(
                             }
                         }
                     }
-                } else if (!book.isCategory) {
+                } else if (!displayBook.isCategory) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        if (book.fb2Url != null) {
+                        val recFormat = displayBook.recommendedFormat
+                        val formatBadges = listOfNotNull(
+                            displayBook.fb2Url?.let { BookFormat.FB2 to "FB2" },
+                            displayBook.epubUrl?.let { BookFormat.EPUB to "EPUB" },
+                            displayBook.mobiUrl?.let { BookFormat.MOBI to "MOBI" },
+                            displayBook.pdfUrl?.let { BookFormat.PDF to "PDF" }
+                        )
+                        formatBadges.forEach { (fmt, label) ->
+                            val isRec = recFormat == fmt
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                                color = if (isRec) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                                else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
                             ) {
                                 Text(
-                                    text = "FB2",
+                                    text = if (isRec) "$label ★" else label,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    color = if (isRec) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
-                        if (book.epubUrl != null) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)
-                            ) {
-                                Text(
-                                    text = "EPUB",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        if (book.downloadSize != null) {
+                        if (displayBook.downloadSize != null) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
-                                    text = book.downloadSize,
+                                    text = displayBook.downloadSize,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
-                        if (book.downloadsCount > 0) {
+                        if (displayBook.downloadsCount > 0) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f)
@@ -1157,7 +1339,7 @@ fun OpdsBookCard(
                                     )
                                     Spacer(modifier = Modifier.width(3.dp))
                                     Text(
-                                        text = "${book.downloadsCount}",
+                                        text = "${displayBook.downloadsCount}",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onTertiaryContainer
@@ -1165,26 +1347,26 @@ fun OpdsBookCard(
                                 }
                             }
                         }
-                        if (!book.year.isNullOrBlank()) {
+                        if (!displayBook.year.isNullOrBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
-                                    text = strings.yearLabel(book.year),
+                                    text = strings.yearLabel(displayBook.year),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
                         }
-                        if (!book.language.isNullOrBlank()) {
+                        if (!displayBook.language.isNullOrBlank()) {
                             Surface(
                                 shape = RoundedCornerShape(6.dp),
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                             ) {
                                 Text(
-                                    text = book.language,
+                                    text = displayBook.language,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1339,21 +1521,24 @@ fun OpdsErrorView(
 fun OpdsBookDetailsBottomSheet(
     book: OpdsBook,
     downloadProgress: Int?,
-    downloadedBook: Book?,
+    downloadedBooks: List<Book>,
     onDismiss: () -> Unit,
     onCoverClick: () -> Unit = {},
     onDownload: (BookFormat) -> Unit,
     onOpenBook: (Book) -> Unit,
     onCancelDownload: (() -> Unit)? = null
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val strings = LocalAppStrings.current
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surface,
-        tonalElevation = 8.dp
+        tonalElevation = 8.dp,
+        modifier = Modifier
+            .sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             modifier = Modifier
@@ -1556,19 +1741,6 @@ fun OpdsBookDetailsBottomSheet(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-            } else if (downloadedBook != null) {
-                Button(
-                    onClick = { onOpenBook(downloadedBook) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Icon(Icons.AutoMirrored.Rounded.MenuBook, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.openBookAction, fontWeight = FontWeight.Bold)
-                }
             } else {
                 Column(
                     modifier = Modifier
@@ -1576,66 +1748,101 @@ fun OpdsBookDetailsBottomSheet(
                         .padding(vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        if (book.fb2Url != null) {
-                            Button(
-                                onClick = { onDownload(BookFormat.FB2) },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
+                    val distinctDownloaded = downloadedBooks.distinctBy { it.format }
+                    if (distinctDownloaded.isNotEmpty()) {
+                        distinctDownloaded.chunked(2).forEach { rowBooks ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(strings.downloadFb2)
-                            }
-                        }
-                        if (book.epubUrl != null) {
-                            OutlinedButton(
-                                onClick = { onDownload(BookFormat.EPUB) },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                            ) {
-                                Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(strings.downloadEpub)
+                                rowBooks.forEach { downloadedItem ->
+                                    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                                    Button(
+                                        onClick = { onOpenBook(downloadedItem) },
+                                        shapes = ButtonDefaults.shapes(),
+                                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                                        contentPadding = PaddingValues(horizontal = 12.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(48.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.AutoMirrored.Rounded.MenuBook,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Читать в ${downloadedItem.format.name}",
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
-                    if (book.mobiUrl != null || book.pdfUrl != null) {
+
+                    val downloadedFormats = distinctDownloaded.map { it.format }.toSet()
+                    val recFormat = book.recommendedFormat
+                    val availableDownloads = buildList {
+                        if (book.fb2Url != null && BookFormat.FB2 !in downloadedFormats) {
+                            add(Triple(BookFormat.FB2, strings.downloadFb2, recFormat == BookFormat.FB2))
+                        }
+                        if (book.epubUrl != null && BookFormat.EPUB !in downloadedFormats) {
+                            add(Triple(BookFormat.EPUB, strings.downloadEpub, recFormat == BookFormat.EPUB))
+                        }
+                        if (book.mobiUrl != null && BookFormat.MOBI !in downloadedFormats) {
+                            add(Triple(BookFormat.MOBI, strings.opdsDownloadMobi, recFormat == BookFormat.MOBI))
+                        }
+                        if (book.pdfUrl != null && BookFormat.PDF !in downloadedFormats) {
+                            add(Triple(BookFormat.PDF, strings.opdsDownloadPdf, recFormat == BookFormat.PDF))
+                        }
+                    }
+
+                    availableDownloads.chunked(2).forEach { rowItems ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            if (book.mobiUrl != null) {
-                                OutlinedButton(
-                                    onClick = { onDownload(BookFormat.MOBI) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(strings.opdsDownloadMobi)
-                                }
-                            }
-                            if (book.pdfUrl != null) {
-                                OutlinedButton(
-                                    onClick = { onDownload(BookFormat.PDF) },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(48.dp)
-                                ) {
-                                    Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(strings.opdsDownloadPdf)
+                            rowItems.forEach { (format, label, isRec) ->
+                                if (isRec) {
+                                    @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                                    Button(
+                                        onClick = { onDownload(format) },
+                                        shapes = ButtonDefaults.shapes(),
+                                        contentPadding = PaddingValues(horizontal = 10.dp),
+                                        modifier = Modifier.weight(1f).height(48.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = label,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    }
+                                } else {
+                                    OutlinedButton(
+                                        onClick = { onDownload(format) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        contentPadding = PaddingValues(horizontal = 10.dp),
+                                        modifier = Modifier.weight(1f).height(48.dp)
+                                    ) {
+                                        Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = label,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -1723,28 +1930,32 @@ fun OpdsHomeView(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OpdsHomeCategoryCard(
-                    emoji = "🔥",
+                    icon = Icons.Rounded.LocalFireDepartment,
+                    iconTint = Color(0xFFFF6D00),
                     title = strings.catNew,
                     subtitle = strings.catNewSubtitle,
                     onClick = { onSelectCategory("/opds/new", strings.catNew) }
                 )
 
                 OpdsHomeCategoryCard(
-                    emoji = "⭐",
+                    icon = Icons.Rounded.Star,
+                    iconTint = Color(0xFFF5A623),
                     title = strings.catPopular,
                     subtitle = strings.catPopularSubtitle,
                     onClick = { onSelectCategory("/opds/pop", strings.catPopular) }
                 )
 
                 OpdsHomeCategoryCard(
-                    emoji = "👤",
+                    icon = Icons.Rounded.Person,
+                    iconTint = Color(0xFF5C6BC0),
                     title = strings.catAuthors,
                     subtitle = strings.catAuthorsSubtitle,
                     onClick = { onSelectCategory("/opds/authorsindex", strings.catAuthors) }
                 )
 
                 OpdsHomeCategoryCard(
-                    emoji = "🏷️",
+                    icon = Icons.Rounded.LocalOffer,
+                    iconTint = Color(0xFF26A69A),
                     title = strings.catGenres,
                     subtitle = strings.catGenresSubtitle,
                     onClick = { onSelectCategory("/opds/genres", strings.catGenres) }
@@ -1757,7 +1968,8 @@ fun OpdsHomeView(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 OpdsHomeCategoryCard(
-                    emoji = "📚",
+                    icon = Icons.AutoMirrored.Rounded.MenuBook,
+                    iconTint = MaterialTheme.colorScheme.primary,
                     title = strings.customOpdsOpenRoot,
                     subtitle = baseUrl,
                     onClick = onOpenRootCatalog
@@ -1771,7 +1983,8 @@ fun OpdsHomeView(
 
 @Composable
 fun OpdsHomeCategoryCard(
-    emoji: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconTint: Color = MaterialTheme.colorScheme.primary,
     title: String,
     subtitle: String,
     onClick: () -> Unit
@@ -1791,11 +2004,21 @@ fun OpdsHomeCategoryCard(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = emoji,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(end = 14.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .padding(end = 14.dp)
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(iconTint.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(

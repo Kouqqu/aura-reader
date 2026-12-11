@@ -1,4 +1,7 @@
 package com.aura.reader.ui.screens.library
+import com.aura.reader.ui.components.sheetTopClearance
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -18,12 +21,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
@@ -74,11 +80,12 @@ fun ReadingStatsBottomSheet(
     statsData: ReadingStatsData,
     onDismiss: () -> Unit,
     onResetStats: () -> Unit = {},
+    onToggleStreakFreeze: (() -> Unit)? = null,
     isLiquidGlass: Boolean = false,
     isDark: Boolean = isSystemInDarkTheme()
 ) {
     val strings = LocalAppStrings.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val isAmoled = isDark && MaterialTheme.colorScheme.background == Color.Black
 
     val sheetBgColor = if (isLiquidGlass) {
@@ -116,7 +123,8 @@ fun ReadingStatsBottomSheet(
         containerColor = sheetBgColor,
         scrimColor = Color.Black.copy(alpha = 0.65f),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        modifier = Modifier
+        modifier = Modifier.sheetTopClearance(),
+        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             modifier = Modifier
@@ -151,7 +159,34 @@ fun ReadingStatsBottomSheet(
             // Streak Card
             StreakBanner(statsData = statsData, strings = strings, isGlass = isLiquidGlass, isDark = isDark)
 
-            Spacer(modifier = Modifier.height(16.dp))
+            if (onToggleStreakFreeze != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                val isFrozen = statsData.isTodayFrozen
+                FilledTonalButton(
+                    onClick = onToggleStreakFreeze,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = if (isFrozen) Color(0xFF29B6F6).copy(alpha = if (isDark) 0.25f else 0.18f)
+                        else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                        contentColor = if (isFrozen) Color(0xFF0288D1) else MaterialTheme.colorScheme.onSecondaryContainer
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AcUnit,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = if (isFrozen) "Заморозка серии активна на сегодня (отменить)" else "Заморозить серию на сегодня",
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
 
             // 3 Quick Stat Cards
             Row(
@@ -178,6 +213,39 @@ fun ReadingStatsBottomSheet(
                     title = strings.readingTimeAvgCard,
                     value = strings.minutesRead(statsData.dailyAverageMinutes),
                     icon = Icons.Rounded.BarChart,
+                    isGlass = isLiquidGlass,
+                    isDark = isDark,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 3 Extended Metrics Cards (Active Days, Longest Streak, Best Day)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                StatCard(
+                    title = "Активных дней",
+                    value = "${statsData.activeDaysCount}",
+                    icon = Icons.Rounded.CalendarMonth,
+                    isGlass = isLiquidGlass,
+                    isDark = isDark,
+                    modifier = Modifier.weight(1f)
+                )
+                StatCard(
+                    title = "Лучшая серия",
+                    value = "${statsData.longestStreakDays} дн.",
+                    icon = Icons.Rounded.Whatshot,
+                    isGlass = isLiquidGlass,
+                    isDark = isDark,
+                    modifier = Modifier.weight(1f)
+                )
+                StatCard(
+                    title = "Рекорд дня",
+                    value = strings.minutesRead(statsData.bestDayMinutes),
+                    icon = Icons.Rounded.EmojiEvents,
                     isGlass = isLiquidGlass,
                     isDark = isDark,
                     modifier = Modifier.weight(1f)
@@ -225,6 +293,97 @@ fun ReadingStatsBottomSheet(
                 )
             }
 
+            // 4-Week Daily Bar Chart
+            if (statsData.last28Days.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(14.dp))
+                val monthChartContent: @Composable () -> Unit = {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Text(
+                            text = "Последние 4 недели",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        FourWeekActivityChart(
+                            days = statsData.last28Days,
+                            frozenDates = statsData.frozenDates,
+                            isDark = isDark
+                        )
+                    }
+                }
+                if (isLiquidGlass) {
+                    LiquidGlassSurface(
+                        shape = RoundedCornerShape(20.dp),
+                        isDark = isDark,
+                        shadowElevation = 0.dp,
+                        tintColor = null,
+                        modifier = Modifier.fillMaxWidth(),
+                        content = monthChartContent
+                    )
+                } else {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        content = { monthChartContent() }
+                    )
+                }
+            }
+
+            // 12-Week Activity Heatmap
+            if (statsData.heatmap84Days.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(14.dp))
+                val heatmapContent: @Composable () -> Unit = {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Тепловая карта (12 недель)",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${statsData.heatmap84Days.count { it.minutes > 0 }} / 84 дн.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        ReadingHeatmapGrid(
+                            days = statsData.heatmap84Days,
+                            frozenDates = statsData.frozenDates,
+                            isDark = isDark
+                        )
+                    }
+                }
+                if (isLiquidGlass) {
+                    LiquidGlassSurface(
+                        shape = RoundedCornerShape(20.dp),
+                        isDark = isDark,
+                        shadowElevation = 0.dp,
+                        tintColor = null,
+                        modifier = Modifier.fillMaxWidth(),
+                        content = heatmapContent
+                    )
+                } else {
+                    Card(
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                        content = { heatmapContent() }
+                    )
+                }
+            }
+
             Spacer(modifier = Modifier.height(14.dp))
 
             var showConfirmReset by remember { mutableStateOf(false) }
@@ -267,22 +426,6 @@ fun ReadingStatsBottomSheet(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(strings.resetStatsTitle)
-            }
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Button(
-                onClick = onDismiss,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                Text(strings.close, fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -391,7 +534,7 @@ private fun StatCard(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1
@@ -407,25 +550,16 @@ private fun StatCard(
         }
     }
 
-    if (isGlass) {
-        LiquidGlassSurface(
-            shape = RoundedCornerShape(16.dp),
-            isDark = isDark,
-            shadowElevation = 0.dp,
-            tintColor = null,
-            modifier = modifier,
-            content = cardContent
-        )
-    } else {
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
-            ),
-            modifier = modifier,
-            content = { cardContent() }
-        )
-    }
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (isGlass) {
+            if (isDark) Color.White.copy(alpha = 0.045f) else Color.Black.copy(alpha = 0.035f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        modifier = modifier,
+        content = cardContent
+    )
 }
 
 @Composable
@@ -569,3 +703,153 @@ private fun TextStyleCustom(fontSize: androidx.compose.ui.unit.TextUnit) = andro
     fontSize = fontSize,
     textAlign = TextAlign.Center
 )
+
+@Composable
+private fun FourWeekActivityChart(
+    days: List<DayReadingStat>,
+    frozenDates: Set<String>,
+    isDark: Boolean
+) {
+    val maxMins = (days.maxOfOrNull { it.minutes } ?: 1).coerceAtLeast(10)
+    val primary = MaterialTheme.colorScheme.primary
+    val emptyColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.08f else 0.07f)
+    val freezeColor = Color(0xFF29B6F6)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(84.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            days.forEach { day ->
+                val isFrozen = day.dateStr in frozenDates
+                val frac = (day.minutes.toFloat() / maxMins.toFloat()).coerceIn(0f, 1f)
+                val barColor = when {
+                    day.minutes > 0 -> primary.copy(alpha = if (day.isToday) 1f else 0.78f)
+                    isFrozen -> freezeColor.copy(alpha = 0.7f)
+                    else -> emptyColor
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(if (day.minutes > 0) frac.coerceAtLeast(0.10f) else if (isFrozen) 0.22f else 0.06f)
+                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                        .background(barColor)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = days.firstOrNull()?.dateStr?.takeLast(5) ?: "",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Пик: $maxMins мин",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = "Сегодня",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+    }
+}
+
+@Composable
+private fun ReadingHeatmapGrid(
+    days: List<DayReadingStat>,
+    frozenDates: Set<String>,
+    isDark: Boolean
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val emptyColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (isDark) 0.08f else 0.07f)
+    val freezeColor = Color(0xFF29B6F6)
+    val weeks = remember(days) { days.chunked(7) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            weeks.forEach { week ->
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    week.forEach { day ->
+                        val isFrozen = day.dateStr in frozenDates
+                        val cellColor = when {
+                            day.minutes >= 60 -> primary
+                            day.minutes >= 30 -> primary.copy(alpha = 0.72f)
+                            day.minutes >= 10 -> primary.copy(alpha = 0.44f)
+                            day.minutes > 0 -> primary.copy(alpha = 0.24f)
+                            isFrozen -> freezeColor.copy(alpha = 0.65f)
+                            else -> emptyColor
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(16.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(cellColor)
+                                .then(
+                                    if (day.isToday) {
+                                        Modifier.border(
+                                            1.2.dp,
+                                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                            RoundedCornerShape(4.dp)
+                                        )
+                                    } else Modifier
+                                )
+                        )
+                    }
+                }
+            }
+        }
+
+        // Intensity legend
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Меньше",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            listOf(
+                emptyColor,
+                primary.copy(alpha = 0.24f),
+                primary.copy(alpha = 0.44f),
+                primary.copy(alpha = 0.72f),
+                primary
+            ).forEach { c ->
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(RoundedCornerShape(2.5.dp))
+                        .background(c)
+                )
+                Spacer(modifier = Modifier.width(3.dp))
+            }
+            Spacer(modifier = Modifier.width(3.dp))
+            Text(
+                text = "Больше",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

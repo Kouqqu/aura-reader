@@ -8,13 +8,15 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.SlowMotionVideo
 import androidx.compose.material.icons.rounded.PauseCircle
 import com.aura.reader.ui.components.PixelFullScreenBurst
 import com.aura.reader.ui.components.triggerThemeHaptic
 import androidx.compose.foundation.BorderStroke
 import com.aura.reader.data.model.ReaderThemeMode
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -245,11 +247,13 @@ fun ReaderScreen(
     val searchResults by viewModel.searchResults.collectAsState()
     val currentSearchIndex by viewModel.currentSearchIndex.collectAsState()
     val targetScrollOffset by viewModel.targetScrollOffset.collectAsState()
+    val targetTextOffset by viewModel.targetTextOffset.collectAsState()
 
     // Bookmarks and Quotes
     val bookmarks by viewModel.bookmarks.collectAsState()
     val quotes by viewModel.quotes.collectAsState()
     val savedWords by viewModel.savedWords.collectAsState()
+    val navReturnStack by viewModel.navReturnStack.collectAsState()
     val navReturnPoint by viewModel.navReturnPoint.collectAsState()
     val userWpm by viewModel.userAverageWpm.collectAsState()
     val ttsState by com.aura.reader.service.BookTtsService.ttsState.collectAsState()
@@ -271,6 +275,7 @@ fun ReaderScreen(
     }
 
     val nextBookInSeries by viewModel.nextBookInSeries.collectAsState()
+    val openError by viewModel.openError.collectAsState()
     var showNextInSeriesDialog by remember { mutableStateOf(false) }
     var showControls by remember { mutableStateOf(true) }
     var showBookInfoDialog by remember { mutableStateOf(false) }
@@ -279,6 +284,8 @@ fun ReaderScreen(
     val isTtsHighlightActive = ttsState.isServiceRunning && !showTtsSheet && ttsState.isPlaying
     var showChaptersSheet by remember { mutableStateOf(false) }
     var showBookmarksQuotesSheet by remember { mutableStateOf(false) }
+    var showCharactersSheet by remember { mutableStateOf(false) }
+    val bookCharacters by viewModel.bookCharacters.collectAsState()
     var showReaderMenu by remember { mutableStateOf(false) }
     var showAmbientSoundSheet by remember { mutableStateOf(false) }
     val currentAmbientSound by AmbientSoundPlayer.currentSound.collectAsState()
@@ -299,6 +306,15 @@ fun ReaderScreen(
     }
     val view = LocalView.current
     val window = remember(view) { (view.context as? Activity)?.window }
+
+    DisposableEffect(view, window) {
+        view.keepScreenOn = true
+        window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            view.keepScreenOn = false
+            window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
 
     DisposableEffect(showControls, isThemeDark, window) {
         if (window != null) {
@@ -607,6 +623,7 @@ fun ReaderScreen(
                                     selectionResetKey = selectionResetKey,
                                     onPageTurn = { words -> viewModel.onPageOrSectionTurn(words) },
                                     targetBlockIndex = targetScrollOffset,
+                                    targetTextOffset = targetTextOffset,
                                     targetPage = requestPagingPage,
                                     onConsumeTargetBlock = { viewModel.consumeTargetScrollOffset() },
                                     onConsumeTargetPage = { requestPagingPage = null },
@@ -843,6 +860,8 @@ fun ReaderScreen(
                                         isTtsHighlightActive = isTtsHighlightActive,
                                         isAutoScrolling = isAutoScrolling && !settings.pagingMode,
                                         autoScrollSpeedMultiplier = autoScrollSpeedMultiplier,
+                                        overallProgress = book?.progressPercent,
+                                        userWpm = userWpm,
                                         onSelectionTextChange = { text ->
                                             if (text.isNotEmpty()) selectedReaderText = text
                                         }
@@ -877,10 +896,10 @@ fun ReaderScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(36.dp),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    strokeWidth = 3.dp
+                                @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                                LoadingIndicator(
+                                    modifier = Modifier.size(44.dp),
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
                                     text = strings.loadingBook,
@@ -1030,6 +1049,16 @@ fun ReaderScreen(
                                 }
                             )
                             LiquidGlassMenuItem(
+                                text = "Персонажи книги",
+                                leadingIcon = {
+                                    Icon(androidx.compose.material.icons.Icons.Rounded.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                },
+                                onClick = {
+                                    showReaderMenu = false
+                                    showCharactersSheet = true
+                                }
+                            )
+                            LiquidGlassMenuItem(
                                 text = strings.fontAndTheme,
                                 leadingIcon = {
                                     Icon(Icons.Rounded.FormatSize, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -1137,8 +1166,13 @@ fun ReaderScreen(
                                 modifier = Modifier.size(18.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
+                            val returnLabel = if (navReturnStack.size > 1) {
+                                "Вернуться (${navReturnStack.size}): $returnTitle"
+                            } else {
+                                "Вернуться: $returnTitle"
+                            }
                             Text(
-                                text = "Вернуться: $returnTitle",
+                                text = returnLabel,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -1195,12 +1229,7 @@ fun ReaderScreen(
                     .padding(horizontal = 16.dp)
                     .padding(bottom = if (showControls) 185.dp else (44.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()))
             ) {
-                LiquidGlassSurface(
-                    shape = RoundedCornerShape(24.dp),
-                    isDark = isThemeDark,
-                    hazeState = readerHazeState,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                ) {
+                val autoScrollContent: @Composable () -> Unit = {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1262,12 +1291,35 @@ fun ReaderScreen(
                         }
                     }
                 }
+
+                if (isGlass && !isEInk) {
+                    LiquidGlassSurface(
+                        shape = RoundedCornerShape(24.dp),
+                        isDark = isThemeDark,
+                        hazeState = readerHazeState,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        content = autoScrollContent
+                    )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = if (isEInk) Color.White else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(
+                            width = if (isEInk) 1.dp else 0.8.dp,
+                            color = if (isEInk) Color.Black else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        ),
+                        shadowElevation = if (isEInk) 0.dp else 6.dp,
+                        modifier = Modifier.padding(vertical = 4.dp),
+                        content = autoScrollContent
+                    )
+                }
             }
 
             // Bottom Sheets
             if (showTtsSheet) {
                 TtsBottomSheet(
                     ttsState = ttsState,
+                    coverBase64 = book?.coverBase64,
                     onDismiss = { showTtsSheet = false },
                     onPlayPause = { com.aura.reader.service.BookTtsService.playPause(context) },
                     onPrev = { com.aura.reader.service.BookTtsService.prev(context) },
@@ -1305,7 +1357,16 @@ fun ReaderScreen(
                     onHapticFeedbackChange = { viewModel.setHapticFeedbackEnabled(it) },
                     onFontNameChange = { viewModel.setFontName(it) },
                     onResetReadingSpeed = { viewModel.resetReadingSpeed() },
-                    onMangaModeRtlChange = { viewModel.setMangaModeRtl(it) }
+                    onMangaModeRtlChange = { viewModel.setMangaModeRtl(it) },
+                    onParagraphSpacingChange = { viewModel.setParagraphSpacing(it) },
+                    onHorizontalMarginChange = { viewModel.setHorizontalMargin(it) },
+                    onTextAlignChange = { viewModel.setTextAlign(it) },
+                    onImportCustomFont = { uri ->
+                        viewModel.importCustomReaderFont(uri) { res ->
+                            val msg = if (res.isSuccess) "Шрифт добавлен" else "Не удалось загрузить шрифт (.ttf/.otf)"
+                            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
                 )
             }
 
@@ -1357,7 +1418,32 @@ fun ReaderScreen(
                     onDeleteQuote = { viewModel.removeQuote(it) },
                     savedWords = savedWords,
                     onDeleteSavedWord = { viewModel.removeSavedWord(it) },
-                    onWordClick = { word -> viewModel.navigateToSavedWord(word) }
+                    onWordClick = { word -> viewModel.navigateToSavedWord(word) },
+                    bookAuthor = currentBook.author,
+                    bookCoverBase64 = currentBook.coverBase64
+                )
+            }
+
+            if (showCharactersSheet && currentBook != null) {
+                CharactersBottomSheet(
+                    characters = bookCharacters,
+                    bookTitle = currentBook.title,
+                    bookAuthor = currentBook.author,
+                    bookSeries = currentBook.series,
+                    chapters = chapters,
+                    isDark = isThemeDark,
+                    onSaveCharacter = { name, role, notes, existingId ->
+                        viewModel.saveBookCharacter(name, role, notes, existingId)
+                    },
+                    onDeleteCharacter = { id ->
+                        viewModel.removeBookCharacter(id)
+                    },
+                    onSearchInBook = { name ->
+                        showControls = true
+                        isSearchActive = true
+                        viewModel.performSearch(name)
+                    },
+                    onDismiss = { showCharactersSheet = false }
                 )
             }
 

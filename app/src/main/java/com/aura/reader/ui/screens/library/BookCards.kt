@@ -222,10 +222,7 @@ fun BookCard(
         border = if (isSelected) {
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
         } else if (isGlass) {
-            BorderStroke(
-                0.5.dp,
-                if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
-            )
+            com.aura.reader.ui.components.topLightCardBorder(isDark)
         } else null
     ) {
         Column(
@@ -676,10 +673,7 @@ fun BookGridCard(
         border = if (isSelected) {
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
         } else if (isGlass) {
-            BorderStroke(
-                0.5.dp,
-                if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
-            )
+            com.aura.reader.ui.components.topLightCardBorder(isDark)
         } else null
     ) {
         Column(
