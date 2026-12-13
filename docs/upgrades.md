@@ -3,6 +3,11 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-13, release `2.4.1-beta.2` (`versionCode 265`).
+`2.4.1-beta.2` changed no dependencies:
+- Trash fix for Currently Reading card (`LibraryScreen.kt`): Updated `CurrentlyReadingHeroCard` delete and hero menu delete actions to call `viewModel.moveToTrash(heroBook.id)` with an Undo snackbar instead of bypassing Trash via `removeBook()`.
+- Softer page-flip landing haptic (`PageTurnHaptics.kt`): Reduced the final landing impulse in `performPaperFlip` (`PRIMITIVE_THUD` `0.46/0.48 → 0.32/0.34`) while keeping drag rustle, chapter turns, and book-end accents unchanged.
+
 Last updated: 2026-12-13, release `2.4.1-beta.1` (`versionCode 264`).
 `2.4.1-beta.1` changed no dependencies:
 - OPDS readers count, popularity sorting & metadata reliability (`OpdsService.kt`, `FlibustaWebService.kt`, `OpdsViewModel.kt`, `OpdsScreen.kt`): Restored native OPDS XML feeds as the primary source for Flibusta search, author, and series browsing so every book immediately returns real `downloadsCount` (restoring the readers badge and `POPULAR_DESC` popularity sorting), `coverUrl`, and full `annotation` in a single request instead of firing 50 rate-limited HTML scrapes; broadened fallback detail resolution to numeric IDs in `tag:book:*` / `/b/*` URLs; removed the confusing raw file-size chips (`1776K`, `3K`) from catalog cards, details sheets, and annotations.

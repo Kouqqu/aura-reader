@@ -1724,3 +1724,10 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
   - Broadened `FlibustaWebService.resolveBookDetails` fallback to accept `tag:book:{id}` and `/b/{id}` URLs when a feed omits a cover or description.
   - Removed raw KB size chips (`1776K`, `3K`) from `OpdsBookCard`, `OpdsBookDetailsSheet`, and parsed annotations.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.1-beta.2 (versionCode 265) — Hero Card Trash Fix & Softer Page-Flip Haptic
+- **Trash (`LibraryScreen.kt`):**
+  - Routed `CurrentlyReadingHeroCard` delete and hero menu delete through `viewModel.moveToTrash()` with Undo snackbar instead of `removeBook()`.
+- **Haptics (`PageTurnHaptics.kt`):**
+  - Softened `performPaperFlip` landing impulse (`PRIMITIVE_THUD` `0.32 / 0.34`, waveform `78 / 82`).
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

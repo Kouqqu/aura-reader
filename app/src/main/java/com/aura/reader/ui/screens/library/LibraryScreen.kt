@@ -925,7 +925,19 @@ fun LibraryScreen(
                                                     CurrentlyReadingHeroCard(
                                                         book = heroBook,
                                                         onBookClick = onBookSelected,
-                                                        onDelete = { bookToDelete = heroBook },
+                                                        onDelete = {
+                                                            viewModel.moveToTrash(heroBook.id)
+                                                            scope.launch {
+                                                                val res = snackbarHostState.showSnackbar(
+                                                                    message = strings.movedToTrashSnackbar,
+                                                                    actionLabel = strings.undo,
+                                                                    duration = SnackbarDuration.Short
+                                                                )
+                                                                if (res == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                                                    viewModel.restoreFromTrash(heroBook.id)
+                                                                }
+                                                            }
+                                                        },
                                                         onToggleFavorite = { viewModel.toggleFavorite(heroBook.id) },
                                                         onAddToCollection = { bookForCollections = heroBook },
                                                         onSetProgress = { prog -> viewModel.setBookReadingProgress(heroBook.id, prog) },
@@ -1824,14 +1836,24 @@ fun LibraryScreen(
                                 }
                                 HorizontalDivider(modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                                 LiquidGlassMenuItem(
-                                    text = strings.delete,
+                                    text = strings.moveToTrash,
                                     textColor = MaterialTheme.colorScheme.error,
                                     leadingIcon = {
                                         Icon(Icons.Rounded.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                                     },
                                     onClick = {
                                         showHeroMenu = false
-                                        bookToDelete = heroBook
+                                        viewModel.moveToTrash(heroBook.id)
+                                        scope.launch {
+                                            val res = snackbarHostState.showSnackbar(
+                                                message = strings.movedToTrashSnackbar,
+                                                actionLabel = strings.undo,
+                                                duration = SnackbarDuration.Short
+                                            )
+                                            if (res == androidx.compose.material3.SnackbarResult.ActionPerformed) {
+                                                viewModel.restoreFromTrash(heroBook.id)
+                                            }
+                                        }
                                     }
                                 )
                             }
