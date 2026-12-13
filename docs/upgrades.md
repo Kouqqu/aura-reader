@@ -3,6 +3,11 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-13, release `2.4.1` (`versionCode 266`).
+`2.4.1` stable release (promoted from `2.4.1-beta.2`, changed no dependencies since `2.4.1-beta.2`):
+- Promoted `2.4.1-beta.1` and `2.4.1-beta.2` fixes to `main`: restored native OPDS XML feeds for readers count, popularity sorting, and instant covers/annotations while removing raw KB chips; routed `CurrentlyReadingHeroCard` delete actions through Trash with Undo; softened `performPaperFlip` landing haptic.
+- Updated stable GitHub Release notes in `.github/workflows/build-apk.yml`.
+
 Last updated: 2026-12-13, release `2.4.1-beta.2` (`versionCode 265`).
 `2.4.1-beta.2` changed no dependencies:
 - Trash fix for Currently Reading card (`LibraryScreen.kt`): Updated `CurrentlyReadingHeroCard` delete and hero menu delete actions to call `viewModel.moveToTrash(heroBook.id)` with an Undo snackbar instead of bypassing Trash via `removeBook()`.

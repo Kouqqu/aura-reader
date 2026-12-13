@@ -1731,3 +1731,8 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 - **Haptics (`PageTurnHaptics.kt`):**
   - Softened `performPaperFlip` landing impulse (`PRIMITIVE_THUD` `0.32 / 0.34`, waveform `78 / 82`).
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.1 (versionCode 266) — Stable Release on `main`
+- **Release Promotion (`app/build.gradle.kts`, `.github/workflows/build-apk.yml`, `docs/upgrades.md`, `docs/verification.md`):**
+  - Merged `beta` (`2.4.1-beta.2`) into `main`, bumped `versionName` to `"2.4.1"` and `versionCode` to `266`, and updated the stable GitHub Release notes in `.github/workflows/build-apk.yml`.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
