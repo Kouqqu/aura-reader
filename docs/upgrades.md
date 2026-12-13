@@ -3,6 +3,10 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-13, release `2.4.1-beta.1` (`versionCode 264`).
+`2.4.1-beta.1` changed no dependencies:
+- OPDS readers count, popularity sorting & metadata reliability (`OpdsService.kt`, `FlibustaWebService.kt`, `OpdsViewModel.kt`, `OpdsScreen.kt`): Restored native OPDS XML feeds as the primary source for Flibusta search, author, and series browsing so every book immediately returns real `downloadsCount` (restoring the readers badge and `POPULAR_DESC` popularity sorting), `coverUrl`, and full `annotation` in a single request instead of firing 50 rate-limited HTML scrapes; broadened fallback detail resolution to numeric IDs in `tag:book:*` / `/b/*` URLs; removed the confusing raw file-size chips (`1776K`, `3K`) from catalog cards, details sheets, and annotations.
+
 Last updated: 2026-12-12, release `2.4.0` (`versionCode 263`).
 `2.4.0` stable release (promoted from `2.4.0-beta.39`, changed no dependencies since `2.4.0-beta.39`):
 - Promoted the full `2.4.0` beta cycle (`beta.1`–`beta.39`) to `main`: realistic Paper Curl mode, LRA Paper Flip haptics, frame-synced TTS word highlight & live speed, Characters directory, Quote Card sharing, EPUB/FB2 metadata writer, Global Vocabulary with flashcards, reading activity heatmap, 3-tab reader settings, improved OPDS search & Standard/Custom toggle, Material 3 Expressive + unified Liquid Glass (Mornye-style glass switches, dominant cover glow, unified bottom sheets), seasonal holiday Canvas effects, refreshed Indigo app icon + monochrome vector, complete 7-language i18n, and full repository/resource cleanup.

@@ -1717,3 +1717,10 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 - **Release Promotion (`app/build.gradle.kts`, `.github/workflows/build-apk.yml`, `docs/upgrades.md`, `docs/verification.md`):**
   - Merged `beta` (`2.4.0-beta.39`) into `main`, bumped `versionName` to `"2.4.0"` and `versionCode` to `263`, and updated the stable GitHub Release notes in `.github/workflows/build-apk.yml`.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.1-beta.1 (versionCode 264) — OPDS Readers Count, Popularity Sort, Instant Covers/Annotations & Cleanup
+- **OPDS Search & Feeds (`OpdsService.kt`, `FlibustaWebService.kt`, `OpdsViewModel.kt`, `OpdsScreen.kt`):**
+  - Switched Flibusta search, author, and series navigation back to native OPDS XML first (with Flibusta popularity hints preserved) so books arrive immediately with real `downloadsCount` (readers count), `coverUrl`, and `annotation`, fixing `POPULAR_DESC` sorting and eliminating rate-limited blank cards.
+  - Broadened `FlibustaWebService.resolveBookDetails` fallback to accept `tag:book:{id}` and `/b/{id}` URLs when a feed omits a cover or description.
+  - Removed raw KB size chips (`1776K`, `3K`) from `OpdsBookCard`, `OpdsBookDetailsSheet`, and parsed annotations.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

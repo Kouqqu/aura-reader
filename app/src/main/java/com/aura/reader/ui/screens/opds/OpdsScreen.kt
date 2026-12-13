@@ -1133,13 +1133,13 @@ fun OpdsBookCard(
     val strings = LocalAppStrings.current
     var enrichedDetails by remember(book.id) {
         mutableStateOf(
-            if (!book.isCategory && book.id.startsWith("flibusta_b_")) {
-                com.aura.reader.data.opds.FlibustaWebService.getCachedDetails(book.id)
+            if (!book.isCategory) {
+                com.aura.reader.data.opds.FlibustaWebService.getCachedDetails(book)
             } else null
         )
     }
     LaunchedEffect(book.id) {
-        if (enrichedDetails == null && !book.isCategory && book.id.startsWith("flibusta_b_") &&
+        if (enrichedDetails == null && !book.isCategory &&
             (book.coverUrl.isNullOrBlank() || book.annotation.isBlank())
         ) {
             val resolved = com.aura.reader.data.opds.FlibustaWebService.resolveBookDetails(book)
@@ -1305,19 +1305,6 @@ fun OpdsBookCard(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isRec) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
-                        if (displayBook.downloadSize != null) {
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant
-                            ) {
-                                Text(
-                                    text = displayBook.downloadSize,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
                             }
@@ -1613,19 +1600,6 @@ fun OpdsBookDetailsBottomSheet(
                             ) {
                                 Text(
                                     text = strings.yearLabel(book.year),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                        if (book.downloadSize != null) {
-                            Surface(
-                                shape = RoundedCornerShape(8.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant
-                            ) {
-                                Text(
-                                    text = book.downloadSize,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)

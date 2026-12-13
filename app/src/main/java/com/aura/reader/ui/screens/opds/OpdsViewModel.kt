@@ -338,16 +338,12 @@ class OpdsViewModel(
             _selectedBookForDetails.value = null
             return
         }
-        val cached = if (book.id.startsWith("flibusta_b_")) {
-            FlibustaWebService.getCachedDetails(book.id)?.let {
-                FlibustaWebService.mergeDetails(book, it)
-            } ?: book
-        } else {
-            book
-        }
+        val cached = FlibustaWebService.getCachedDetails(book)?.let {
+            FlibustaWebService.mergeDetails(book, it)
+        } ?: book
         _selectedBookForDetails.value = cached
 
-        if (cached.id.startsWith("flibusta_b_") && (cached.coverUrl.isNullOrBlank() || cached.annotation.isBlank())) {
+        if (cached.coverUrl.isNullOrBlank() || cached.annotation.isBlank()) {
             val targetId = cached.id
             viewModelScope.launch {
                 val details = FlibustaWebService.resolveBookDetails(cached) ?: return@launch

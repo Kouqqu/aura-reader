@@ -48,8 +48,8 @@ object OpdsService {
     private val FORMAT_REGEX = Regex("""Формат:\s*([a-zA-Z0-9]+)""", RegexOption.IGNORE_CASE)
     private val LANG_REGEX = Regex("""Язык:\s*([a-zA-Zа-яА-Я]+)""", RegexOption.IGNORE_CASE)
     private val SIZE_REGEX = Regex("""Размер:\s*([\d\s]+(?:Kb|Mb|Gb|Кб|Мб|Гб|bytes|байт))""", RegexOption.IGNORE_CASE)
-    private val DOWNLOADS_REGEX = Regex("""Скачиваний:\s*(\d+)""", RegexOption.IGNORE_CASE)
-    private val META_CLEAN_REGEX = Regex("""(?:Год(?:\s+издания)?:\s*\d{4}|Формат:\s*[a-zA-Z0-9]+|Язык:\s*[a-zA-Zа-яА-Я]+|Размер:\s*[\d\s]+(?:Kb|Mb|Gb|Кб|Мб|Гб|bytes|байт)|Скачиваний:\s*\d+)\s*""", RegexOption.IGNORE_CASE)
+    private val DOWNLOADS_REGEX = Regex("""(?:Скачиваний|Скачали|Читателей):\s*([\d\s\u00A0]+)""", RegexOption.IGNORE_CASE)
+    private val META_CLEAN_REGEX = Regex("""(?:Год(?:\s+издания)?:\s*\d{4}|Формат:\s*[a-zA-Z0-9]+|Язык:\s*[a-zA-Zа-яА-Я]+|Размер:\s*[\d\s\u00A0]+(?:Kb|Mb|Gb|Кб|Мб|Гб|K|К|bytes|байт)|(?:Скачиваний|Скачали|Читателей):\s*[\d\s\u00A0]+)\s*""", RegexOption.IGNORE_CASE)
 
     fun resolveUrl(baseUrl: String, href: String): String {
         val trimmed = href.trim()
@@ -331,16 +331,9 @@ object OpdsService {
             }
             val encodedQuery = URLEncoder.encode(trimmedQuery, "UTF-8")
 
-            // For Flibusta, prefer direct /booksearch HTML parser (50 books/page, real series counts,
-            // zero sidebar junk, and native grouped author/series navigation). Falls back to OPDS on error.
-            if (FlibustaWebService.isFlibustaOpdsBase(cleanBase)) {
-                val webRoot = FlibustaWebService.webRootFromOpds(cleanBase)
-                val webRes = FlibustaWebService.search(webRoot, trimmedQuery, searchType, page = 0)
-                if (webRes.isSuccess) {
-                    return@withContext webRes
-                }
-            }
-
+            // Use native OPDS XML search so every book immediately includes real downloadsCount
+            // (readers count for POPULAR_DESC sorting), coverUrl, and full annotation in one request,
+            // while still enriching series/author suggestions via Flibusta hints.
             when (searchType) {
                 OpdsSearchType.BOOKS -> {
                     val (books, nextUrl) = executeFetchMultiPage("$cleanBase/search?searchTerm=$encodedQuery&searchType=books", maxPages = 2)
@@ -513,52 +506,28 @@ object OpdsService {
 
     suspend fun getCategory(path: String, baseUrl: String = DEFAULT_BASE_URL): Result<List<OpdsBook>> = withContext(Dispatchers.IO) {
         try {
+            val cleanBase = baseUrl.trimEnd('/')
             if (path.startsWith(FlibustaWebService.PREFIX_AUTHOR)) {
                 val authorUrl = path.removePrefix(FlibustaWebService.PREFIX_AUTHOR)
-                val webRes = FlibustaWebService.fetchAuthorPage(authorUrl)
-                if (webRes.isSuccess && webRes.getOrNull()?.isNotEmpty() == true) {
-                    return@withContext webRes
-                }
-                // Fallback to OPDS author feed if web HTML was empty/unavailable
                 val aid = Regex("""/a/(\d+)""").find(authorUrl)?.groupValues?.get(1)
                 if (aid != null) {
-                    val opdsUrl = "${baseUrl.trimEnd('/')}/author/$aid/alphabet"
-                    return@withContext Result.success(executeFetchFeed(opdsUrl))
+                    val opdsList = executeFetchFeed("$cleanBase/author/$aid/alphabet")
+                    if (opdsList.isNotEmpty()) {
+                        return@withContext Result.success(opdsList)
+                    }
                 }
-                return@withContext webRes
+                return@withContext FlibustaWebService.fetchAuthorPage(authorUrl)
             }
             if (path.startsWith(FlibustaWebService.PREFIX_SERIES)) {
                 val seriesUrl = path.removePrefix(FlibustaWebService.PREFIX_SERIES)
-                val webRes = FlibustaWebService.fetchSeriesPage(seriesUrl)
-                if (webRes.isSuccess && webRes.getOrNull()?.isNotEmpty() == true) {
-                    return@withContext webRes
-                }
-                // Fallback to OPDS sequencebooks feed if web HTML was empty/unavailable
                 val sid = Regex("""/(?:s|sequence)/(\d+)""").find(seriesUrl)?.groupValues?.get(1)
                 if (sid != null) {
-                    val opdsUrl = "${baseUrl.trimEnd('/')}/sequencebooks/$sid"
-                    return@withContext Result.success(executeFetchFeed(opdsUrl))
-                }
-                return@withContext webRes
-            }
-
-            val cleanBase = baseUrl.trimEnd('/')
-            if (FlibustaWebService.isFlibustaOpdsBase(cleanBase)) {
-                val webRoot = FlibustaWebService.webRootFromOpds(cleanBase)
-                val opdsAuthorMatch = Regex("""/opds/author/(\d+)$""", RegexOption.IGNORE_CASE).find(path.trimEnd('/'))
-                if (opdsAuthorMatch != null) {
-                    val webAuthor = FlibustaWebService.fetchAuthorPage("$webRoot/a/${opdsAuthorMatch.groupValues[1]}")
-                    if (webAuthor.isSuccess && webAuthor.getOrNull()?.isNotEmpty() == true) {
-                        return@withContext webAuthor
+                    val opdsList = executeFetchFeed("$cleanBase/sequencebooks/$sid")
+                    if (opdsList.isNotEmpty()) {
+                        return@withContext Result.success(opdsList)
                     }
                 }
-                val opdsSeriesMatch = Regex("""/opds/sequencebooks/(\d+)$""", RegexOption.IGNORE_CASE).find(path.trimEnd('/'))
-                if (opdsSeriesMatch != null) {
-                    val webSeries = FlibustaWebService.fetchSeriesPage("$webRoot/s/${opdsSeriesMatch.groupValues[1]}")
-                    if (webSeries.isSuccess && webSeries.getOrNull()?.isNotEmpty() == true) {
-                        return@withContext webSeries
-                    }
-                }
+                return@withContext FlibustaWebService.fetchSeriesPage(seriesUrl)
             }
 
             val targetUrl = if (path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true)) {
@@ -771,7 +740,8 @@ object OpdsService {
                                 val parsedFormat = FORMAT_REGEX.find(currentAnnotation)?.groupValues?.get(1)
                                 val parsedLang = LANG_REGEX.find(currentAnnotation)?.groupValues?.get(1)?.uppercase(Locale.ROOT)
                                 val parsedSize = SIZE_REGEX.find(currentAnnotation)?.groupValues?.get(1)
-                                val parsedDownloads = DOWNLOADS_REGEX.find(currentAnnotation)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+                                val parsedDownloads = DOWNLOADS_REGEX.find(currentAnnotation)
+                                    ?.groupValues?.get(1)?.replace(Regex("""[\s\u00A0]+"""), "")?.toIntOrNull() ?: 0
                                 val cleanedAnnotation = currentAnnotation.replace(META_CLEAN_REGEX, "").trim()
                                 val finalDownloadSize = currentDownloadSize ?: parsedSize
 

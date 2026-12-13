@@ -299,6 +299,20 @@ object FlibustaWebService {
     private val detailsCache = ConcurrentHashMap<String, FlibustaBookDetails>()
     private val detailsSemaphore = Semaphore(4)
 
+    private fun extractNumericBookId(book: OpdsBook): String? {
+        if (book.id.startsWith("flibusta_b_")) {
+            return book.id.removePrefix("flibusta_b_").takeIf { it.isNotBlank() && it.all { c -> c.isDigit() } }
+        }
+        Regex("""tag:book:(\d+)""").find(book.id)?.let { return it.groupValues[1] }
+        val url = book.fb2Url ?: book.epubUrl ?: book.mobiUrl ?: book.pdfUrl ?: return null
+        return Regex("""/b/(\d+)(?:/|$)""").find(url)?.groupValues?.get(1)
+    }
+
+    fun getCachedDetails(book: OpdsBook): FlibustaBookDetails? {
+        val bid = extractNumericBookId(book) ?: return null
+        return detailsCache[bid]
+    }
+
     fun getCachedDetails(bookId: String): FlibustaBookDetails? {
         val bid = bookId.removePrefix("flibusta_b_")
         if (bid.isBlank() || !bid.all { it.isDigit() }) return null
@@ -328,8 +342,7 @@ object FlibustaWebService {
      * book page (/b/{bid}) with in-memory caching and concurrency limit of 4 parallel requests.
      */
     suspend fun resolveBookDetails(book: OpdsBook): FlibustaBookDetails? = withContext(Dispatchers.IO) {
-        val bid = book.id.removePrefix("flibusta_b_")
-        if (bid.isBlank() || !bid.all { it.isDigit() }) return@withContext null
+        val bid = extractNumericBookId(book) ?: return@withContext null
         detailsCache[bid]?.let { return@withContext it }
 
         val hintUrl = book.fb2Url ?: book.epubUrl ?: book.mobiUrl ?: book.pdfUrl ?: return@withContext null
@@ -635,7 +648,6 @@ object FlibustaWebService {
 
         val infoParts = mutableListOf<String>()
         if (translators.isNotEmpty()) infoParts.add("Пер.: ${translators.joinToString(", ")}")
-        if (!sizeAndPages.isNullOrBlank()) infoParts.add(sizeAndPages)
 
         return OpdsBook(
             id = "flibusta_b_$bid",
@@ -646,7 +658,7 @@ object FlibustaWebService {
             epubUrl = epubUrl,
             mobiUrl = mobiUrl,
             pdfUrl = pdfUrl,
-            downloadSize = sizeAndPages,
+            downloadSize = null,
             isCategory = false
         )
     }
