@@ -1737,7 +1737,15 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
   - Merged `beta` (`2.4.1-beta.2`) into `main`, bumped `versionName` to `"2.4.1"` and `versionCode` to `266`, and updated the stable GitHub Release notes in `.github/workflows/build-apk.yml`.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
 
-## 2.4.2-beta.1 (versionCode 267) — Spring Shared-Axis Screen Transitions
+## 2.4.2-beta.1 (versionCode 267) — Spring Screen Transitions
 - **Navigation (`NavGraph.kt`):**
-  - Implemented `panoEnterTransition` / `panoExitTransition` helpers (inspired by `pano-scrobbler`) with `spring` physics (`StiffnessMediumLow` enter / `StiffnessHigh` exit), `fade`, `0.9f` subtle scale, and `1/4`-width horizontal slide across all routes and `predictivePop*` transitions.
+  - Implemented `spring` screen transition helpers (`StiffnessMediumLow` enter / `StiffnessHigh` exit), `fade`, `0.9f` subtle scale, and `1/4`-width horizontal slide across all routes and `predictivePop*` transitions.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.2-beta.2 (versionCode 268) — Reversed Transition Direction & Gesture-Synced Predictive Back
+- **Navigation (`NavGraph.kt`):**
+  - Flipped horizontal direction (`SlideDirection.End` forward, `SlideDirection.Start` back) and renamed helpers to `sharedAxisEnterTransition` / `sharedAxisExitTransition`.
+  - Softened exit `fadeOut`/`scaleOut` (`StiffnessHigh → StiffnessMedium`) with matched default `slideOutOfContainer` stiffness, and added `LinearEasing` `sharedAxisPredictiveEnterTransition` / `sharedAxisPredictiveExitTransition` with `EDGE_LEFT`/`EDGE_RIGHT` `predictivePopSlideDirection`.
+- **Docs (`docs/upgrades.md`, `docs/verification.md`):**
+  - Cleaned third-party app name references from release descriptions.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

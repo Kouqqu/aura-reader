@@ -3,9 +3,14 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-15, release `2.4.2-beta.2` (`versionCode 268`).
+`2.4.2-beta.2` changed no dependencies:
+- Reversed horizontal transition direction & smoothed predictive back (`NavGraph.kt`): Flipped navigation slide direction across `NavHost` routes (`SlideDirection.End` forward, `SlideDirection.Start` back), softened outgoing `fadeOut`/`scaleOut` stiffness (`Spring.StiffnessHigh → Spring.StiffnessMedium` with matched default slide stiffness) to prevent dark transition gaps, and switched `predictivePop*` to gesture-synced `LinearEasing` curves (`sharedAxisPredictiveEnterTransition` / `sharedAxisPredictiveExitTransition`) honoring `EDGE_LEFT`/`EDGE_RIGHT`.
+- Documentation cleanup (`docs/upgrades.md`, `docs/verification.md`): Removed third-party app name references from release descriptions.
+
 Last updated: 2026-12-15, release `2.4.2-beta.1` (`versionCode 267`).
 `2.4.2-beta.1` changed no dependencies:
-- Pano-Scrobbler-style screen transitions (`NavGraph.kt`): Replaced full-width `tween` slides across all `NavHost` routes (Onboarding, Library, Reader, OPDS Catalog) and predictive back gestures with spring-based Shared-Axis transitions combining `fadeIn`/`fadeOut`, subtle `0.9f ↔ 1.0f` scale, and `1/4` width horizontal slide (`Spring.StiffnessMediumLow` enter / `Spring.StiffnessHigh` exit).
+- Spring screen transitions (`NavGraph.kt`): Replaced full-width `tween` slides across all `NavHost` routes (Onboarding, Library, Reader, OPDS Catalog) with spring-based transitions combining `fadeIn`/`fadeOut`, subtle `0.9f ↔ 1.0f` scale, and `1/4` width horizontal slide (`Spring.StiffnessMediumLow` enter / `Spring.StiffnessHigh` exit).
 
 Last updated: 2026-12-13, release `2.4.1` (`versionCode 266`).
 `2.4.1` stable release (promoted from `2.4.1-beta.2`, changed no dependencies since `2.4.1-beta.2`):
