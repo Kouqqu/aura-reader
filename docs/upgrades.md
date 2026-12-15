@@ -3,6 +3,10 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-15, release `2.4.2-beta.3` (`versionCode 269`).
+`2.4.2-beta.3` changed no dependencies:
+- Restored spring transition timing & added edge-aware predictive back (`NavGraph.kt`): Restored `2.4.2-beta.1` spring curves and forward/back directions (`SlideDirection.Start` forward, `SlideDirection.End` on regular pop), and added `BackEventCompat` swipe-edge detection (`predictivePopSlideDirection`) so left-edge back swipes slide right (`SlideDirection.Right`) and right-edge back swipes slide left (`SlideDirection.Left`).
+
 Last updated: 2026-12-15, release `2.4.2-beta.2` (`versionCode 268`).
 `2.4.2-beta.2` changed no dependencies:
 - Reversed horizontal transition direction & smoothed predictive back (`NavGraph.kt`): Flipped navigation slide direction across `NavHost` routes (`SlideDirection.End` forward, `SlideDirection.Start` back), softened outgoing `fadeOut`/`scaleOut` stiffness (`Spring.StiffnessHigh → Spring.StiffnessMedium` with matched default slide stiffness) to prevent dark transition gaps, and switched `predictivePop*` to gesture-synced `LinearEasing` curves (`sharedAxisPredictiveEnterTransition` / `sharedAxisPredictiveExitTransition`) honoring `EDGE_LEFT`/`EDGE_RIGHT`.

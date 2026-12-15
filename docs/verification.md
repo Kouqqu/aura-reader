@@ -1749,3 +1749,9 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 - **Docs (`docs/upgrades.md`, `docs/verification.md`):**
   - Cleaned third-party app name references from release descriptions.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.2-beta.3 (versionCode 269) — Restored Spring Transitions & Edge-Aware Predictive Back
+- **Navigation (`NavGraph.kt`):**
+  - Restored the `2.4.2-beta.1` spring curves (`StiffnessMediumLow` enter, `StiffnessHigh` exit, `0.9f` scale, `1/4` slide) and directions (`SlideDirection.Start` forward, `SlideDirection.End` pop).
+  - Updated `predictivePopEnterTransition` / `predictivePopExitTransition` to follow `swipeEdge` via `predictivePopSlideDirection` (`EDGE_LEFT → Right`, `EDGE_RIGHT → Left`, fallback `End`).
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

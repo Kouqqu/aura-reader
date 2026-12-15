@@ -8,10 +8,8 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -69,22 +67,22 @@ fun AuraNavGraph(
                     navController = navController,
                     startDestination = startDestination,
                     enterTransition = {
-                        sharedAxisEnterTransition(AnimatedContentTransitionScope.SlideDirection.End)
-                    },
-                    exitTransition = {
-                        sharedAxisExitTransition(AnimatedContentTransitionScope.SlideDirection.End)
-                    },
-                    popEnterTransition = {
                         sharedAxisEnterTransition(AnimatedContentTransitionScope.SlideDirection.Start)
                     },
-                    popExitTransition = {
+                    exitTransition = {
                         sharedAxisExitTransition(AnimatedContentTransitionScope.SlideDirection.Start)
                     },
+                    popEnterTransition = {
+                        sharedAxisEnterTransition(AnimatedContentTransitionScope.SlideDirection.End)
+                    },
+                    popExitTransition = {
+                        sharedAxisExitTransition(AnimatedContentTransitionScope.SlideDirection.End)
+                    },
                     predictivePopEnterTransition = { swipeEdge ->
-                        sharedAxisPredictiveEnterTransition(predictivePopSlideDirection(swipeEdge))
+                        sharedAxisEnterTransition(predictivePopSlideDirection(swipeEdge))
                     },
                     predictivePopExitTransition = { swipeEdge ->
-                        sharedAxisPredictiveExitTransition(predictivePopSlideDirection(swipeEdge))
+                        sharedAxisExitTransition(predictivePopSlideDirection(swipeEdge))
                     }
                 ) {
                 composable(NavRoutes.ONBOARDING) {
@@ -159,18 +157,15 @@ fun AuraNavGraph(
 }
 
 private const val NAV_SLIDE_OFFSET_DENOMINATOR = 4
-private const val PREDICTIVE_EXIT_OFFSET_DENOMINATOR = 3
 private const val NAV_SCALE_FACTOR = 0.9f
-private const val PREDICTIVE_ENTER_SCALE_FACTOR = 0.92f
-private const val PREDICTIVE_POP_DURATION_MS = 300
 
 private fun predictivePopSlideDirection(
     swipeEdge: Int
 ): AnimatedContentTransitionScope.SlideDirection =
     when (swipeEdge) {
-        BackEventCompat.EDGE_RIGHT -> AnimatedContentTransitionScope.SlideDirection.Right
-        BackEventCompat.EDGE_LEFT -> AnimatedContentTransitionScope.SlideDirection.Left
-        else -> AnimatedContentTransitionScope.SlideDirection.Start
+        BackEventCompat.EDGE_LEFT -> AnimatedContentTransitionScope.SlideDirection.Right
+        BackEventCompat.EDGE_RIGHT -> AnimatedContentTransitionScope.SlideDirection.Left
+        else -> AnimatedContentTransitionScope.SlideDirection.End
     }
 
 private fun <T> AnimatedContentTransitionScope<T>.sharedAxisEnterTransition(
@@ -183,49 +178,20 @@ private fun <T> AnimatedContentTransitionScope<T>.sharedAxisEnterTransition(
         ) +
         slideIntoContainer(
             towards = towards,
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
             initialOffset = { it / NAV_SLIDE_OFFSET_DENOMINATOR }
         )
 
 private fun <T> AnimatedContentTransitionScope<T>.sharedAxisExitTransition(
     towards: AnimatedContentTransitionScope.SlideDirection
 ): ExitTransition =
-    fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)) +
+    fadeOut(animationSpec = spring(stiffness = Spring.StiffnessHigh)) +
         scaleOut(
             targetScale = NAV_SCALE_FACTOR,
-            animationSpec = spring(stiffness = Spring.StiffnessMedium)
+            animationSpec = spring(stiffness = Spring.StiffnessHigh)
         ) +
         slideOutOfContainer(
             towards = towards,
+            animationSpec = spring(stiffness = Spring.StiffnessHigh),
             targetOffset = { it / NAV_SLIDE_OFFSET_DENOMINATOR }
-        )
-
-private fun <T> AnimatedContentTransitionScope<T>.sharedAxisPredictiveEnterTransition(
-    towards: AnimatedContentTransitionScope.SlideDirection
-): EnterTransition =
-    fadeIn(
-        animationSpec = tween(PREDICTIVE_POP_DURATION_MS, easing = LinearEasing),
-        initialAlpha = 0.25f
-    ) +
-        scaleIn(
-            initialScale = PREDICTIVE_ENTER_SCALE_FACTOR,
-            animationSpec = tween(PREDICTIVE_POP_DURATION_MS, easing = LinearEasing)
-        ) +
-        slideIntoContainer(
-            towards = towards,
-            animationSpec = tween(PREDICTIVE_POP_DURATION_MS, easing = LinearEasing),
-            initialOffset = { it / NAV_SLIDE_OFFSET_DENOMINATOR }
-        )
-
-private fun <T> AnimatedContentTransitionScope<T>.sharedAxisPredictiveExitTransition(
-    towards: AnimatedContentTransitionScope.SlideDirection
-): ExitTransition =
-    fadeOut(animationSpec = tween(PREDICTIVE_POP_DURATION_MS, easing = LinearEasing)) +
-        scaleOut(
-            targetScale = NAV_SCALE_FACTOR,
-            animationSpec = tween(PREDICTIVE_POP_DURATION_MS, easing = LinearEasing)
-        ) +
-        slideOutOfContainer(
-            towards = towards,
-            animationSpec = tween(PREDICTIVE_POP_DURATION_MS, easing = LinearEasing),
-            targetOffset = { it / PREDICTIVE_EXIT_OFFSET_DENOMINATOR }
         )
