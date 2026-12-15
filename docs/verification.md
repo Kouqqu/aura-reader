@@ -1755,3 +1755,10 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
   - Restored the `2.4.2-beta.1` spring curves (`StiffnessMediumLow` enter, `StiffnessHigh` exit, `0.9f` scale, `1/4` slide) and directions (`SlideDirection.Start` forward, `SlideDirection.End` pop).
   - Updated `predictivePopEnterTransition` / `predictivePopExitTransition` to follow `swipeEdge` via `predictivePopSlideDirection` (`EDGE_LEFT → Right`, `EDGE_RIGHT → Left`, fallback `End`).
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.2-beta.4 (versionCode 270) — Consistent Edge-Aware Back Transitions
+- **Navigation (`NavGraph.kt`):**
+  - Added pass-through `PointerEventPass.Initial` edge capture (`48.dp` right-edge zone) and `resolveSwipeEdge` so `NavHost` keeps the active `swipeEdge` across initial `EDGE_NONE` ticks, post-completion `resetState()`, and fast `pop*` flicks; top-bar `onNavigateBack` resets to `EDGE_LEFT` (`SlideDirection.End`).
+- **OPDS Catalog (`OpdsScreen.kt`):**
+  - Stored `backEvent.swipeEdge` in nested `PredictiveBackHandler` so inner catalog back drags follow `EDGE_RIGHT` (`-1f`) and `EDGE_LEFT` (`+1f`).
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

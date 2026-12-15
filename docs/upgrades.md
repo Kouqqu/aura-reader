@@ -3,6 +3,10 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-15, release `2.4.2-beta.4` (`versionCode 270`).
+`2.4.2-beta.4` changed no dependencies:
+- Consistent edge-aware back transitions (`NavGraph.kt`, `OpdsScreen.kt`): Added pre-gesture right-edge touch tracking (`48.dp` zone via `PointerEventPass.Initial`) and persisted `resolveSwipeEdge` so `NavHost` uses the active swipe edge from frame 1 through `resetState()` and fast `pop*` flicks (eliminating mid-gesture direction flips), while explicit top-bar Back taps reset to `EDGE_LEFT` (`SlideDirection.End`); updated `OpdsScreen` nested `PredictiveBackHandler` to respect `backEvent.swipeEdge` (`-1f` from `EDGE_RIGHT`, `+1f` from `EDGE_LEFT`).
+
 Last updated: 2026-12-15, release `2.4.2-beta.3` (`versionCode 269`).
 `2.4.2-beta.3` changed no dependencies:
 - Restored spring transition timing & added edge-aware predictive back (`NavGraph.kt`): Restored `2.4.2-beta.1` spring curves and forward/back directions (`SlideDirection.Start` forward, `SlideDirection.End` on regular pop), and added `BackEventCompat` swipe-edge detection (`predictivePopSlideDirection`) so left-edge back swipes slide right (`SlideDirection.Right`) and right-edge back swipes slide left (`SlideDirection.Left`).

@@ -10,9 +10,11 @@ import com.aura.reader.ui.components.PopupBlurBehind
 import com.aura.reader.data.model.AppDesignStyle
 import androidx.compose.foundation.isSystemInDarkTheme
 
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import kotlin.coroutines.cancellation.CancellationException
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -175,10 +177,12 @@ fun OpdsScreen(
     }
 
     var predictiveBackProgress by remember { mutableFloatStateOf(0f) }
+    var predictiveBackEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
     PredictiveBackHandler(enabled = canGoBack) { progress ->
         try {
             progress.collect { backEvent ->
                 predictiveBackProgress = backEvent.progress
+                predictiveBackEdge = backEvent.swipeEdge
             }
             viewModel.navigateBack()
         } catch (_: CancellationException) {
@@ -325,7 +329,8 @@ fun OpdsScreen(
         modifier = Modifier.graphicsLayer {
             if (predictiveBackProgress > 0f) {
                 val p = predictiveBackProgress
-                translationX = p * size.width
+                val direction = if (predictiveBackEdge == BackEventCompat.EDGE_RIGHT) -1f else 1f
+                translationX = direction * p * size.width
                 alpha = 1f - (p * 0.12f)
             }
         },

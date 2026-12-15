@@ -15,13 +15,20 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -56,12 +63,29 @@ fun AuraNavGraph(
     preferencesManager: PreferencesManager,
     startDestination: String = NavRoutes.LIBRARY
 ) {
+    val edgeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
+    val lastBackSwipeEdge = remember { intArrayOf(BackEventCompat.EDGE_LEFT) }
+
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.background)
+                    .pointerInput(edgeThresholdPx) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(
+                                requireUnconsumed = false,
+                                pass = PointerEventPass.Initial
+                            )
+                            lastBackSwipeEdge[0] =
+                                if (size.width > 0 && down.position.x >= size.width - edgeThresholdPx) {
+                                    BackEventCompat.EDGE_RIGHT
+                                } else {
+                                    BackEventCompat.EDGE_LEFT
+                                }
+                        }
+                    }
             ) {
                 NavHost(
                     navController = navController,
@@ -73,16 +97,18 @@ fun AuraNavGraph(
                         sharedAxisExitTransition(AnimatedContentTransitionScope.SlideDirection.Start)
                     },
                     popEnterTransition = {
-                        sharedAxisEnterTransition(AnimatedContentTransitionScope.SlideDirection.End)
+                        sharedAxisEnterTransition(predictivePopSlideDirection(lastBackSwipeEdge[0]))
                     },
                     popExitTransition = {
-                        sharedAxisExitTransition(AnimatedContentTransitionScope.SlideDirection.End)
+                        sharedAxisExitTransition(predictivePopSlideDirection(lastBackSwipeEdge[0]))
                     },
                     predictivePopEnterTransition = { swipeEdge ->
-                        sharedAxisEnterTransition(predictivePopSlideDirection(swipeEdge))
+                        val resolved = resolveSwipeEdge(swipeEdge, lastBackSwipeEdge)
+                        sharedAxisEnterTransition(predictivePopSlideDirection(resolved))
                     },
                     predictivePopExitTransition = { swipeEdge ->
-                        sharedAxisExitTransition(predictivePopSlideDirection(swipeEdge))
+                        val resolved = resolveSwipeEdge(swipeEdge, lastBackSwipeEdge)
+                        sharedAxisExitTransition(predictivePopSlideDirection(resolved))
                     }
                 ) {
                 composable(NavRoutes.ONBOARDING) {
@@ -128,6 +154,7 @@ fun AuraNavGraph(
                         ReaderScreen(
                             viewModel = readerViewModel,
                             onNavigateBack = {
+                                lastBackSwipeEdge[0] = BackEventCompat.EDGE_LEFT
                                 navController.popBackStack()
                             }
                         )
@@ -139,6 +166,7 @@ fun AuraNavGraph(
                         OpdsScreen(
                             viewModel = opdsViewModel,
                             onNavigateBack = {
+                                lastBackSwipeEdge[0] = BackEventCompat.EDGE_LEFT
                                 navController.popBackStack()
                             },
                             onOpenBook = { book ->
@@ -158,6 +186,17 @@ fun AuraNavGraph(
 
 private const val NAV_SLIDE_OFFSET_DENOMINATOR = 4
 private const val NAV_SCALE_FACTOR = 0.9f
+
+private fun resolveSwipeEdge(
+    swipeEdge: Int,
+    lastEdgeHolder: IntArray
+): Int =
+    if (swipeEdge == BackEventCompat.EDGE_LEFT || swipeEdge == BackEventCompat.EDGE_RIGHT) {
+        lastEdgeHolder[0] = swipeEdge
+        swipeEdge
+    } else {
+        lastEdgeHolder[0]
+    }
 
 private fun predictivePopSlideDirection(
     swipeEdge: Int
