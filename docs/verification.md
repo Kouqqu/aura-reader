@@ -1773,3 +1773,12 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 - **Navigation (`NavGraph.kt`):**
   - Replaced asymptotic `spring(stiffness = Spring.StiffnessMediumLow)` (~450–500ms invisible tail) with fixed-duration `tween` curves (`220ms` enter / `180ms` exit, `CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)`) and `LinearEasing` for `predictivePop*`, preventing `SeekableTransitionState` from reversing an unfinished forward transition when the user swipes back right after entering a screen.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.2-beta.7 (versionCode 273) — Flibusta Author Profiles in Catalog & Balanced Transition Speed
+- **Catalog Author Profiles (`OpdsBook.kt`, `FlibustaWebService.kt`, `OpdsService.kt`, `OpdsViewModel.kt`, `OpdsAuthorProfileCard.kt`, `OpdsScreen.kt`):**
+  - Added `FlibustaAuthorProfile` / `FlibustaAuthorLink` models, `authorId` extraction from OPDS `<author><uri>`, Flibusta web search, and book pages (`/b/{id}`), plus cached `/a/{id}` HTML parsing (`extractAuthorId`, `fetchAuthorProfile`, `parseAuthorProfileHtml`).
+  - Displayed `OpdsAuthorProfileCard` at the top of author feeds in `OpdsScreen` with portrait photo (tap-to-view full-screen dialog or initials fallback), life dates, book/series counts, top genres, collapsible biography, and external links; made author names clickable in `OpdsBookDetailsBottomSheet`.
+  - Added `FlibustaAuthorProfileParserTest` covering author ID extraction and HTML parsing (with and without `#divabio`/photo).
+- **Navigation (`NavGraph.kt`):**
+  - Unified all screen transitions (including `predictivePop*`) on `CubicBezierEasing(0.2f, 0f, 0f, 1f)` (`240ms` enter / `220ms` exit) so back gestures and top-bar back arrows have matched, natural pacing.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

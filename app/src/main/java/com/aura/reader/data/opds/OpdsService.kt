@@ -571,6 +571,7 @@ object OpdsService {
         var inEntry = false
         var currentTitle = ""
         var currentAuthor = ""
+        var currentAuthorId: String? = null
         var currentAnnotation = ""
         var currentId = ""
         var currentCoverUrl: String? = null
@@ -592,6 +593,7 @@ object OpdsService {
                             inEntry = true
                             currentTitle = ""
                             currentAuthor = ""
+                            currentAuthorId = null
                             currentAnnotation = ""
                             currentId = ""
                             currentCoverUrl = null
@@ -625,6 +627,12 @@ object OpdsService {
                             if (inEntry && inAuthor) {
                                 val name = parser.nextText().trim()
                                 currentAuthor = if (currentAuthor.isEmpty()) name else "$currentAuthor, $name"
+                            }
+                        }
+                        "uri" -> {
+                            if (inEntry && inAuthor && currentAuthorId == null) {
+                                val uri = parser.nextText().trim()
+                                currentAuthorId = FlibustaWebService.extractAuthorId(uri)
                             }
                         }
                         "id" -> {
@@ -768,6 +776,7 @@ object OpdsService {
                                         id = id,
                                         title = currentTitle,
                                         author = currentAuthor,
+                                        authorId = currentAuthorId,
                                         annotation = cleanedAnnotation,
                                         coverUrl = currentCoverUrl,
                                         fb2Url = currentFb2Url,

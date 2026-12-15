@@ -55,6 +55,7 @@ import com.aura.reader.ui.components.ExpressiveButtonSize
 import com.aura.reader.ui.components.ExpressiveSplitButton
 
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowDropDown
@@ -307,6 +308,9 @@ fun OpdsScreen(
             downloadedBooks = downloadedBooks[book.id].orEmpty(),
             onDismiss = { viewModel.selectBookForDetails(null) },
             onCoverClick = { inspectingCoverBook = book },
+            onAuthorClick = if (book.author.isNotBlank()) {
+                { viewModel.openAuthorFromBook(book) }
+            } else null,
             onDownload = { format ->
                 viewModel.downloadBook(context, book, format)
             },
@@ -837,7 +841,25 @@ fun OpdsScreen(
                                 contentPadding = PaddingValues(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
-                                if (state.currentTitle.isNotBlank()) {
+                                val hasAuthorProfileHeader =
+                                    state.authorProfile != null || state.isLoadingAuthorProfile
+                                if (hasAuthorProfileHeader) {
+                                    item(key = "author_profile_header") {
+                                        val booksCount = remember(state.books) {
+                                            state.books.count { !it.isCategory }
+                                        }
+                                        val seriesCount = remember(state.books) {
+                                            state.books.count { it.isSeries }
+                                        }
+                                        OpdsAuthorProfileCard(
+                                            profile = state.authorProfile,
+                                            fallbackName = state.currentTitle,
+                                            isLoading = state.isLoadingAuthorProfile,
+                                            booksCount = booksCount,
+                                            seriesCount = seriesCount
+                                        )
+                                    }
+                                } else if (state.currentTitle.isNotBlank()) {
                                     item(key = "search_title_header") {
                                         Text(
                                             text = state.currentTitle,
@@ -1516,6 +1538,7 @@ fun OpdsBookDetailsBottomSheet(
     downloadedBooks: List<Book>,
     onDismiss: () -> Unit,
     onCoverClick: () -> Unit = {},
+    onAuthorClick: (() -> Unit)? = null,
     onDownload: (BookFormat) -> Unit,
     onOpenBook: (Book) -> Unit,
     onCancelDownload: (() -> Unit)? = null
@@ -1586,12 +1609,43 @@ fun OpdsBookDetailsBottomSheet(
                     )
                     if (book.author.isNotBlank()) {
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = book.author,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Medium
-                        )
+                        if (onAuthorClick != null) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onAuthorClick)
+                                    .padding(vertical = 2.dp, horizontal = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Person,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = book.author,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = book.author,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),

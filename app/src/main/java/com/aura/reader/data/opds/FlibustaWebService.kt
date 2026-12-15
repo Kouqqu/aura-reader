@@ -1,5 +1,7 @@
 package com.aura.reader.data.opds
 
+import com.aura.reader.data.model.FlibustaAuthorLink
+import com.aura.reader.data.model.FlibustaAuthorProfile
 import com.aura.reader.data.model.OpdsBook
 import com.aura.reader.data.model.OpdsSearchResult
 import com.aura.reader.data.model.OpdsSearchType
@@ -224,7 +226,10 @@ object FlibustaWebService {
                         val bid = match.groupValues[1]
                         if (!seenBooks.add(bid)) continue
                         val title = bookLink.text().trim()
-                        val authors = li.select("a[href^=/a/]").map { it.text().trim() }.filter { it.isNotBlank() }
+                        val authorLinks = li.select("a[href^=/a/]")
+                        val authors = authorLinks.map { it.text().trim() }.filter { it.isNotBlank() }
+                        val firstAuthorId = authorLinks.firstOrNull()?.attr("href")
+                            ?.let { Regex("""^/a/(\d+)""").find(it)?.groupValues?.get(1) }
                         val authorStr = authors.joinToString(", ")
                         if (title.isNotBlank()) {
                             booksList.add(
@@ -232,6 +237,7 @@ object FlibustaWebService {
                                     id = "flibusta_b_$bid",
                                     title = title,
                                     author = authorStr,
+                                    authorId = firstAuthorId,
                                     fb2Url = "$webRoot/b/$bid/fb2",
                                     epubUrl = "$webRoot/b/$bid/epub",
                                     mobiUrl = "$webRoot/b/$bid/mobi",
@@ -293,11 +299,141 @@ object FlibustaWebService {
         val annotation: String = "",
         val downloadSize: String? = null,
         val year: String? = null,
-        val genres: List<String> = emptyList()
+        val genres: List<String> = emptyList(),
+        val authorId: String? = null
     )
 
     private val detailsCache = ConcurrentHashMap<String, FlibustaBookDetails>()
     private val detailsSemaphore = Semaphore(4)
+    private val authorProfileCache = ConcurrentHashMap<String, FlibustaAuthorProfile>()
+
+    private val AUTHOR_ID_PATH_REGEX = Regex("""/(?:opds/author|a)/(\d+)(?:/|\?|$)""", RegexOption.IGNORE_CASE)
+    private val LIFE_DATES_REGEX = Regex(
+        """\(\s*(?:(?:р\.|род\.?|род\s|жизн\.?)\s*)?(\d{1,2}\.\d{1,2}\.\d{4}|\d{4})(?:\s*[—–-]\s*(?:(?:ум\.|ск\.?)\s*)?(\d{1,2}\.\d{1,2}\.\d{4}|\d{4}))?\s*\)""",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun extractAuthorId(pathOrUrl: String): String? {
+        val clean = pathOrUrl.removePrefix(PREFIX_AUTHOR).trim()
+        if (clean.isBlank()) return null
+        return AUTHOR_ID_PATH_REGEX.find(clean)?.groupValues?.get(1)
+    }
+
+    fun getCachedAuthorProfile(webRoot: String, authorId: String): FlibustaAuthorProfile? {
+        return authorProfileCache["${webRoot.trimEnd('/')}#$authorId"]
+    }
+
+    suspend fun fetchAuthorProfile(webRoot: String, authorId: String): Result<FlibustaAuthorProfile> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val cleanRoot = webRoot.trimEnd('/')
+                val cacheKey = "$cleanRoot#$authorId"
+                authorProfileCache[cacheKey]?.let { return@runCatching it }
+                val url = "$cleanRoot/a/$authorId"
+                val html = httpGet(url) ?: error("Не удалось загрузить профиль автора")
+                val profile = parseAuthorProfileHtml(html, cleanRoot, authorId)
+                authorProfileCache[cacheKey] = profile
+                profile
+            }
+        }
+
+    internal fun parseAuthorProfileHtml(
+        html: String,
+        webRoot: String,
+        authorId: String
+    ): FlibustaAuthorProfile {
+        val cleanRoot = webRoot.trimEnd('/')
+        val doc = Jsoup.parse(html)
+        val main = doc.selectFirst("#main") ?: doc
+
+        val name = main.selectFirst("h1.title, h1")?.text()?.trim().orEmpty()
+        val bioContainer = main.selectFirst("#divabio")
+
+        // 1. Author photo from #divabio img (e.g. /ia/46/31846/_author_5.jpg)
+        val photoImg = bioContainer?.select("img[src]")?.firstOrNull { img ->
+            val src = img.attr("src").trim()
+            src.isNotBlank() &&
+                !src.contains("feed.png", ignoreCase = true) &&
+                !src.contains("down_circle", ignoreCase = true) &&
+                !src.contains("znak", ignoreCase = true)
+        }
+        val rawPhotoSrc = photoImg?.attr("src")?.trim().orEmpty()
+        val photoUrl = if (rawPhotoSrc.isNotBlank()) {
+            when {
+                rawPhotoSrc.startsWith("http://", ignoreCase = true) ||
+                    rawPhotoSrc.startsWith("https://", ignoreCase = true) -> rawPhotoSrc
+                rawPhotoSrc.startsWith("//") -> "https:$rawPhotoSrc"
+                else -> "$cleanRoot/${rawPhotoSrc.trimStart('/')}"
+            }
+        } else null
+
+        // 2. External links inside #divabio (Wikipedia, official site, FantLab, etc.)
+        val externalLinks = mutableListOf<FlibustaAuthorLink>()
+        val seenUrls = HashSet<String>()
+        bioContainer?.select("a[href]")?.forEach { link ->
+            val href = link.attr("href").trim()
+            if (href.startsWith("http://", ignoreCase = true) ||
+                href.startsWith("https://", ignoreCase = true)
+            ) {
+                if (seenUrls.add(href) && externalLinks.size < 5) {
+                    val rawLabel = link.text().trim()
+                    val label = if (rawLabel.isBlank() || rawLabel.startsWith("http", ignoreCase = true)) {
+                        runCatching { java.net.URI(href).host?.removePrefix("www.") }.getOrNull()
+                            ?.takeIf { it.isNotBlank() } ?: rawLabel.ifBlank { href }
+                    } else {
+                        rawLabel
+                    }
+                    externalLinks.add(FlibustaAuthorLink(label = label, url = href))
+                }
+            }
+        }
+
+        // 3. Biography paragraphs inside #divabio
+        val bioParagraphs = mutableListOf<String>()
+        if (bioContainer != null) {
+            val pElements = bioContainer.select("p")
+            if (pElements.isNotEmpty()) {
+                for (p in pElements) {
+                    val txt = p.text().replace('\u00A0', ' ').trim()
+                    if (txt.isNotBlank()) bioParagraphs.add(txt)
+                }
+            } else {
+                val txt = bioContainer.text().replace('\u00A0', ' ').trim()
+                if (txt.isNotBlank()) bioParagraphs.add(txt)
+            }
+        }
+        val bio = bioParagraphs.joinToString("\n\n").trim()
+
+        // 4. Life dates from the beginning of biography (e.g. "(р. 20.01.1952 — ум. 21.04.2025)" or "(1821 — 1881)")
+        val lifeDates = bio.take(180).let { head ->
+            LIFE_DATES_REGEX.find(head)?.let { match ->
+                val raw = match.value.trim().removePrefix("(").removeSuffix(")").trim()
+                raw.replace(Regex("""\s+"""), " ")
+            }
+        }
+
+        // 5. Top genres ordered by frequency on the author's page
+        val genres = main.select("a.genre")
+            .map { it.text().trim() }
+            .filter { it.isNotBlank() }
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedByDescending { it.value }
+            .map { it.key }
+            .take(8)
+
+        return FlibustaAuthorProfile(
+            authorId = authorId,
+            name = name,
+            photoUrl = photoUrl,
+            lifeDates = lifeDates,
+            bio = bio,
+            genres = genres,
+            externalLinks = externalLinks,
+            webUrl = "$cleanRoot/a/$authorId"
+        )
+    }
 
     private fun extractNumericBookId(book: OpdsBook): String? {
         if (book.id.startsWith("flibusta_b_")) {
@@ -330,6 +466,7 @@ object FlibustaWebService {
         }
         return book.copy(
             coverUrl = book.coverUrl?.takeIf { it.isNotBlank() } ?: details.coverUrl,
+            authorId = book.authorId?.takeIf { it.isNotBlank() } ?: details.authorId,
             annotation = mergedAnnotation,
             downloadSize = book.downloadSize?.takeIf { it.isNotBlank() } ?: details.downloadSize,
             year = book.year?.takeIf { it.isNotBlank() } ?: details.year,
@@ -419,12 +556,18 @@ object FlibustaWebService {
         val year = Regex("""(?:Издание|Год(?:\s+издания)?)\s*:?\s*(\d{4})""", RegexOption.IGNORE_CASE)
             .find(mainText)?.groupValues?.get(1)
 
+        // 6. Primary author link (/a/{id})
+        val authorId = main.selectFirst("a[href^=/a/]")?.attr("href")?.let { href ->
+            Regex("""^/a/(\d+)""").find(href)?.groupValues?.get(1)
+        }
+
         return FlibustaBookDetails(
             coverUrl = coverUrl,
             annotation = annotation,
             downloadSize = sizeSpan,
             year = year,
-            genres = genres
+            genres = genres,
+            authorId = authorId
         )
     }
 

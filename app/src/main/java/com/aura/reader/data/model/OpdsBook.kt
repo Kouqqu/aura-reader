@@ -21,10 +21,27 @@ data class OpdsSearchResult(
         get() = books.isEmpty() && series.isEmpty() && authors.isEmpty()
 }
 
+data class FlibustaAuthorLink(
+    val label: String,
+    val url: String
+)
+
+data class FlibustaAuthorProfile(
+    val authorId: String,
+    val name: String,
+    val photoUrl: String? = null,
+    val lifeDates: String? = null,
+    val bio: String = "",
+    val genres: List<String> = emptyList(),
+    val externalLinks: List<FlibustaAuthorLink> = emptyList(),
+    val webUrl: String? = null
+)
+
 data class OpdsBook(
     val id: String,
     val title: String,
     val author: String = "",
+    val authorId: String? = null,
     val annotation: String = "",
     val coverUrl: String? = null,
     val fb2Url: String? = null,

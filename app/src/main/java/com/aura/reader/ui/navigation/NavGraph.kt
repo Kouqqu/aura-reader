@@ -8,8 +8,6 @@ import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -110,17 +108,11 @@ fun AuraNavGraph(
                     },
                     predictivePopEnterTransition = { swipeEdge ->
                         val resolved = resolveSwipeEdge(swipeEdge, lastBackSwipeEdge)
-                        sharedAxisEnterTransition(
-                            towards = predictivePopSlideDirection(resolved),
-                            easing = LinearEasing
-                        )
+                        sharedAxisEnterTransition(predictivePopSlideDirection(resolved))
                     },
                     predictivePopExitTransition = { swipeEdge ->
                         val resolved = resolveSwipeEdge(swipeEdge, lastBackSwipeEdge)
-                        sharedAxisExitTransition(
-                            towards = predictivePopSlideDirection(resolved),
-                            easing = LinearEasing
-                        )
+                        sharedAxisExitTransition(predictivePopSlideDirection(resolved))
                     }
                 ) {
                 composable(NavRoutes.ONBOARDING) {
@@ -198,9 +190,9 @@ fun AuraNavGraph(
 
 private const val NAV_SLIDE_OFFSET_DENOMINATOR = 4
 private const val NAV_SCALE_FACTOR = 0.9f
-private const val NAV_ENTER_DURATION_MS = 220
-private const val NAV_EXIT_DURATION_MS = 180
-private val NavEmphasizedDecelerateEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+private const val NAV_ENTER_DURATION_MS = 240
+private const val NAV_EXIT_DURATION_MS = 220
+private val NavStandardEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 
 private fun resolveSwipeEdge(
     swipeEdge: Int,
@@ -223,31 +215,29 @@ private fun predictivePopSlideDirection(
     }
 
 private fun <T> AnimatedContentTransitionScope<T>.sharedAxisEnterTransition(
-    towards: AnimatedContentTransitionScope.SlideDirection,
-    easing: Easing = NavEmphasizedDecelerateEasing
+    towards: AnimatedContentTransitionScope.SlideDirection
 ): EnterTransition =
-    fadeIn(animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = easing)) +
+    fadeIn(animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = NavStandardEasing)) +
         scaleIn(
             initialScale = NAV_SCALE_FACTOR,
-            animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = easing)
+            animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = NavStandardEasing)
         ) +
         slideIntoContainer(
             towards = towards,
-            animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = easing),
+            animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = NavStandardEasing),
             initialOffset = { it / NAV_SLIDE_OFFSET_DENOMINATOR }
         )
 
 private fun <T> AnimatedContentTransitionScope<T>.sharedAxisExitTransition(
-    towards: AnimatedContentTransitionScope.SlideDirection,
-    easing: Easing = NavEmphasizedDecelerateEasing
+    towards: AnimatedContentTransitionScope.SlideDirection
 ): ExitTransition =
-    fadeOut(animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = easing)) +
+    fadeOut(animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = NavStandardEasing)) +
         scaleOut(
             targetScale = NAV_SCALE_FACTOR,
-            animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = easing)
+            animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = NavStandardEasing)
         ) +
         slideOutOfContainer(
             towards = towards,
-            animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = easing),
+            animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = NavStandardEasing),
             targetOffset = { it / NAV_SLIDE_OFFSET_DENOMINATOR }
         )

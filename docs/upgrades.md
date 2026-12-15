@@ -3,6 +3,11 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-15, release `2.4.2-beta.7` (`versionCode 273`).
+`2.4.2-beta.7` changed no dependencies:
+- Flibusta Author Profiles in Catalog (`OpdsBook.kt`, `FlibustaWebService.kt`, `OpdsService.kt`, `OpdsViewModel.kt`, `OpdsAuthorProfileCard.kt`, `OpdsScreen.kt`, `FlibustaAuthorProfileParserTest.kt`): Added cached HTML parsing of Flibusta `/a/{id}` author pages (portrait photo with full-screen viewer, full name, life dates, collapsible biography, top genres, external links) shown as a profile header card when opening an author in the catalog, plus clickable author navigation directly from `OpdsBookDetailsBottomSheet`.
+- Balanced back gesture vs back button transition speed (`NavGraph.kt`): Unified all `NavHost` transitions (including `predictivePop*`) on Material 3 Standard easing (`CubicBezierEasing(0.2f, 0f, 0f, 1f)`, `240ms` enter / `220ms` exit), eliminating the slow linear drag on gesture release and overly abrupt back-arrow pop.
+
 Last updated: 2026-12-15, release `2.4.2-beta.6` (`versionCode 272`).
 `2.4.2-beta.6` changed no dependencies:
 - Eliminated invisible spring tail causing reversed quick-back transitions (`NavGraph.kt`): Replaced asymptotic `Spring.StiffnessMediumLow` (`~450–500ms` settle tail that kept `NavHost`'s `SeekableTransitionState` reversing the forward `SlideDirection.Start` animation when swiping back right after entering a screen) with fixed-duration `tween` transitions (`220ms` enter / `180ms` exit, Material 3 Emphasized Decelerate easing) and `LinearEasing` on `predictivePop*` for 1:1 finger tracking.

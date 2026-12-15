@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.aura.reader.data.model.AppDesignStyle
 import com.aura.reader.data.model.Book
 import com.aura.reader.data.model.BookFormat
+import com.aura.reader.data.model.FlibustaAuthorProfile
 import com.aura.reader.data.model.OpdsBook
 import com.aura.reader.data.model.OpdsSearchResult
 import com.aura.reader.data.model.OpdsSearchType
@@ -46,7 +47,9 @@ sealed interface OpdsUiState {
     data class Success(
         val books: List<OpdsBook>,
         val currentTitle: String = "",
-        val searchResult: OpdsSearchResult? = null
+        val searchResult: OpdsSearchResult? = null,
+        val authorProfile: FlibustaAuthorProfile? = null,
+        val isLoadingAuthorProfile: Boolean = false
     ) : OpdsUiState
     data class Error(val message: String, val isConnectionError: Boolean = false) : OpdsUiState
 }
@@ -270,6 +273,7 @@ class OpdsViewModel(
     private val _canGoBack = MutableStateFlow(false)
     val canGoBack: StateFlow<Boolean> = _canGoBack.asStateFlow()
 
+    private var authorProfileJob: kotlinx.coroutines.Job? = null
     private var lastAction: (() -> Unit)? = null
 
     init {
@@ -400,6 +404,19 @@ class OpdsViewModel(
         executeSearch(q, scope)
     }
 
+    fun openAuthorFromBook(book: OpdsBook) {
+        _selectedBookForDetails.value = null
+        val primaryAuthor = book.author.substringBefore(",").trim().ifBlank { book.author.trim() }
+        val resolvedAuthorId = book.authorId
+            ?: FlibustaWebService.getCachedDetails(book)?.authorId
+        val currentBase = baseUrl.value.trimEnd('/')
+        if (!resolvedAuthorId.isNullOrBlank() && FlibustaWebService.isFlibustaOpdsBase(currentBase)) {
+            loadCategory("$currentBase/author/$resolvedAuthorId", primaryAuthor.ifBlank { "Автор" })
+        } else if (primaryAuthor.isNotBlank()) {
+            search(primaryAuthor, OpdsSearchType.AUTHORS)
+        }
+    }
+
     fun loadCategory(path: String, categoryTitle: String) {
         if (currentEntry.path != path || currentEntry.query != null) {
             navStack.add(currentEntry)
@@ -411,6 +428,7 @@ class OpdsViewModel(
 
     fun navigateBack(): Boolean {
         if (navStack.isEmpty()) return false
+        authorProfileJob?.cancel()
         val prev = navStack.removeAt(navStack.size - 1)
         currentEntry = prev
         _canGoBack.value = navStack.isNotEmpty()
@@ -430,6 +448,7 @@ class OpdsViewModel(
     }
 
     fun clearSearchAndReturnHome() {
+        authorProfileJob?.cancel()
         _searchQuery.value = ""
         navStack.clear()
         _canGoBack.value = false
@@ -440,14 +459,57 @@ class OpdsViewModel(
 
     private fun executeCategory(path: String, categoryTitle: String, baseUrlOverride: String? = null) {
         lastAction = { executeCategory(path, categoryTitle, baseUrlOverride) }
+        authorProfileJob?.cancel()
         viewModelScope.launch {
             _uiState.value = OpdsUiState.Loading
             val currentBase = baseUrlOverride ?: baseUrl.value
+            val authorId = FlibustaWebService.extractAuthorId(path)
+            val isFlibustaAuthor = authorId != null && (
+                path.startsWith(FlibustaWebService.PREFIX_AUTHOR) ||
+                    FlibustaWebService.isFlibustaOpdsBase(currentBase)
+                )
+            val webRoot = if (isFlibustaAuthor) {
+                val cleanPath = path.removePrefix(FlibustaWebService.PREFIX_AUTHOR)
+                if (cleanPath.startsWith("http://", ignoreCase = true) ||
+                    cleanPath.startsWith("https://", ignoreCase = true)
+                ) {
+                    cleanPath.substringBefore("/opds").substringBefore("/a/").trimEnd('/')
+                } else {
+                    FlibustaWebService.webRootFromOpds(currentBase)
+                }
+            } else null
+
+            val cachedProfile = if (authorId != null && webRoot != null) {
+                FlibustaWebService.getCachedAuthorProfile(webRoot, authorId)
+            } else null
+
             val result = OpdsService.getCategory(path, currentBase)
             result.onSuccess { list ->
                 matchCatalogWithLibrary(list)
                 updateConnectionStateFromRequest(null)
-                _uiState.value = OpdsUiState.Success(list, categoryTitle)
+                val shouldFetchProfile = authorId != null && webRoot != null && cachedProfile == null
+                _uiState.value = OpdsUiState.Success(
+                    books = list,
+                    currentTitle = categoryTitle,
+                    authorProfile = cachedProfile,
+                    isLoadingAuthorProfile = shouldFetchProfile
+                )
+                if (shouldFetchProfile) {
+                    val expectedPath = path
+                    authorProfileJob = viewModelScope.launch {
+                        val fetched = FlibustaWebService.fetchAuthorProfile(webRoot, authorId).getOrNull()
+                        _uiState.update { state ->
+                            if (state is OpdsUiState.Success && currentEntry.path == expectedPath) {
+                                state.copy(
+                                    authorProfile = fetched,
+                                    isLoadingAuthorProfile = false
+                                )
+                            } else {
+                                state
+                            }
+                        }
+                    }
+                }
             }.onFailure { error ->
                 val isConn = OpdsService.isConnectionError(error)
                 updateConnectionStateFromRequest(error)
@@ -461,6 +523,7 @@ class OpdsViewModel(
 
     private fun executeSearch(q: String, scope: OpdsSearchType = _searchScope.value) {
         lastAction = { executeSearch(q, scope) }
+        authorProfileJob?.cancel()
         viewModelScope.launch {
             _uiState.value = OpdsUiState.Loading
             val currentBase = baseUrl.value
