@@ -1762,3 +1762,9 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 - **OPDS Catalog (`OpdsScreen.kt`):**
   - Stored `backEvent.swipeEdge` in nested `PredictiveBackHandler` so inner catalog back drags follow `EDGE_RIGHT` (`-1f`) and `EDGE_LEFT` (`+1f`).
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.2-beta.5 (versionCode 271) — Reliable System Back Swipe-Edge Direction
+- **Navigation (`NavGraph.kt`):**
+  - Removed the `pointerInput` (`PointerEventPass.Initial`) touch-coordinate heuristic that caused random/inverted pop directions when OS gesture navigation intercepted edge swipes.
+  - Collected `LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher?.transitionState` on `Dispatchers.Main.immediate` to record the true `NavigationEvent.swipeEdge` (`EDGE_LEFT` / `EDGE_RIGHT`) before `NavHostEventHandler.onBackCompleted()` resets it, and reset the fallback edge to `EDGE_LEFT` on forward `enterTransition` and top-bar `onNavigateBack`.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
