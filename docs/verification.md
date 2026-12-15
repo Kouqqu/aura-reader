@@ -1736,3 +1736,8 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 - **Release Promotion (`app/build.gradle.kts`, `.github/workflows/build-apk.yml`, `docs/upgrades.md`, `docs/verification.md`):**
   - Merged `beta` (`2.4.1-beta.2`) into `main`, bumped `versionName` to `"2.4.1"` and `versionCode` to `266`, and updated the stable GitHub Release notes in `.github/workflows/build-apk.yml`.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.2-beta.1 (versionCode 267) — Spring Shared-Axis Screen Transitions
+- **Navigation (`NavGraph.kt`):**
+  - Implemented `panoEnterTransition` / `panoExitTransition` helpers (inspired by `pano-scrobbler`) with `spring` physics (`StiffnessMediumLow` enter / `StiffnessHigh` exit), `fade`, `0.9f` subtle scale, and `1/4`-width horizontal slide across all routes and `predictivePop*` transitions.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

@@ -3,6 +3,10 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-15, release `2.4.2-beta.1` (`versionCode 267`).
+`2.4.2-beta.1` changed no dependencies:
+- Pano-Scrobbler-style screen transitions (`NavGraph.kt`): Replaced full-width `tween` slides across all `NavHost` routes (Onboarding, Library, Reader, OPDS Catalog) and predictive back gestures with spring-based Shared-Axis transitions combining `fadeIn`/`fadeOut`, subtle `0.9f ↔ 1.0f` scale, and `1/4` width horizontal slide (`Spring.StiffnessMediumLow` enter / `Spring.StiffnessHigh` exit).
+
 Last updated: 2026-12-13, release `2.4.1` (`versionCode 266`).
 `2.4.1` stable release (promoted from `2.4.1-beta.2`, changed no dependencies since `2.4.1-beta.2`):
 - Promoted `2.4.1-beta.1` and `2.4.1-beta.2` fixes to `main`: restored native OPDS XML feeds for readers count, popularity sorting, and instant covers/annotations while removing raw KB chips; routed `CurrentlyReadingHeroCard` delete actions through Trash with Undo; softened `performPaperFlip` landing haptic.

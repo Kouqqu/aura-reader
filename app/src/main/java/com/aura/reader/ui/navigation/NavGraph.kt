@@ -2,13 +2,17 @@ package com.aura.reader.ui.navigation
 
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,44 +65,25 @@ fun AuraNavGraph(
                 NavHost(
                     navController = navController,
                     startDestination = startDestination,
-                enterTransition = {
-                    slideIntoContainer(
-                        AnimatedContentTransitionScope.SlideDirection.Start,
-                        animationSpec = tween(300, easing = FastOutSlowInEasing)
-                    )
-                },
-                exitTransition = {
-                    slideOutOfContainer(
-                        AnimatedContentTransitionScope.SlideDirection.Start,
-                        animationSpec = tween(300, easing = FastOutSlowInEasing)
-                    )
-                },
-                popEnterTransition = {
-                    slideIntoContainer(
-                        AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = tween(300, easing = FastOutSlowInEasing)
-                    )
-                },
-                popExitTransition = {
-                    slideOutOfContainer(
-                        AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = tween(300, easing = FastOutSlowInEasing)
-                    )
-                },
-                predictivePopEnterTransition = { _ ->
-                    slideIntoContainer(
-                        AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = tween(300, easing = FastOutSlowInEasing),
-                        initialOffset = { -it / 3 }
-                    ) + fadeIn(animationSpec = tween(240))
-                },
-                predictivePopExitTransition = { _ ->
-                    slideOutOfContainer(
-                        AnimatedContentTransitionScope.SlideDirection.End,
-                        animationSpec = tween(300, easing = FastOutSlowInEasing)
-                    )
-                }
-            ) {
+                    enterTransition = {
+                        panoEnterTransition(AnimatedContentTransitionScope.SlideDirection.Start)
+                    },
+                    exitTransition = {
+                        panoExitTransition(AnimatedContentTransitionScope.SlideDirection.Start)
+                    },
+                    popEnterTransition = {
+                        panoEnterTransition(AnimatedContentTransitionScope.SlideDirection.End)
+                    },
+                    popExitTransition = {
+                        panoExitTransition(AnimatedContentTransitionScope.SlideDirection.End)
+                    },
+                    predictivePopEnterTransition = { _ ->
+                        panoEnterTransition(AnimatedContentTransitionScope.SlideDirection.End)
+                    },
+                    predictivePopExitTransition = { _ ->
+                        panoExitTransition(AnimatedContentTransitionScope.SlideDirection.End)
+                    }
+                ) {
                 composable(NavRoutes.ONBOARDING) {
                     OnboardingScreen(
                         preferencesManager = preferencesManager,
@@ -111,23 +96,7 @@ fun AuraNavGraph(
                     )
                 }
 
-                composable(
-                    route = NavRoutes.LIBRARY,
-                    exitTransition = {
-                        slideOutOfContainer(
-                            AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(280, easing = FastOutSlowInEasing),
-                            targetOffset = { -it / 3 }
-                        ) + fadeOut(animationSpec = tween(240))
-                    },
-                    popEnterTransition = {
-                        slideIntoContainer(
-                            AnimatedContentTransitionScope.SlideDirection.End,
-                            animationSpec = tween(280, easing = FastOutSlowInEasing),
-                            initialOffset = { -it / 3 }
-                        ) + fadeIn(animationSpec = tween(240))
-                    }
-                ) {
+                composable(route = NavRoutes.LIBRARY) {
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         LibraryScreen(
                             viewModel = libraryViewModel,
@@ -153,34 +122,7 @@ fun AuraNavGraph(
                     }
                 }
 
-                composable(
-                    route = NavRoutes.READER,
-                    enterTransition = {
-                        slideIntoContainer(
-                            AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(280, easing = FastOutSlowInEasing)
-                        ) + fadeIn(animationSpec = tween(240))
-                    },
-                    exitTransition = {
-                        slideOutOfContainer(
-                            AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(280, easing = FastOutSlowInEasing)
-                        ) + fadeOut(animationSpec = tween(240))
-                    },
-                    popEnterTransition = {
-                        slideIntoContainer(
-                            AnimatedContentTransitionScope.SlideDirection.End,
-                            animationSpec = tween(280, easing = FastOutSlowInEasing),
-                            initialOffset = { -it / 3 }
-                        ) + fadeIn(animationSpec = tween(240))
-                    },
-                    popExitTransition = {
-                        slideOutOfContainer(
-                            AnimatedContentTransitionScope.SlideDirection.End,
-                            animationSpec = tween(280, easing = FastOutSlowInEasing)
-                        )
-                    }
-                ) {
+                composable(route = NavRoutes.READER) {
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         ReaderScreen(
                             viewModel = readerViewModel,
@@ -191,34 +133,7 @@ fun AuraNavGraph(
                     }
                 }
 
-                composable(
-                    route = NavRoutes.CATALOG,
-                    enterTransition = {
-                        slideIntoContainer(
-                            AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(280, easing = FastOutSlowInEasing)
-                        ) + fadeIn(animationSpec = tween(240))
-                    },
-                    exitTransition = {
-                        slideOutOfContainer(
-                            AnimatedContentTransitionScope.SlideDirection.Start,
-                            animationSpec = tween(280, easing = FastOutSlowInEasing)
-                        ) + fadeOut(animationSpec = tween(240))
-                    },
-                    popEnterTransition = {
-                        slideIntoContainer(
-                            AnimatedContentTransitionScope.SlideDirection.End,
-                            animationSpec = tween(280, easing = FastOutSlowInEasing),
-                            initialOffset = { -it / 3 }
-                        ) + fadeIn(animationSpec = tween(240))
-                    },
-                    popExitTransition = {
-                        slideOutOfContainer(
-                            AnimatedContentTransitionScope.SlideDirection.End,
-                            animationSpec = tween(280, easing = FastOutSlowInEasing)
-                        )
-                    }
-                ) {
+                composable(route = NavRoutes.CATALOG) {
                     CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                         OpdsScreen(
                             viewModel = opdsViewModel,
@@ -239,3 +154,34 @@ fun AuraNavGraph(
     }
 }
 }
+
+private const val NAV_SLIDE_OFFSET_DENOMINATOR = 4
+private const val NAV_SCALE_FACTOR = 0.9f
+
+private fun <T> AnimatedContentTransitionScope<T>.panoEnterTransition(
+    towards: AnimatedContentTransitionScope.SlideDirection
+): EnterTransition =
+    fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+        scaleIn(
+            initialScale = NAV_SCALE_FACTOR,
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+        ) +
+        slideIntoContainer(
+            towards = towards,
+            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            initialOffset = { it / NAV_SLIDE_OFFSET_DENOMINATOR }
+        )
+
+private fun <T> AnimatedContentTransitionScope<T>.panoExitTransition(
+    towards: AnimatedContentTransitionScope.SlideDirection
+): ExitTransition =
+    fadeOut(animationSpec = spring(stiffness = Spring.StiffnessHigh)) +
+        scaleOut(
+            targetScale = NAV_SCALE_FACTOR,
+            animationSpec = spring(stiffness = Spring.StiffnessHigh)
+        ) +
+        slideOutOfContainer(
+            towards = towards,
+            animationSpec = spring(stiffness = Spring.StiffnessHigh),
+            targetOffset = { it / NAV_SLIDE_OFFSET_DENOMINATOR }
+        )
