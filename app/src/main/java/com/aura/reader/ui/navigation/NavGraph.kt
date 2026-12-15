@@ -7,8 +7,10 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -108,11 +110,17 @@ fun AuraNavGraph(
                     },
                     predictivePopEnterTransition = { swipeEdge ->
                         val resolved = resolveSwipeEdge(swipeEdge, lastBackSwipeEdge)
-                        sharedAxisEnterTransition(predictivePopSlideDirection(resolved))
+                        sharedAxisEnterTransition(
+                            towards = predictivePopSlideDirection(resolved),
+                            easing = LinearEasing
+                        )
                     },
                     predictivePopExitTransition = { swipeEdge ->
                         val resolved = resolveSwipeEdge(swipeEdge, lastBackSwipeEdge)
-                        sharedAxisExitTransition(predictivePopSlideDirection(resolved))
+                        sharedAxisExitTransition(
+                            towards = predictivePopSlideDirection(resolved),
+                            easing = LinearEasing
+                        )
                     }
                 ) {
                 composable(NavRoutes.ONBOARDING) {
@@ -190,6 +198,9 @@ fun AuraNavGraph(
 
 private const val NAV_SLIDE_OFFSET_DENOMINATOR = 4
 private const val NAV_SCALE_FACTOR = 0.9f
+private const val NAV_ENTER_DURATION_MS = 220
+private const val NAV_EXIT_DURATION_MS = 180
+private val NavEmphasizedDecelerateEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
 
 private fun resolveSwipeEdge(
     swipeEdge: Int,
@@ -212,29 +223,31 @@ private fun predictivePopSlideDirection(
     }
 
 private fun <T> AnimatedContentTransitionScope<T>.sharedAxisEnterTransition(
-    towards: AnimatedContentTransitionScope.SlideDirection
+    towards: AnimatedContentTransitionScope.SlideDirection,
+    easing: Easing = NavEmphasizedDecelerateEasing
 ): EnterTransition =
-    fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) +
+    fadeIn(animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = easing)) +
         scaleIn(
             initialScale = NAV_SCALE_FACTOR,
-            animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+            animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = easing)
         ) +
         slideIntoContainer(
             towards = towards,
-            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+            animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = easing),
             initialOffset = { it / NAV_SLIDE_OFFSET_DENOMINATOR }
         )
 
 private fun <T> AnimatedContentTransitionScope<T>.sharedAxisExitTransition(
-    towards: AnimatedContentTransitionScope.SlideDirection
+    towards: AnimatedContentTransitionScope.SlideDirection,
+    easing: Easing = NavEmphasizedDecelerateEasing
 ): ExitTransition =
-    fadeOut(animationSpec = spring(stiffness = Spring.StiffnessHigh)) +
+    fadeOut(animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = easing)) +
         scaleOut(
             targetScale = NAV_SCALE_FACTOR,
-            animationSpec = spring(stiffness = Spring.StiffnessHigh)
+            animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = easing)
         ) +
         slideOutOfContainer(
             towards = towards,
-            animationSpec = spring(stiffness = Spring.StiffnessHigh),
+            animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = easing),
             targetOffset = { it / NAV_SLIDE_OFFSET_DENOMINATOR }
         )

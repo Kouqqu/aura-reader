@@ -1768,3 +1768,8 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
   - Removed the `pointerInput` (`PointerEventPass.Initial`) touch-coordinate heuristic that caused random/inverted pop directions when OS gesture navigation intercepted edge swipes.
   - Collected `LocalNavigationEventDispatcherOwner.current?.navigationEventDispatcher?.transitionState` on `Dispatchers.Main.immediate` to record the true `NavigationEvent.swipeEdge` (`EDGE_LEFT` / `EDGE_RIGHT`) before `NavHostEventHandler.onBackCompleted()` resets it, and reset the fallback edge to `EDGE_LEFT` on forward `enterTransition` and top-bar `onNavigateBack`.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.2-beta.6 (versionCode 272) — Deterministic Transition Settle Time for Quick Back Swipes
+- **Navigation (`NavGraph.kt`):**
+  - Replaced asymptotic `spring(stiffness = Spring.StiffnessMediumLow)` (~450–500ms invisible tail) with fixed-duration `tween` curves (`220ms` enter / `180ms` exit, `CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)`) and `LinearEasing` for `predictivePop*`, preventing `SeekableTransitionState` from reversing an unfinished forward transition when the user swipes back right after entering a screen.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

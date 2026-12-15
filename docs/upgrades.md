@@ -3,6 +3,10 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-15, release `2.4.2-beta.6` (`versionCode 272`).
+`2.4.2-beta.6` changed no dependencies:
+- Eliminated invisible spring tail causing reversed quick-back transitions (`NavGraph.kt`): Replaced asymptotic `Spring.StiffnessMediumLow` (`~450–500ms` settle tail that kept `NavHost`'s `SeekableTransitionState` reversing the forward `SlideDirection.Start` animation when swiping back right after entering a screen) with fixed-duration `tween` transitions (`220ms` enter / `180ms` exit, Material 3 Emphasized Decelerate easing) and `LinearEasing` on `predictivePop*` for 1:1 finger tracking.
+
 Last updated: 2026-12-15, release `2.4.2-beta.5` (`versionCode 271`).
 `2.4.2-beta.5` changed no dependencies:
 - Reliable system back swipe-edge tracking (`NavGraph.kt`): Replaced the `PointerEventPass.Initial` touch-zone heuristic (which missed OS-intercepted edge back gestures and latched onto arbitrary prior screen taps) with a `Dispatchers.Main.immediate` observer on `LocalNavigationEventDispatcherOwner`'s `transitionState` (`NavigationEventTransitionState.InProgress`), capturing the real `NavigationEvent.swipeEdge` before `NavHostEventHandler.onBackCompleted()` resets it; forward `enterTransition` and top-bar `onNavigateBack` reset the fallback edge to `EDGE_LEFT`.
