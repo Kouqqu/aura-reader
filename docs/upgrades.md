@@ -3,6 +3,12 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-21, release `2.4.2-beta.9` (`versionCode 275`).
+`2.4.2-beta.9` changed dependencies:
+- Reverted `LiquidGlass.kt` (dock, add button, borders, blur, shapes) and `LibraryScreen.kt` (removed `HazeProgressive.verticalGradient` scrim under dock) back to the `2.4.2-beta.7` look.
+- Added `io.github.kyant0:backdrop:2.0.1` and `io.github.kyant0:shapes:1.2.1` (pinned `2.0.1` because `2.0.2` requires `compileSdk 37.2`) and ported `Kyant0/AndroidLiquidGlass`'s real `LiquidToggle` (`KyantLiquidToggle.kt`) wired into `LiquidGlassSwitch` with full gesture consumption so settings rows never double-toggle.
+- Removed the Developer Mode reference from footnote `3` in `SampleBookProvider.kt` (RU/EN).
+
 Last updated: 2026-12-21, release `2.4.2-beta.8` (`versionCode 274`).
 `2.4.2-beta.8` changed dependencies:
 - Toolchain & dependency upgrades (`gradle-wrapper.properties`, `libs.versions.toml`, `app/build.gradle.kts`): Gradle `9.9.2 → 9.9.4`, AGP `9.5.0 → 9.5.3`, Kotlin `2.4.21 → 2.5.0`, Compose BOM `2026.11.01 → 2026.12.00` (Compose `1.13.1`), Haze `2.1.0 → 2.3.0`, Coil `2.7.0 → 3.7.0` (migrated to `coil3` + added `coil-network-okhttp`), OkHttp `4.12.0 → 5.5.1`, AndroidX Biometric `1.2.0-alpha05 → 1.4.0` (+ `biometric-compose:1.4.0`), Core KTX `1.19.1 → 1.20.0`, Lifecycle `2.11.0 → 2.11.1`, Activity Compose `1.13.0 → 1.13.1`, DocumentFile `1.0.1 → 1.1.0`. Moved `biometric` and `telemetrydeck` into `libs.versions.toml`. Kept `telemetrydeck` on `6.3.0` because `7.4.1` requires a dashboard-assigned `.namespace(...)` in `TelemetryDeck.Builder.build()`.

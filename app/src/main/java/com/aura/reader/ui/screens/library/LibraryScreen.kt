@@ -14,11 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 
 import androidx.compose.runtime.CompositionLocalProvider
 import com.aura.reader.ui.components.LocalHazeState
-import dev.chrisbanes.haze.HazeInput
-import dev.chrisbanes.haze.HazeProgressive
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.hazeBlur
 import dev.chrisbanes.haze.hazeSource
 import com.aura.reader.ui.components.expressiveClickable
 import com.aura.reader.ui.components.jellyOverscroll
@@ -1543,41 +1539,25 @@ fun LibraryScreen(
                     }
                 }
             }
-            }
-        }
             if (!isEInk) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(96.dp)
-                        .then(
-                            if (isGlass) {
-                                Modifier.hazeBlur(
-                                    input = HazeInput.Sources(hazeState),
-                                    style = HazeBlurStyle {
-                                        blurRadius(20.dp)
-                                        progressive(
-                                            HazeProgressive.verticalGradient(
-                                                startIntensity = 0f,
-                                                endIntensity = 1f
-                                            )
-                                        )
-                                    }
-                                )
-                            } else Modifier
-                        )
+                        .height(84.dp)
                         .background(
                             androidx.compose.ui.graphics.Brush.verticalGradient(
                                 colorStops = arrayOf(
                                     0.0f to Color.Transparent,
-                                    0.55f to mainScreenBg.copy(alpha = if (isGlass) 0.30f else 0.72f),
-                                    1.0f to mainScreenBg.copy(alpha = if (isGlass) 0.68f else 0.96f)
+                                    0.55f to mainScreenBg.copy(alpha = if (isGlass) 0.45f else 0.72f),
+                                    1.0f to mainScreenBg.copy(alpha = if (isGlass) 0.85f else 0.96f)
                                 )
                             )
                         )
                 )
             }
+            }
+        }
 
         // --- In-Window Sort Menu Overlay (placed outside hazeSource to sample genuine blur) ---
         AnimatedVisibility(

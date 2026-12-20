@@ -1800,3 +1800,13 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
   - Migrated `PrivateFolderDialogs` to `androidx.biometric.compose.rememberAuthenticationLauncher` (`biometric-compose:1.4.0`) and cleaned up Kotlin 2.5 unused-return-value warnings.
   - Rebuilt `LiquidGlassSwitch` with `SwitchDampedDragAnimation` adapting `Kyant0/AndroidLiquidGlass`'s `LiquidToggle` geometry, instant lift, velocity squash-and-stretch, continuous track color lerp, and live Snell lens refraction.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0) with the upgraded stack.
+
+## 2.4.2-beta.9 (versionCode 275) — Revert Dock/Blur, Real Kyant0 `LiquidToggle`, Sample Book Footnote
+- **Reverted Dock & Progressive Blur (`LiquidGlass.kt`, `LibraryScreen.kt`):**
+  - Restored `LiquidGlass.kt` to `2.4.2-beta.7` (dock, `+` button, blur, borders, shapes) and restored the `84.dp` gradient scrim under the dock in `LibraryScreen.kt`.
+- **Real Kyant0 `LiquidToggle` (`gradle/libs.versions.toml`, `app/build.gradle.kts`, `KyantLiquidToggle.kt`, `LiquidGlass.kt`):**
+  - Added `io.github.kyant0:backdrop:2.0.1` (compatible with `compileSdk 37.1`) and `io.github.kyant0:shapes:1.2.1`.
+  - Ported `LiquidToggle`, `DampedDragAnimation`, and `inspectDragGestures` (with full pointer consumption to prevent double-toggles inside clickable settings rows) and delegated `LiquidGlassSwitch` to `KyantLiquidToggle`.
+- **Sample Book (`SampleBookProvider.kt`):**
+  - Rewrote footnote `3` (RU/EN) to describe backups/Google Drive instead of Developer Mode.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

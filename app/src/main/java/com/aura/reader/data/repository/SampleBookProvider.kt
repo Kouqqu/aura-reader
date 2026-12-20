@@ -225,7 +225,7 @@ internal object SampleBookProvider {
         val footnotes = mapOf(
             "1" to "Сноска сработала! Так открываются примечания и комментарии в книгах FB2 и EPUB — без потери места в тексте.",
             "2" to "В режиме Paper Curl страница сгибается вслед за пальцем, а виброотклик имитирует шорох и лёгкое приземление бумаги (на устройствах с линейным вибромотором).",
-            "3" to "Если включён режим разработчика, эту демо-книгу можно снова открыть в любой момент в разделе «Настройки → Общие»."
+            "3" to "Архив бэкапа можно сохранить локально или сразу отправить на Google Диск и восстановить на другом устройстве вместе с прогрессом, цитатами и настройками."
         )
 
         return Book(
@@ -407,7 +407,7 @@ internal object SampleBookProvider {
         val footnotes = mapOf(
             "1" to "Footnote works! Notes and annotations from FB2 and EPUB books open right here without losing your place.",
             "2" to "In Paper Curl mode, the page bends under your finger and gentle haptics mimic paper rustling and landing (on devices with a linear actuator).",
-            "3" to "When Developer Mode is enabled, you can reopen this sample book anytime from Settings → General."
+            "3" to "Backups can be saved locally or sent straight to Google Drive, and restored on another device along with your progress, quotes, and settings."
         )
 
         return Book(

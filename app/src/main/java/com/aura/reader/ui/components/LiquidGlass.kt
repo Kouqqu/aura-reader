@@ -117,24 +117,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalView
 import com.aura.reader.data.model.AppDesignStyle
 import com.aura.reader.ui.theme.LocalAppStrings
-import androidx.compose.foundation.MutatorMutex
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.LayoutDirection
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
-import android.os.SystemClock
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.hazeBlur
-import dev.chrisbanes.haze.glass.ContinuousRoundedCornerShape
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.hazeGlass
 import kotlinx.coroutines.Job
@@ -342,7 +329,7 @@ internal fun liquidGlassContainerFill(
 @Composable
 fun LiquidGlassSurface(
     modifier: Modifier = Modifier,
-    shape: Shape = ContinuousRoundedCornerShape(28.dp),
+    shape: Shape = RoundedCornerShape(28.dp),
     clarity: Float = 0.85f,
     isDark: Boolean = isSystemInDarkTheme(),
     highlightIntensity: Float = 1.0f,
@@ -447,45 +434,27 @@ fun FloatingNavigationIsland(
         val haptic = LocalHapticFeedback.current
         val isAmoled = isDark && MaterialTheme.colorScheme.background == Color.Black
 
-        val dockShape = ContinuousRoundedCornerShape(30.dp)
+        val dockShape = RoundedCornerShape(30.dp)
         val hazeState = LocalHazeState.current
+        val hazeModifier = if (hazeState != null) {
+            Modifier.clip(dockShape).hazeBlur(
+                input = HazeInput.Sources(hazeState),
+                style = HazeBlurStyle {
+                    blurRadius(LIQUID_GLASS_BLUR_RADIUS)
+                    noiseFactor(LIQUID_GLASS_NOISE_FACTOR)
+                }
+            )
+        } else Modifier
+
         val dockBgColor = liquidGlassContainerFill(
             isDark = isDark,
             isAmoled = isAmoled,
             hasHaze = hazeState != null
         )
         val dockBorderColor = if (isDark) {
-            Color.White.copy(alpha = 0.08f)
+            Color.White.copy(alpha = 0.06f)
         } else {
-            Color.Black.copy(alpha = 0.06f)
-        }
-        val hazeModifier = if (hazeState != null) {
-            Modifier.hazeGlass(
-                input = HazeInput.Sources(hazeState),
-                style = GlassStyle {
-                    shape(dockShape)
-                    tint(dockBgColor)
-                    fallbackColor(dockBgColor)
-                    rimHighlight(
-                        intensity = if (isDark) 0.55f else 0.7f,
-                        width = 1.dp,
-                        sides = 0.35f
-                    )
-                    edgeOutline(
-                        color = dockBorderColor,
-                        width = 0.6.dp
-                    )
-                }
-            )
-        } else {
-            Modifier
-                .clip(dockShape)
-                .background(dockBgColor)
-                .border(
-                    width = 0.6.dp,
-                    color = dockBorderColor,
-                    shape = dockShape
-                )
+            Color.Black.copy(alpha = 0.05f)
         }
 
         Box(
@@ -503,8 +472,14 @@ fun FloatingNavigationIsland(
                 )
                 .height(60.dp)
                 .width(294.dp)
-                .then(hazeModifier)
                 .clip(dockShape)
+                .then(hazeModifier)
+                .background(dockBgColor)
+                .border(
+                    width = 0.6.dp,
+                    color = dockBorderColor,
+                    shape = dockShape
+                )
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -810,7 +785,7 @@ fun FloatingNavigationIsland(
         // MATERIAL 3 EXPRESSIVE STYLE (Authentic Chumpy-style Pill Dock)
         val density = LocalDensity.current
         val haptic = LocalHapticFeedback.current
-        val dockShape = ContinuousRoundedCornerShape(30.dp)
+        val dockShape = RoundedCornerShape(30.dp)
         val isAmoled = isDark && MaterialTheme.colorScheme.background == Color.Black
 
         val m3DockBgColor = if (isDark) {
@@ -982,6 +957,15 @@ fun FloatingAddGlassButton(
     val haptic = LocalHapticFeedback.current
     val shape = CircleShape
     val hazeState = LocalHazeState.current
+    val hazeModifier = if (isGlass && hazeState != null) {
+        Modifier.clip(shape).hazeBlur(
+            input = HazeInput.Sources(hazeState),
+            style = HazeBlurStyle {
+                blurRadius(LIQUID_GLASS_BLUR_RADIUS)
+                noiseFactor(LIQUID_GLASS_NOISE_FACTOR)
+            }
+        )
+    } else Modifier
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -998,41 +982,13 @@ fun FloatingAddGlassButton(
 
     if (isGlass) {
         val isAmoled = isDark && MaterialTheme.colorScheme.background == Color.Black
-        // Exact same dock glass styling as FloatingNavigationIsland (Haze 2.3 hazeGlass + rim/edge)
+        // Exact same dock glass styling as FloatingNavigationIsland
         val dockBgColor = liquidGlassContainerFill(
             isDark = isDark,
             isAmoled = isAmoled,
             hasHaze = hazeState != null
         )
-        val dockBorderColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
-        val glassModifier = if (hazeState != null) {
-            Modifier.hazeGlass(
-                input = HazeInput.Sources(hazeState),
-                style = GlassStyle {
-                    shape(ContinuousRoundedCornerShape(30.dp))
-                    tint(dockBgColor)
-                    fallbackColor(dockBgColor)
-                    rimHighlight(
-                        intensity = if (isDark) 0.55f else 0.7f,
-                        width = 1.dp,
-                        sides = 0.35f
-                    )
-                    edgeOutline(
-                        color = dockBorderColor,
-                        width = 0.6.dp
-                    )
-                }
-            )
-        } else {
-            Modifier
-                .clip(shape)
-                .background(dockBgColor)
-                .border(
-                    width = 0.6.dp,
-                    color = dockBorderColor,
-                    shape = shape
-                )
-        }
+        val dockBorderColor = if (isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.05f)
 
         // Exact same inner pill styling as the sliding tablet in the dock
         val pillBgColor = if (isDark) {
@@ -1071,8 +1027,14 @@ fun FloatingAddGlassButton(
                     scaleX = containerScale
                     scaleY = containerScale
                 }
-                .then(glassModifier)
                 .clip(shape)
+                .then(hazeModifier)
+                .background(dockBgColor)
+                .border(
+                    width = 0.6.dp,
+                    color = dockBorderColor,
+                    shape = shape
+                )
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -1177,7 +1139,7 @@ fun LiquidGlassFilterChip(
         } else {
             if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
         }
-        val shape = ContinuousRoundedCornerShape(14.dp)
+        val shape = RoundedCornerShape(14.dp)
 
         Box(
             modifier = modifier
@@ -1263,13 +1225,8 @@ fun LiquidGlassFilterChip(
 
 
 /**
- * Liquid Glass toggle switch adapted from Kyant0/AndroidLiquidGlass's `LiquidToggle`:
- * - Exact 64×28dp capsule track and 40×24dp resting pill thumb (20dp travel).
- * - Immediate damped press lift (`scale` up to `1.5×` with asymmetric `scaleX`/`scaleY` springs)
- *   that stays lifted until the thumb reaches its destination — even on quick taps or row toggles.
- * - Velocity-driven horizontal stretch / vertical squash during slides.
- * - Continuous track color interpolation (`lerp` with thumb fraction).
- * - Crystal-clear AGSL Snell lens refraction (API 33+) with ambient specular rim and inner shadow.
+ * Authentic Liquid Glass toggle switch powered by `io.github.kyant0:backdrop`
+ * (`KyantLiquidToggle`).
  */
 @Composable
 fun LiquidGlassSwitch(
@@ -1279,324 +1236,13 @@ fun LiquidGlassSwitch(
     enabled: Boolean = true,
     useDynamicColor: Boolean = LocalMaterialYouEnabled.current
 ) {
-    val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
-    val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
-    val animationScope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-
-    val latestChecked by rememberUpdatedState(checked)
-    val latestOnCheckedChange by rememberUpdatedState(onCheckedChange)
-    val latestEnabled by rememberUpdatedState(enabled)
-
-    val outerWidth = 76.dp
-    val outerHeight = 44.dp
-    val trackWidth = 64.dp
-    val trackHeight = 28.dp
-    val thumbWidth = 40.dp
-    val thumbHeight = 24.dp
-    val dragWidthDp = 20.dp // 64 - 4 - 40
-    val dragWidthPx = with(density) { dragWidthDp.toPx() }
-    val outerWidthPx = with(density) { outerWidth.toPx() }
-    val outerHeightPx = with(density) { outerHeight.toPx() }
-    val thumbWidthPx = with(density) { thumbWidth.toPx() }
-    val thumbHeightPx = with(density) { thumbHeight.toPx() }
-    val trackShape = RoundedCornerShape(percent = 50)
-    val thumbShape = RoundedCornerShape(percent = 50)
-
-    var didDrag by remember { mutableStateOf(false) }
-    var fraction by remember { mutableFloatStateOf(if (checked) 1f else 0f) }
-    var lastHapticOn by remember { mutableStateOf(checked) }
-
-    val dampedDrag = remember(animationScope) {
-        SwitchDampedDragAnimation(
-            animationScope = animationScope,
-            initialValue = if (checked) 1f else 0f,
-            valueRange = 0f..1f,
-            visibilityThreshold = 0.001f,
-            initialScale = 1f,
-            pressedScale = 1.5f,
-            onDragStarted = {
-                didDrag = false
-                lastHapticOn = fraction >= 0.5f
-            },
-            onDragStopped = {
-                if (!latestEnabled) return@SwitchDampedDragAnimation
-                if (didDrag) {
-                    val next = targetValue >= 0.5f
-                    fraction = if (next) 1f else 0f
-                    if (next != latestChecked) {
-                        latestOnCheckedChange(next)
-                    }
-                    didDrag = false
-                } else {
-                    val next = !latestChecked
-                    fraction = if (next) 1f else 0f
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    latestOnCheckedChange(next)
-                }
-            },
-            onDrag = { dragAmount ->
-                if (!latestEnabled) return@SwitchDampedDragAnimation
-                if (!didDrag && abs(dragAmount.x) > 0f) {
-                    didDrag = true
-                }
-                val delta = dragAmount.x / dragWidthPx
-                fraction = if (isLtr) {
-                    (fraction + delta).coerceIn(0f, 1f)
-                } else {
-                    (fraction - delta).coerceIn(0f, 1f)
-                }
-                val nowOn = fraction >= 0.5f
-                if (nowOn != lastHapticOn) {
-                    lastHapticOn = nowOn
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-            }
-        )
-    }
-
-    LaunchedEffect(dampedDrag) {
-        snapshotFlow { fraction }
-            .collectLatest { value ->
-                dampedDrag.updateValue(value)
-            }
-    }
-    LaunchedEffect(Unit) {
-        snapshotFlow { latestChecked }
-            .collectLatest { isSelected ->
-                val target = if (isSelected) 1f else 0f
-                if (target != fraction) {
-                    fraction = target
-                    dampedDrag.animateToValue(target)
-                }
-            }
-    }
-
-    val offTrackColor = if (isDark) Color(0x5C787880) else Color(0x33787878)
-    val onTrackColor = if (useDynamicColor) {
-        if (isDark) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primary
-    } else {
-        if (isDark) Color(0xFF30D158) else Color(0xFF34C759)
-    }
-
-    val pos = dampedDrag.value.coerceIn(0f, 1f)
-    val press = dampedDrag.pressProgress.coerceIn(0f, 1f)
-    val velocityFactor = dampedDrag.velocity / 50f
-    val thumbScaleX = dampedDrag.scaleX / (1f - (velocityFactor * 0.75f).coerceIn(-0.2f, 0.2f))
-    val thumbScaleY = dampedDrag.scaleY * (1f - (velocityFactor * 0.25f).coerceIn(-0.2f, 0.2f))
-    val thumbOffsetX = if (isLtr) (pos - 0.5f) * dragWidthPx else (0.5f - pos) * dragWidthPx
-
-    Box(
-        modifier = modifier
-            .size(width = outerWidth, height = outerHeight)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
-            .semantics { role = Role.Switch }
-            .then(if (enabled) dampedDrag.modifier else Modifier),
-        contentAlignment = Alignment.Center
-    ) {
-        // 1. Track: continuous color lerp + Snell refraction synced directly to the live lens scale & offset
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .liquidRefraction(
-                    centerPx = Offset(outerWidthPx * 0.5f + thumbOffsetX, outerHeightPx * 0.5f),
-                    sizePx = Size(thumbWidthPx * thumbScaleX, thumbHeightPx * thumbScaleY),
-                    radiusPx = thumbHeightPx * thumbScaleY * 0.5f,
-                    refractiveIndex = 1f + 0.42f * press,
-                    refractionWidthPx = thumbHeightPx * thumbScaleY * 0.46f,
-                    intensity = press,
-                    blurRadiusPx = 0f
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = trackWidth, height = trackHeight)
-                    .clip(trackShape)
-                    .drawBehind {
-                        drawRect(lerp(offTrackColor, onTrackColor, pos))
-                    }
-            )
-        }
-
-        // 2. Thumb: Kyant0-style liquid droplet — instant lift, squash/stretch, clear refracted lens
-        Box(
-            modifier = Modifier
-                .size(width = thumbWidth, height = thumbHeight)
-                .graphicsLayer {
-                    translationX = thumbOffsetX
-                    scaleX = thumbScaleX
-                    scaleY = thumbScaleY
-                    shadowElevation = with(density) { (4.dp * (1f + press * 0.6f)).toPx() }
-                    shape = thumbShape
-                    clip = false
-                    ambientShadowColor = Color.Black.copy(alpha = 0.08f + 0.14f * press)
-                    spotShadowColor = Color.Black.copy(alpha = 0.10f + 0.18f * press)
-                }
-                .clip(thumbShape)
-        ) {
-            // Solid white core fading smoothly out as the pill turns into a clear glass lens
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .drawBehind {
-                        drawRect(Color.White.copy(alpha = (1f - press).coerceIn(0f, 1f)))
-                    }
-            )
-
-            // Frosted edge blur fading down to 0 as press progresses so refraction turns razor-sharp
-            if (press > 0.01f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = press }
-                        .background(
-                            Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0.0f to Color.White.copy(alpha = 0.24f),
-                                    0.35f to Color.White.copy(alpha = 0.02f),
-                                    0.72f to Color.Black.copy(alpha = 0.05f),
-                                    1.0f to Color.White.copy(alpha = 0.18f)
-                                )
-                            )
-                        )
-                        // Subtle inner shadow + ambient specular rim highlight (matching Highlight.Ambient + InnerShadow)
-                        .border(
-                            width = 1.dp,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.85f),
-                                    Color.White.copy(alpha = 0.20f),
-                                    Color.Black.copy(alpha = 0.10f),
-                                    Color.White.copy(alpha = 0.55f)
-                                )
-                            ),
-                            shape = thumbShape
-                        )
-                )
-            }
-        }
-    }
-}
-
-private class SwitchDampedDragAnimation(
-    private val animationScope: kotlinx.coroutines.CoroutineScope,
-    initialValue: Float,
-    private val valueRange: ClosedFloatingPointRange<Float>,
-    visibilityThreshold: Float,
-    private val initialScale: Float,
-    private val pressedScale: Float,
-    private val onDragStarted: SwitchDampedDragAnimation.(Offset) -> Unit,
-    private val onDragStopped: SwitchDampedDragAnimation.() -> Unit,
-    private val onDrag: SwitchDampedDragAnimation.(Offset) -> Unit
-) {
-    private val valueAnimationSpec = spring(dampingRatio = 1f, stiffness = 1000f, visibilityThreshold = visibilityThreshold)
-    private val velocityAnimationSpec = spring(dampingRatio = 0.5f, stiffness = 300f, visibilityThreshold = visibilityThreshold * 10f)
-    private val pressProgressAnimationSpec = spring(dampingRatio = 1f, stiffness = 1000f, visibilityThreshold = 0.001f)
-    private val scaleXAnimationSpec = spring(dampingRatio = 0.6f, stiffness = 250f, visibilityThreshold = 0.001f)
-    private val scaleYAnimationSpec = spring(dampingRatio = 0.7f, stiffness = 250f, visibilityThreshold = 0.001f)
-
-    private val valueAnimation = Animatable(initialValue, visibilityThreshold)
-    private val velocityAnimation = Animatable(0f, 5f)
-    private val pressProgressAnimation = Animatable(0f, 0.001f)
-    private val scaleXAnimation = Animatable(initialScale, 0.001f)
-    private val scaleYAnimation = Animatable(initialScale, 0.001f)
-
-    private val mutatorMutex = MutatorMutex()
-    private val velocityTracker = VelocityTracker()
-
-    val value: Float get() = valueAnimation.value
-    val targetValue: Float get() = valueAnimation.targetValue
-    val pressProgress: Float get() = pressProgressAnimation.value
-    val scaleX: Float get() = scaleXAnimation.value
-    val scaleY: Float get() = scaleYAnimation.value
-    val velocity: Float get() = velocityAnimation.value
-
-    val modifier: Modifier = Modifier.pointerInput(Unit) {
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            val pointerId = down.id
-            var lastPosition = down.position
-            onDragStarted(down.position)
-            press()
-
-            try {
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                    if (change.isConsumed) break
-                    if (!change.pressed) {
-                        change.consume()
-                        break
-                    }
-                    val dragAmount = change.position - lastPosition
-                    lastPosition = change.position
-                    onDrag(dragAmount)
-                    change.consume()
-                }
-            } finally {
-                onDragStopped()
-                release()
-            }
-        }
-    }
-
-    fun press() {
-        velocityTracker.resetTracking()
-        animationScope.launch {
-            launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
-            launch { scaleXAnimation.animateTo(pressedScale, scaleXAnimationSpec) }
-            launch { scaleYAnimation.animateTo(pressedScale, scaleYAnimationSpec) }
-        }
-    }
-
-    fun release() {
-        animationScope.launch {
-            withFrameNanos { }
-            if (value != targetValue) {
-                val threshold = (valueRange.endInclusive - valueRange.start) * 0.025f
-                snapshotFlow { valueAnimation.value }
-                    .filter { abs(it - valueAnimation.targetValue) < threshold }
-                    .first()
-            }
-            launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
-            launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
-            launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
-        }
-    }
-
-    fun updateValue(newValue: Float) {
-        val target = newValue.coerceIn(valueRange)
-        animationScope.launch {
-            valueAnimation.animateTo(target, valueAnimationSpec) {
-                updateVelocity()
-            }
-        }
-    }
-
-    fun animateToValue(newValue: Float) {
-        animationScope.launch {
-            mutatorMutex.mutate {
-                press()
-                val target = newValue.coerceIn(valueRange)
-                launch { valueAnimation.animateTo(target, valueAnimationSpec) }
-                if (velocity != 0f) {
-                    launch { velocityAnimation.animateTo(0f, velocityAnimationSpec) }
-                }
-                release()
-            }
-        }
-    }
-
-    private fun updateVelocity() {
-        velocityTracker.addPosition(SystemClock.uptimeMillis(), Offset(value, 0f))
-        val targetVelocity = velocityTracker.calculateVelocity().x /
-            (valueRange.endInclusive - valueRange.start).coerceAtLeast(0.001f)
-        animationScope.launch {
-            velocityAnimation.animateTo(targetVelocity, velocityAnimationSpec)
-        }
-    }
+    KyantLiquidToggle(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        useDynamicColor = useDynamicColor
+    )
 }
 /**
  * Card surface that adapts between Material 3 container and iOS Liquid Glass.
@@ -1607,7 +1253,7 @@ fun LiquidGlassCard(
     isGlass: Boolean = false,
     isDark: Boolean = isSystemInDarkTheme(),
     clarity: Float = 0.85f,
-    shape: Shape = ContinuousRoundedCornerShape(24.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     content: @Composable () -> Unit
 ) {
     if (isGlass) {
@@ -1643,7 +1289,7 @@ fun LiquidGlassMenuContainer(
     isSepia: Boolean = MaterialTheme.colorScheme.background == SepiaBackground,
     hazeState: HazeState? = LocalHazeState.current,
     modifier: Modifier = Modifier,
-    shape: Shape = ContinuousRoundedCornerShape(22.dp),
+    shape: Shape = RoundedCornerShape(22.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     if (isGlass) {

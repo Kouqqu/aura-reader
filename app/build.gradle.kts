@@ -15,8 +15,8 @@ android {
         applicationId = "com.aura.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 274
-        versionName = "2.4.2-beta.8"
+        versionCode = 275
+        versionName = "2.4.2-beta.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -109,6 +109,8 @@ dependencies {
     implementation(libs.haze.blur)
     implementation(libs.haze.glass)
     implementation(libs.haze.glass.material3)
+    implementation(libs.kyant.backdrop)
+    implementation(libs.kyant.shapes)
     implementation("androidx.compose.ui:ui-text-google-fonts")
 
     implementation(libs.androidx.navigation.compose)
