@@ -1,5 +1,23 @@
 package com.aura.reader.ui.screens.reader
 import com.aura.reader.ui.components.sheetTopClearance
+import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.characterAddAll
+import com.aura.reader.ui.theme.characterAddContentDesc
+import com.aura.reader.ui.theme.characterAddManually
+import com.aura.reader.ui.theme.characterEditTitle
+import com.aura.reader.ui.theme.characterFindOnWikipedia
+import com.aura.reader.ui.theme.characterNameLabel
+import com.aura.reader.ui.theme.characterNewTitle
+import com.aura.reader.ui.theme.characterNoteLabel
+import com.aura.reader.ui.theme.characterNotePlaceholder
+import com.aura.reader.ui.theme.characterRoleLabel
+import com.aura.reader.ui.theme.characterRolePlaceholder
+import com.aura.reader.ui.theme.charactersEmptySubtitle
+import com.aura.reader.ui.theme.charactersEmptyTitle
+import com.aura.reader.ui.theme.charactersFoundCount
+import com.aura.reader.ui.theme.charactersSheetTitle
+import com.aura.reader.ui.theme.manuallyShort
+import com.aura.reader.ui.theme.wikipediaShort
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 
@@ -44,7 +62,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,8 +97,9 @@ fun CharactersBottomSheet(
     onSearchInBook: (name: String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val strings = LocalAppStrings.current
     // Open at half-screen by default (like other reader sheets); user can drag up to expand
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden)
     SyncBottomSheetSystemBars(isThemeDark = isDark)
     val scope = rememberCoroutineScope()
 
@@ -148,7 +167,7 @@ fun CharactersBottomSheet(
             },
             title = {
                 Text(
-                    text = if (editingCharacter == null) "Новый персонаж" else "Редактировать персонажа",
+                    text = if (editingCharacter == null) strings.characterNewTitle else strings.characterEditTitle,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -157,7 +176,7 @@ fun CharactersBottomSheet(
                     OutlinedTextField(
                         value = nameInput,
                         onValueChange = { nameInput = it },
-                        label = { Text("Имя") },
+                        label = { Text(strings.characterNameLabel) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -165,8 +184,8 @@ fun CharactersBottomSheet(
                     OutlinedTextField(
                         value = roleInput,
                         onValueChange = { roleInput = it },
-                        label = { Text("Роль / кто это") },
-                        placeholder = { Text("Напр. главный герой, наставник…") },
+                        label = { Text(strings.characterRoleLabel) },
+                        placeholder = { Text(strings.characterRolePlaceholder) },
                         singleLine = true,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -174,8 +193,8 @@ fun CharactersBottomSheet(
                     OutlinedTextField(
                         value = notesInput,
                         onValueChange = { notesInput = it },
-                        label = { Text("Заметка") },
-                        placeholder = { Text("Связи, детали сюжета, характер…") },
+                        label = { Text(strings.characterNoteLabel) },
+                        placeholder = { Text(strings.characterNotePlaceholder) },
                         minLines = 2,
                         maxLines = 5,
                         shape = RoundedCornerShape(12.dp),
@@ -200,7 +219,7 @@ fun CharactersBottomSheet(
                         notesInput = ""
                     }
                 ) {
-                    Text("Сохранить")
+                    Text(strings.save)
                 }
             },
             dismissButton = {
@@ -208,7 +227,7 @@ fun CharactersBottomSheet(
                     showEditorDialog = false
                     editingCharacter = null
                 }) {
-                    Text("Отмена")
+                    Text(strings.cancel)
                 }
             }
         )
@@ -237,7 +256,7 @@ fun CharactersBottomSheet(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Персонажи книги",
+                        text = strings.charactersSheetTitle,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
@@ -260,7 +279,7 @@ fun CharactersBottomSheet(
                         if (isDiscoveringWiki || isDiscoveringLocal) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                         } else {
-                            Icon(Icons.Rounded.Add, contentDescription = "Добавить персонажа")
+                            Icon(Icons.Rounded.Add, contentDescription = strings.characterAddContentDesc)
                         }
                     }
                     DropdownMenu(
@@ -268,7 +287,7 @@ fun CharactersBottomSheet(
                         onDismissRequest = { showAddMenu = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Добавить вручную") },
+                            text = { Text(strings.characterAddManually) },
                             leadingIcon = { Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             onClick = {
                                 showAddMenu = false
@@ -280,7 +299,7 @@ fun CharactersBottomSheet(
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("Найти в Википедии") },
+                            text = { Text(strings.characterFindOnWikipedia) },
                             leadingIcon = { Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(18.dp)) },
                             onClick = {
                                 showAddMenu = false
@@ -320,13 +339,13 @@ fun CharactersBottomSheet(
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Text(
-                            text = "Список персонажей пока пуст",
+                            text = strings.charactersEmptyTitle,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Найдите героев автоматически или добавьте вручную.",
+                            text = strings.charactersEmptySubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -344,7 +363,7 @@ fun CharactersBottomSheet(
                             ) {
                                 Icon(Icons.Rounded.Public, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Википедия", maxLines = 1)
+                                Text(strings.wikipediaShort, maxLines = 1)
                             }
                             OutlinedButton(
                                 onClick = {
@@ -359,7 +378,7 @@ fun CharactersBottomSheet(
                             ) {
                                 Icon(Icons.Rounded.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Вручную", maxLines = 1)
+                                Text(strings.manuallyShort, maxLines = 1)
                             }
                         }
                     }
@@ -377,7 +396,7 @@ fun CharactersBottomSheet(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Найденные герои (${visibleCandidates.size})",
+                                    text = strings.charactersFoundCount(visibleCandidates.size),
                                     style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold,
                                     color = MaterialTheme.colorScheme.primary
@@ -392,7 +411,7 @@ fun CharactersBottomSheet(
                                             discoveryStatus = null
                                         }
                                     ) {
-                                        Text("Добавить всех")
+                                        Text(strings.characterAddAll)
                                     }
                                     IconButton(
                                         onClick = {

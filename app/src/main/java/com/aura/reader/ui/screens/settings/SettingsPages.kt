@@ -60,6 +60,8 @@ import com.aura.reader.ui.components.jellyOverscroll
 import com.aura.reader.ui.screens.library.UpdateCheckState
 import com.aura.reader.ui.theme.AppLanguage
 import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.updateChannelBetaDesc
+import com.aura.reader.ui.theme.updateChannelReleaseDesc
 import com.aura.reader.ui.theme.LocalEInkMode
 
 @Composable
@@ -305,6 +307,7 @@ fun SettingsGeneralPage(
     booksWithoutMetadataCount: Int = 0,
     onClearCache: (() -> Unit)? = null,
     cacheSizeString: String = "0 КБ",
+    onOpenSampleBook: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -381,7 +384,8 @@ fun SettingsGeneralPage(
                             Toast.makeText(context, "$remaining", Toast.LENGTH_SHORT).show()
                         }
                     }
-                }
+                },
+                onOpenSampleBook = onOpenSampleBook
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -442,7 +446,7 @@ fun SettingsGeneralPage(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(strings.updateChannelRelease, fontWeight = FontWeight.SemiBold)
-                                Text("Официальные стабильные сборки", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(strings.updateChannelReleaseDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Spacer(modifier = Modifier.height(8.dp))
@@ -460,7 +464,7 @@ fun SettingsGeneralPage(
                             Spacer(modifier = Modifier.width(8.dp))
                             Column {
                                 Text(strings.updateChannelBeta, fontWeight = FontWeight.SemiBold)
-                                Text("Предварительные сборки с новыми функциями", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(strings.updateChannelBetaDesc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     }

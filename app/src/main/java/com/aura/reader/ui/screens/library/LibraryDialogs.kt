@@ -47,6 +47,8 @@ import com.aura.reader.R
 import com.aura.reader.data.model.Book
 import com.aura.reader.data.updater.UpdateInfo
 import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.inFavorites
+import com.aura.reader.ui.theme.userCollectionsLabel
 
 @Composable
 fun LibraryDialogs(
@@ -285,7 +287,7 @@ fun LibraryDialogs(
                             onCheckedChange = { isFavorite = it }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("В избранном", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(strings.inFavorites, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     }
 
                     Spacer(modifier = Modifier.height(8.dp))
@@ -293,7 +295,7 @@ fun LibraryDialogs(
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "Пользовательские коллекции",
+                        text = strings.userCollectionsLabel,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,

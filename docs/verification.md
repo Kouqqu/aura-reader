@@ -1782,3 +1782,21 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 - **Navigation (`NavGraph.kt`):**
   - Unified all screen transitions (including `predictivePop*`) on `CubicBezierEasing(0.2f, 0f, 0f, 1f)` (`240ms` enter / `220ms` exit) so back gestures and top-bar back arrows have matched, natural pacing.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.2-beta.8 (versionCode 274) — Upgrades, Haze 2.3, Liquid Toggle, Demo Book, Sheet API & Localization
+- **Dependency Upgrades (`gradle-wrapper.properties`, `gradle/libs.versions.toml`, `app/build.gradle.kts`, 5 Coil files):**
+  - Upgraded Gradle `9.9.4`, AGP `9.5.3`, Kotlin `2.5.0`, Compose BOM `2026.12.00`, Haze `2.3.0`, Coil `3.7.0` (`coil3` + `coil-network-okhttp`, `result.image.width/height` in `ReaderBlocks.kt`), OkHttp `5.5.1`, Biometric `1.4.0`, Core KTX `1.20.0`, Lifecycle `2.11.1`, Activity Compose `1.13.1`, DocumentFile `1.1.0`.
+  - Reverted `telemetrydeck` to `6.3.0` after verifying `7.4.1`'s `Builder.build()` throws without a dashboard `namespace`.
+- **UI & Theme (`Theme.kt`, `MainActivity.kt`, `ExpressiveButtons.kt`):**
+  - Disabled ripple globally in `AppDesignStyle.LIQUID_GLASS` (preserving ripples in Material and E-Ink); updated `ExpressiveButtons.kt` to respect `LocalIndication.current`.
+- **Demo Book (`SampleBookProvider.kt`, `BookRepository.kt`, `LibraryViewModel.kt`, `SettingsSections.kt`, `SettingsPages.kt`, `LibraryScreen.kt`, `SampleBookProviderTest.kt`):**
+  - Updated sample book to a 6-chapter interactive RU/EN guide with rich `FormattedBlock`s and footnotes `[1]`–`[3]`; added a Developer Mode button in `SettingsUpdatesSection` to reopen it anytime.
+- **Bottom Sheet API & Localization (15 bottom-sheet files, `UiExtraStrings.kt`, 10 UI files):**
+  - Migrated `rememberModalBottomSheetState(skipPartiallyExpanded = false)` to `rememberBottomSheetState(initialValue = SheetValue.Hidden)` and removed unused import in `SettingsComponents.kt`.
+  - Moved remaining hardcoded Russian UI labels (including `OpdsAuthorProfileCard`) into `UiExtraStrings.kt` across all 7 languages.
+- **Haze 2.3, Progressive Blur, Biometric Compose & Kotlin 2.5 Cleanup (`LiquidGlass.kt`, `LibraryScreen.kt`, `PrivateFolderDialogs.kt`, `BoundedStreams.kt`, `CrashLog.kt`, `HighRefresh.kt`, regression tests):**
+  - Switched `LiquidGlassSurface`, `FloatingNavigationIsland`, `FloatingAddGlassButton`, `LiquidGlassFilterChip`, `LiquidGlassCard`, and `LiquidGlassMenuContainer` to `ContinuousRoundedCornerShape`.
+  - Upgraded `FloatingNavigationIsland` and `FloatingAddGlassButton` to `hazeGlass` with `rimHighlight` and `edgeOutline`, and added `HazeProgressive.verticalGradient` progressive blur behind the floating bottom dock outside `hazeSource(hazeState)` in `LibraryScreen`.
+  - Migrated `PrivateFolderDialogs` to `androidx.biometric.compose.rememberAuthenticationLauncher` (`biometric-compose:1.4.0`) and cleaned up Kotlin 2.5 unused-return-value warnings.
+  - Rebuilt `LiquidGlassSwitch` with `SwitchDampedDragAnimation` adapting `Kyant0/AndroidLiquidGlass`'s `LiquidToggle` geometry, instant lift, velocity squash-and-stretch, continuous track color lerp, and live Snell lens refraction.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0) with the upgraded stack.

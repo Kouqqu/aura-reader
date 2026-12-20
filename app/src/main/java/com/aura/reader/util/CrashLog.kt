@@ -25,7 +25,7 @@ object CrashLog {
         isInstalled = true
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            runCatching {
+            val _ = runCatching {
                 recordCrash(context.applicationContext, thread, throwable)
             }
             defaultHandler?.uncaughtException(thread, throwable)

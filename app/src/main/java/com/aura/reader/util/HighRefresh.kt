@@ -7,7 +7,7 @@ import android.view.Window
 object HighRefresh {
     fun apply(window: Window, isEInk: Boolean = false) {
         if (isEInk) return
-        runCatching {
+        val _ = runCatching {
             val display: Display = (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.context.display else null)
                 ?: @Suppress("DEPRECATION") window.windowManager.defaultDisplay
             val current = display.mode

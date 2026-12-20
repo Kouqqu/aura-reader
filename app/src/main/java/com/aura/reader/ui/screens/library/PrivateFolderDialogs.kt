@@ -58,7 +58,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.fragment.app.FragmentActivity
+import androidx.biometric.AuthenticationRequest
+import androidx.biometric.AuthenticationResult
+import androidx.biometric.compose.rememberAuthenticationLauncher
 import com.aura.reader.data.model.Book
 import com.aura.reader.ui.theme.LocalAppStrings
 import com.aura.reader.util.BiometricHelper
@@ -191,19 +193,26 @@ internal fun UnlockPrivateFolderDialog(
 ) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
-    val activity = context as? FragmentActivity
     val isBiometricAvailable = remember(context) { BiometricHelper.isBiometricAvailable(context) }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
+    val authLauncher = rememberAuthenticationLauncher { result ->
+        if (result is AuthenticationResult.Success) {
+            onBiometricUnlock?.invoke()
+        }
+    }
+
     val triggerBiometric = {
-        if (activity != null && isBiometricAvailable && onBiometricUnlock != null) {
-            BiometricHelper.promptBiometric(
-                activity = activity,
-                title = strings.privateFolderUnlockTitle,
-                subtitle = strings.privateFolderUnlockDesc,
-                negativeButtonText = strings.cancel,
-                onSuccess = { onBiometricUnlock() }
+        if (isBiometricAvailable && onBiometricUnlock != null) {
+            authLauncher.launch(
+                AuthenticationRequest.biometricRequest(
+                    title = strings.privateFolderUnlockTitle,
+                    AuthenticationRequest.Biometric.Fallback.CustomOption(strings.cancel)
+                ) {
+                    setSubtitle(strings.privateFolderUnlockDesc)
+                    setMinStrength(AuthenticationRequest.Biometric.Strength.Class2)
+                }
             )
         }
     }
@@ -265,7 +274,7 @@ internal fun UnlockPrivateFolderDialog(
                                 IconButton(onClick = triggerBiometric) {
                                     Icon(
                                         imageVector = Icons.Rounded.Fingerprint,
-                                        contentDescription = "Биометрия",
+                                        contentDescription = strings.privateFolderUnlockTitle,
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }

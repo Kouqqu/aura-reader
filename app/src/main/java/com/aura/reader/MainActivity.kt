@@ -165,7 +165,8 @@ class MainActivity : FragmentActivity() {
                         appFont = appFont,
                         currentLanguage = appLanguage,
                         holidaySeason = holidaySeason,
-                        eInkMode = appSettings.eInkModeEnabled
+                        eInkMode = appSettings.eInkModeEnabled,
+                        designStyle = appSettings.appDesignStyle
                     ) {
                         val windowBg = androidx.compose.material3.MaterialTheme.colorScheme.background.toArgb()
                         val view = LocalView.current

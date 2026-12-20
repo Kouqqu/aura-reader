@@ -1259,7 +1259,7 @@ class LibraryViewModel(
     }
 
     fun openSampleBook() {
-        val sample = bookRepository.loadSampleBook()
+        val sample = bookRepository.loadSampleBook(appLanguage.value)
         _uiState.value = LibraryUiState.Success(sample)
     }
 

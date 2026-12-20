@@ -1,5 +1,7 @@
 package com.aura.reader.ui.screens.reader
 
+import com.aura.reader.ui.theme.shareImageButton
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -373,6 +375,7 @@ fun ShareQuoteCardDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val strings = com.aura.reader.ui.theme.LocalAppStrings.current
     val scope = rememberCoroutineScope()
     var selectedTheme by remember { mutableStateOf(QuoteCardTheme.WARM_PAPER) }
     var selectedFormat by remember { mutableStateOf(QuoteCardFormat.SQUARE) }
@@ -514,7 +517,7 @@ fun ShareQuoteCardDialog(
                 ) {
                     Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Поделиться картинкой")
+                    Text(strings.shareImageButton)
                 }
             }
         }

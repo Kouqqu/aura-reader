@@ -54,7 +54,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,12 +74,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aura.reader.ui.components.jellyOverscroll
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.aura.reader.data.model.Book
 import com.aura.reader.data.service.BookEnricher
 import com.aura.reader.data.service.OnlineCover
 import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.coverSearchAuthorOnly
+import com.aura.reader.ui.theme.coverSearchTitleAndAuthor
+import com.aura.reader.ui.theme.coverSearchTitleOnly
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -89,7 +93,7 @@ fun CoverSearchBottomSheet(
     onDismiss: () -> Unit,
     onCoverSelected: (String?) -> Unit
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden)
     val strings = LocalAppStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -226,7 +230,7 @@ fun CoverSearchBottomSheet(
                             keyboardController?.hide()
                             doSearch(both)
                         },
-                        label = { Text("Название + Автор", style = MaterialTheme.typography.labelSmall) }
+                        label = { Text(strings.coverSearchTitleAndAuthor, style = MaterialTheme.typography.labelSmall) }
                     )
                 }
 
@@ -237,7 +241,7 @@ fun CoverSearchBottomSheet(
                         keyboardController?.hide()
                         doSearch(cleanTitle)
                     },
-                    label = { Text("Только название", style = MaterialTheme.typography.labelSmall) }
+                    label = { Text(strings.coverSearchTitleOnly, style = MaterialTheme.typography.labelSmall) }
                 )
 
                 if (cleanAuthor.isNotBlank()) {
@@ -248,7 +252,7 @@ fun CoverSearchBottomSheet(
                             keyboardController?.hide()
                             doSearch(cleanAuthor)
                         },
-                        label = { Text("Автор", style = MaterialTheme.typography.labelSmall) }
+                        label = { Text(strings.coverSearchAuthorOnly, style = MaterialTheme.typography.labelSmall) }
                     )
                 }
             }

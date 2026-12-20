@@ -39,7 +39,7 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import com.aura.reader.ui.components.SyncBottomSheetSystemBars
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -815,7 +815,7 @@ private fun SearchGenresBottomSheet(
     detailedCounts: Map<String, Int>,
     isDark: Boolean
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden)
     val strings = LocalAppStrings.current
     var query by remember { mutableStateOf("") }
     val trimmed = query.trim().lowercase()

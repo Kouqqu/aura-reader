@@ -631,7 +631,7 @@ fun ExpressiveConnectedButtonItem(
                 .expressiveBounce(interactionSource, enabled = enabled)
                 .combinedClickable(
                     interactionSource = interactionSource,
-                    indication = androidx.compose.material3.ripple(),
+                    indication = androidx.compose.foundation.LocalIndication.current,
                     enabled = enabled,
                     onClick = onClick,
                     onLongClick = onLongClick?.let { longAction ->

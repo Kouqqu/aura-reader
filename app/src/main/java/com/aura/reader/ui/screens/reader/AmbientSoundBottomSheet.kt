@@ -37,7 +37,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -69,7 +69,7 @@ fun AmbientSoundBottomSheet(
     val sleepTimerMinutes by AmbientSoundPlayer.sleepTimerMinutes.collectAsState()
     val sleepTimerRemainingSec by AmbientSoundPlayer.sleepTimerRemainingSec.collectAsState()
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden)
     SyncBottomSheetSystemBars(isThemeDark = isDark)
 
     val sheetBg = if (isDark) {

@@ -70,7 +70,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -137,7 +137,7 @@ fun ReaderSettingsBottomSheet(
     onTextAlignChange: (com.aura.reader.data.model.ReaderTextAlign) -> Unit = {},
     onImportCustomFont: ((android.net.Uri) -> Unit)? = null
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden)
     val strings = LocalAppStrings.current
     val context = LocalContext.current
     val isEInk = LocalEInkMode.current

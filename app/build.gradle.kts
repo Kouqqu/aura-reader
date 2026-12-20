@@ -15,8 +15,8 @@ android {
         applicationId = "com.aura.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 273
-        versionName = "2.4.2-beta.7"
+        versionCode = 274
+        versionName = "2.4.2-beta.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -117,12 +117,14 @@ dependencies {
 
     implementation(libs.jsoup)
     implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
     implementation(libs.coil.svg)
     implementation(libs.okhttp)
     implementation(libs.androidx.documentfile)
     implementation("androidx.palette:palette-ktx:1.0.0")
-    implementation("androidx.biometric:biometric:1.2.0-alpha05")
-    implementation("com.telemetrydeck:kotlin-sdk:6.3.0")
+    implementation(libs.androidx.biometric)
+    implementation(libs.androidx.biometric.compose)
+    implementation(libs.telemetrydeck.kotlin.sdk)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
     androidTestImplementation("androidx.test.ext:junit:1.3.0")

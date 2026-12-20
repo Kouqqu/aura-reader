@@ -23,11 +23,11 @@ internal fun InputStream.readBoundedBytes(limit: Long): ByteArray =
 
 internal fun newSecureDocumentBuilder(): javax.xml.parsers.DocumentBuilder {
     val factory = javax.xml.parsers.DocumentBuilderFactory.newInstance()
-    runCatching { factory.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
-    runCatching { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) }
-    runCatching { factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
-    runCatching { factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
-    runCatching { factory.isXIncludeAware = false }
-    runCatching { factory.isExpandEntityReferences = false }
+    val _ = runCatching { factory.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true) }
+    val _ = runCatching { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) }
+    val _ = runCatching { factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+    val _ = runCatching { factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
+    val _ = runCatching { factory.isXIncludeAware = false }
+    val _ = runCatching { factory.isExpandEntityReferences = false }
     return factory.newDocumentBuilder()
 }

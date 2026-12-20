@@ -75,7 +75,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -99,6 +99,14 @@ import com.aura.reader.data.model.SavedWord
 import com.aura.reader.ui.components.SyncBottomSheetSystemBars
 import com.aura.reader.ui.components.jellyOverscroll
 import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.vocabAllBooks
+import com.aura.reader.ui.theme.vocabAllBooksCount
+import com.aura.reader.ui.theme.vocabAllCount
+import com.aura.reader.ui.theme.vocabKnowIt
+import com.aura.reader.ui.theme.vocabLearningCount
+import com.aura.reader.ui.theme.vocabMasteredCount
+import com.aura.reader.ui.theme.vocabReviewAgain
+import com.aura.reader.ui.theme.vocabSearchPlaceholder
 import java.util.Locale
 
 private enum class VocabFilterMode {
@@ -119,7 +127,7 @@ fun VocabularyBottomSheet(
     val strings = LocalAppStrings.current
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden)
 
     var searchQuery by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf(VocabFilterMode.ALL) }
@@ -455,7 +463,7 @@ fun VocabularyBottomSheet(
                         shapes = ButtonDefaults.shapes(),
                         modifier = Modifier.weight(1f).height(46.dp)
                     ) {
-                        Text("Повторить")
+                        Text(strings.vocabReviewAgain)
                     }
                     Button(
                         onClick = {
@@ -470,14 +478,14 @@ fun VocabularyBottomSheet(
                     ) {
                         Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Знаю")
+                        Text(strings.vocabKnowIt)
                     }
                 }
             } else {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Поиск слова или книги...") },
+                    placeholder = { Text(strings.vocabSearchPlaceholder) },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
                     trailingIcon = {
                         if (searchQuery.isNotEmpty()) {
@@ -501,11 +509,11 @@ fun VocabularyBottomSheet(
 
                 // Single clean horizontal row combining status chips and optional book picker
                 var bookMenuExpanded by remember { mutableStateOf(false) }
-                val selectedBookLabel = remember(selectedBookId, bookGroups, savedWords.size) {
+                val selectedBookLabel = remember(selectedBookId, bookGroups, savedWords.size, strings) {
                     if (selectedBookId == null) {
-                        "Все книги"
+                        strings.vocabAllBooks
                     } else {
-                        bookGroups.firstOrNull { it.first == selectedBookId }?.second ?: "Все книги"
+                        bookGroups.firstOrNull { it.first == selectedBookId }?.second ?: strings.vocabAllBooks
                     }
                 }
                 Row(
@@ -518,21 +526,21 @@ fun VocabularyBottomSheet(
                     FilterChip(
                         selected = filterMode == VocabFilterMode.ALL,
                         onClick = { filterMode = VocabFilterMode.ALL },
-                        label = { Text("Все (${savedWords.size})") }
+                        label = { Text(strings.vocabAllCount(savedWords.size)) }
                     )
                     FilterChip(
                         selected = filterMode == VocabFilterMode.LEARNING,
                         onClick = {
                             filterMode = if (filterMode == VocabFilterMode.LEARNING) VocabFilterMode.ALL else VocabFilterMode.LEARNING
                         },
-                        label = { Text("Учу ($learningCount)") }
+                        label = { Text(strings.vocabLearningCount(learningCount)) }
                     )
                     FilterChip(
                         selected = filterMode == VocabFilterMode.MASTERED,
                         onClick = {
                             filterMode = if (filterMode == VocabFilterMode.MASTERED) VocabFilterMode.ALL else VocabFilterMode.MASTERED
                         },
-                        label = { Text("Изучено ($masteredCount)") }
+                        label = { Text(strings.vocabMasteredCount(masteredCount)) }
                     )
                     if (bookGroups.isNotEmpty()) {
                         Box {
@@ -566,7 +574,7 @@ fun VocabularyBottomSheet(
                                 onDismissRequest = { bookMenuExpanded = false }
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Все книги (${savedWords.size})") },
+                                    text = { Text(strings.vocabAllBooksCount(savedWords.size)) },
                                     trailingIcon = if (selectedBookId == null) {
                                         { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
                                     } else null,

@@ -544,7 +544,8 @@ internal fun SettingsUpdatesSection(
     updateCheckState: UpdateCheckState = UpdateCheckState.Idle,
     onUpdateChannelChange: (String) -> Unit = {},
     onCheckUpdates: () -> Unit,
-    onVersionTap: () -> Unit
+    onVersionTap: () -> Unit,
+    onOpenSampleBook: (() -> Unit)? = null
 ) {
     val strings = LocalAppStrings.current
     val context = LocalContext.current
@@ -743,6 +744,22 @@ ExpressiveSettingsGroup {
                     },
                     label = { Text(strings.updateChannelBeta) }
                 )
+            }
+            if (onOpenSampleBook != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedButton(
+                    onClick = onOpenSampleBook,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoStories,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(strings.openSampleBook, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }

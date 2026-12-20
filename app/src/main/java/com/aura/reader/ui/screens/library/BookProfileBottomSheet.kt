@@ -64,7 +64,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +84,8 @@ import androidx.compose.ui.unit.sp
 import com.aura.reader.data.model.Book
 import com.aura.reader.data.model.formatVolumeShort
 import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.personalNotePlaceholder
+import com.aura.reader.ui.theme.personalNoteTitle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -121,7 +123,7 @@ fun BookProfileBottomSheet(
     isDark: Boolean = false
 ) {
     val strings = LocalAppStrings.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden)
 
     var isEditMode by remember { mutableStateOf(false) }
 
@@ -1128,7 +1130,7 @@ fun BookProfileBottomSheet(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "Личная заметка",
+                            text = strings.personalNoteTitle,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
@@ -1137,7 +1139,7 @@ fun BookProfileBottomSheet(
                         OutlinedTextField(
                             value = userNote,
                             onValueChange = { userNote = it },
-                            placeholder = { Text("Ваши мысли, впечатления или заметка о книге…") },
+                            placeholder = { Text(strings.personalNotePlaceholder) },
                             minLines = 3,
                             maxLines = 8,
                             shape = RoundedCornerShape(12.dp),

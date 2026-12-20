@@ -57,9 +57,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
-import coil.decode.SvgDecoder
-import coil.request.ImageRequest
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import coil3.svg.SvgDecoder
 import com.aura.reader.data.model.BlockType
 import com.aura.reader.data.model.FormattedBlock
 import com.aura.reader.data.model.ReaderSettings
@@ -559,8 +560,8 @@ fun RenderBlock(
                                 .crossfade(true)
                                 .listener(
                                     onSuccess = { _, result ->
-                                        val w = result.drawable.intrinsicWidth
-                                        val h = result.drawable.intrinsicHeight
+                                        val w = result.image.width
+                                        val h = result.image.height
                                         if (w > 0 && h > 0) {
                                             com.aura.reader.util.GraphicPageDimensionsCache.setAspectRatio(block.text, w.toFloat() / h.toFloat())
                                         }

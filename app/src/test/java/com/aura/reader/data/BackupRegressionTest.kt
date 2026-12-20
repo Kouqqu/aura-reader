@@ -62,7 +62,7 @@ class BackupRegressionTest {
         prefs.saveRecentBooksJson(JSONArray().put(book("existing")).toString())
         val manager = BackupManager(context, prefs)
         repeat(2) {
-            manager.importBackup(zip("manifest.json" to manifest().toString(), "books/new_book.txt" to "restored")).getOrThrow()
+            check(manager.importBackup(zip("manifest.json" to manifest().toString(), "books/new_book.txt" to "restored")).isSuccess)
         }
         val books = JSONArray(prefs.recentBooksJson.first())
         assertEquals(2, books.length())
@@ -105,9 +105,9 @@ class BackupRegressionTest {
         prefs.saveRecentBooksJson(JSONArray().put(book("roundtrip")).toString())
         val manager = BackupManager(context, prefs)
         val bytes = ByteArrayOutputStream()
-        manager.exportBackup(bytes).getOrThrow()
+        val _ = manager.exportBackup(bytes).getOrThrow()
         File(dir, "roundtrip_book.txt").writeText("changed")
-        manager.importBackup(ByteArrayInputStream(bytes.toByteArray())).getOrThrow()
+        val _ = manager.importBackup(ByteArrayInputStream(bytes.toByteArray())).getOrThrow()
         val restored = JSONArray(prefs.recentBooksJson.first()).getJSONObject(0)
         assertEquals("roundtrip content", File(java.net.URI(restored.getString("uriString"))).readText())
     }
@@ -120,14 +120,14 @@ class BackupRegressionTest {
 
         val manager = BackupManager(context, prefs)
         val bytes = ByteArrayOutputStream()
-        manager.exportBackup(bytes).getOrThrow()
+        val _ = manager.exportBackup(bytes).getOrThrow()
 
         // Wipe local font and stats
         fontFile.delete()
         prefs.resetReadingStats()
         assertEquals(0, prefs.todayReadingMinutes.first())
 
-        manager.importBackup(ByteArrayInputStream(bytes.toByteArray())).getOrThrow()
+        val _ = manager.importBackup(ByteArrayInputStream(bytes.toByteArray())).getOrThrow()
 
         assertTrue(fontFile.exists())
         assertEquals("mock font content", fontFile.readText())
@@ -142,7 +142,7 @@ class BackupRegressionTest {
 
         val manager = BackupManager(context, prefs)
         val bytes = ByteArrayOutputStream()
-        manager.exportBackup(bytes, includeBookFiles = false).getOrThrow()
+        val _ = manager.exportBackup(bytes, includeBookFiles = false).getOrThrow()
 
         val zipIn = java.util.zip.ZipInputStream(ByteArrayInputStream(bytes.toByteArray()))
         val entries = mutableListOf<String>()

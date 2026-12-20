@@ -35,7 +35,7 @@ class LibraryRegressionTest {
         prefs.saveRecentBooksJson("[]")
         val repo = BookRepository(context, prefs)
         repeat(35) { i ->
-            repo.openBookFromUri(source("book" + i, "book" + i + ".txt", "Unique chapter " + i)).getOrThrow()
+            val _ = repo.openBookFromUri(source("book" + i, "book" + i + ".txt", "Unique chapter " + i)).getOrThrow()
         }
         assertEquals(35, repo.recentBooks.value.size)
         val reloaded = BookRepository(context, prefs)

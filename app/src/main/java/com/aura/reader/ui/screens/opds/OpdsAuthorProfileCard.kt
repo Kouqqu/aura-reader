@@ -54,9 +54,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.aura.reader.data.model.FlibustaAuthorProfile
+import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.authorBioCollapse
+import com.aura.reader.ui.theme.authorBioReadMore
+import com.aura.reader.ui.theme.authorBooksCountLabel
+import com.aura.reader.ui.theme.authorSeriesCountLabel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -69,6 +75,7 @@ fun OpdsAuthorProfileCard(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val strings = LocalAppStrings.current
     var bioExpanded by remember(profile?.authorId) { mutableStateOf(false) }
     var bioHasOverflow by remember(profile?.authorId) { mutableStateOf(false) }
     var showFullPhoto by remember(profile?.authorId) { mutableStateOf(false) }
@@ -217,8 +224,8 @@ fun OpdsAuthorProfileCard(
                     }
 
                     val statsParts = buildList {
-                        if (booksCount > 0) add(formatBooksCount(booksCount))
-                        if (seriesCount > 0) add(formatSeriesCount(seriesCount))
+                        if (booksCount > 0) add(strings.authorBooksCountLabel(booksCount))
+                        if (seriesCount > 0) add(strings.authorSeriesCountLabel(seriesCount))
                     }
                     if (statsParts.isNotEmpty()) {
                         Row(
@@ -296,7 +303,7 @@ fun OpdsAuthorProfileCard(
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = if (bioExpanded) "Свернуть" else "Читать полностью",
+                                text = if (bioExpanded) strings.authorBioCollapse else strings.authorBioReadMore,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.primary
@@ -417,28 +424,4 @@ private fun AuthorPhotoViewerDialog(
             }
         }
     }
-}
-
-private fun formatBooksCount(count: Int): String {
-    val mod100 = count % 100
-    val mod10 = count % 10
-    val word = when {
-        mod100 in 11..14 -> "книг"
-        mod10 == 1 -> "книга"
-        mod10 in 2..4 -> "книги"
-        else -> "книг"
-    }
-    return "$count $word"
-}
-
-private fun formatSeriesCount(count: Int): String {
-    val mod100 = count % 100
-    val mod10 = count % 10
-    val word = when {
-        mod100 in 11..14 -> "серий"
-        mod10 == 1 -> "серия"
-        mod10 in 2..4 -> "серии"
-        else -> "серий"
-    }
-    return "$count $word"
 }

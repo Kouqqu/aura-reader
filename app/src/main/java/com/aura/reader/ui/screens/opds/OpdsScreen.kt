@@ -110,7 +110,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -135,13 +135,16 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.aura.reader.ui.components.jellyOverscroll
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
 import com.aura.reader.data.model.Book
 import com.aura.reader.data.model.BookFormat
 import com.aura.reader.data.model.OpdsBook
 import com.aura.reader.data.opds.OpdsUrl
 import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.opdsLoadMoreResults
+import com.aura.reader.ui.theme.opdsLoadingMore
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -1117,9 +1120,9 @@ fun OpdsScreen(
                                                     strokeWidth = 2.dp
                                                 )
                                                 Spacer(modifier = Modifier.width(8.dp))
-                                                Text("Загружаем ещё…")
+                                                Text(strings.opdsLoadingMore)
                                             } else {
-                                                Text("Загрузить ещё результаты")
+                                                Text(strings.opdsLoadMoreResults)
                                             }
                                         }
                                     }
@@ -1543,7 +1546,7 @@ fun OpdsBookDetailsBottomSheet(
     onOpenBook: (Book) -> Unit,
     onCancelDownload: (() -> Unit)? = null
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden)
     val strings = LocalAppStrings.current
 
     ModalBottomSheet(

@@ -169,8 +169,10 @@ class BookRepository(
     }
 
     suspend fun openBook(bookToOpen: Book): Result<Book> = withLibraryLock {
-        if (bookToOpen.id == "sample_book" || bookToOpen.uriString == "sample://aura_guide") {
-            val sample = loadSampleBook()
+        if (SampleBookProvider.isSampleBook(bookToOpen)) {
+            val lang = runCatching { preferencesManager.appLanguage.first() }
+                .getOrDefault(com.aura.reader.ui.theme.AppLanguage.RU)
+            val sample = loadSampleBook(lang)
             return@withLibraryLock Result.success(sample)
         }
         val existingInMemory = _currentBook.value
@@ -302,34 +304,8 @@ class BookRepository(
         return null
     }
 
-    fun loadSampleBook(): Book {
-        val sampleBook = Book(
-            id = "sample_book",
-            title = "Пример книги в Aura Reader",
-            author = "Команда разработки",
-            format = BookFormat.FB2,
-            uriString = "sample://local",
-            chapters = listOf(
-                Chapter(
-                    id = "ch_1",
-                    title = "Глава 1. Знакомство с Material 3 Expressive",
-                    content = "Добро пожаловать в читалку Aura Reader!\n\nЭто приложение создано с учётом новейших принципов дизайна от Google — Material 3 Expressive. Цвета приложения динамически адаптируются под тему вашей системы или обои на Android 12 и выше.\n\nВы можете настроить размер шрифта, межстрочный интервал, изменить гарнитуру или включить режим «Сепия» или «AMOLED» для комфортного чтения в любое время суток.",
-                    order = 0
-                ),
-                Chapter(
-                    id = "ch_2",
-                    title = "Глава 2. Поддержка форматов FB2 и EPUB",
-                    content = "Aura Reader полностью поддерживает книги в форматах FB2, FB2.ZIP и EPUB.\n\nЧтобы открыть свою книгу, просто нажмите на круглую кнопку со значком «+» на главном экране или нажмите на любой FB2/EPUB файл прямо в проводнике вашего смартфона — Aura Reader автоматически откроет его для чтения и сохранит ваше место в библиотеке.",
-                    order = 1
-                ),
-                Chapter(
-                    id = "ch_3",
-                    title = "Глава 3. Управление чтением",
-                    content = "Во время чтения коснитесь центра экрана, чтобы показать или скрыть панели управления.\n\nВ нижней панели вы найдёте кнопку настроек текста (иконка шестеренки/букв), оглавление со всеми главами и удобный ползунок для быстрого перемещения по страницам книги.\n\nПриятного чтения!",
-                    order = 2
-                )
-            )
-        )
+    fun loadSampleBook(language: com.aura.reader.ui.theme.AppLanguage = com.aura.reader.ui.theme.AppLanguage.RU): Book {
+        val sampleBook = SampleBookProvider.build(language)
         _currentBook.value = sampleBook
         return sampleBook
     }

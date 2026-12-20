@@ -46,6 +46,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import android.widget.Toast
 import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.saveQuoteOrNotePlaceholder
+import com.aura.reader.ui.theme.thisBookLabel
+import com.aura.reader.ui.theme.vocabAllBooksCount
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,7 +63,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -112,7 +115,7 @@ fun BookmarksAndQuotesBottomSheet(
     }
     val strings = LocalAppStrings.current
     val clipboardManager = LocalClipboardManager.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden)
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var newQuoteText by remember { mutableStateOf("") }
 
@@ -331,7 +334,7 @@ fun BookmarksAndQuotesBottomSheet(
                             OutlinedTextField(
                                 value = newQuoteText,
                                 onValueChange = { newQuoteText = it },
-                                placeholder = { Text("Сохранить цитату или заметку...") },
+                                placeholder = { Text(strings.saveQuoteOrNotePlaceholder) },
                                 maxLines = 2,
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f)
@@ -445,12 +448,12 @@ fun BookmarksAndQuotesBottomSheet(
                         androidx.compose.material3.FilterChip(
                             selected = !showAllBooksWords,
                             onClick = { showAllBooksWords = false },
-                            label = { Text("Эта книга") }
+                            label = { Text(strings.thisBookLabel) }
                         )
                         androidx.compose.material3.FilterChip(
                             selected = showAllBooksWords,
                             onClick = { showAllBooksWords = true },
-                            label = { Text("Все книги (${savedWords.size})") }
+                            label = { Text(strings.vocabAllBooksCount(savedWords.size)) }
                         )
                     }
                     if (bookSavedWords.isEmpty()) {
