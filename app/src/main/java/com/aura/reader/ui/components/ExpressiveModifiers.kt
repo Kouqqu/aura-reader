@@ -226,7 +226,10 @@ fun SyncBottomSheetSystemBars(
 
         val dialogWindow = findDialogWindow(view)
         if (dialogWindow != null) {
-            dialogWindow.statusBarColor = android.graphics.Color.TRANSPARENT
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                @Suppress("DEPRECATION")
+                dialogWindow.statusBarColor = android.graphics.Color.TRANSPARENT
+            }
             androidx.core.view.WindowCompat.setDecorFitsSystemWindows(dialogWindow, false)
             val insetsController = androidx.core.view.WindowCompat.getInsetsController(dialogWindow, dialogWindow.decorView)
             insetsController.isAppearanceLightStatusBars = !isThemeDark

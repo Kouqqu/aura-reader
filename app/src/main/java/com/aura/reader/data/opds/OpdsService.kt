@@ -81,7 +81,7 @@ object OpdsService {
                 .build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return emptyList<OpdsBook>() to null
-                val body = response.body ?: return emptyList<OpdsBook>() to null
+                val body = response.body
                 parseFeedWithNext(body.byteStream(), url)
             }
         } catch (e: Exception) {
@@ -140,7 +140,7 @@ object OpdsService {
                 .build()
             val html = statusClient.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) return emptyList<OpdsBook>() to emptyList()
-                resp.body?.string() ?: return emptyList<OpdsBook>() to emptyList()
+                resp.body.string()
             }
             val doc = Jsoup.parse(html)
             // Strictly scope to #main search results area — never scrape sidebar/footer links!
@@ -549,7 +549,7 @@ object OpdsService {
                     return@withContext Result.failure(Exception("HTTP ${response.code}: ${response.message}"))
                 }
 
-                val body = response.body ?: return@withContext Result.failure(Exception("Пустой ответ от сервера"))
+                val body = response.body
                 val list = parseFeed(body.byteStream(), targetUrl)
                 Result.success(list)
             }
@@ -869,7 +869,7 @@ object OpdsService {
                 }
 
                 val ct = response.header("Content-Type").orEmpty()
-                val body = response.body ?: return@withContext Result.failure(Exception("Пустой ответ при скачивании"))
+                val body = response.body
                 val contentLength = body.contentLength()
                 val buffer = ByteArray(16384)
                 var bytesReadTotal = 0L

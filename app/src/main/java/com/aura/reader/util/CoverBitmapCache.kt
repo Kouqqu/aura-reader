@@ -38,7 +38,6 @@ object CoverBitmapCache {
             val decodeOpts = BitmapFactory.Options().apply {
                 inSampleSize = sampleSize
                 inPreferredConfig = Bitmap.Config.RGB_565
-                inDither = true
             }
 
             val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
@@ -62,7 +61,6 @@ object CoverBitmapCache {
             val decodeOpts = BitmapFactory.Options().apply {
                 inSampleSize = 1
                 inPreferredConfig = Bitmap.Config.ARGB_8888
-                inDither = true
             }
             val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
             if (bmp != null) {

@@ -67,7 +67,7 @@ object HtmlParser {
             }
         }
 
-        val body = doc.body() ?: doc
+        val body = doc.body()
 
         fun processElement(element: Element) {
             val tag = element.tagName().lowercase()

@@ -56,8 +56,8 @@ object DictionaryService {
 
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    val body = response.body?.string()
-                    if (!body.isNullOrBlank()) {
+                    val body = response.body.string()
+                    if (body.isNotBlank()) {
                         val json = JSONObject(body)
                         val pages = json.optJSONObject("query")?.optJSONObject("pages")
                         if (pages != null) {
@@ -102,8 +102,8 @@ object DictionaryService {
             var candidateTitle: String? = null
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    val body = response.body?.string()
-                    if (!body.isNullOrBlank()) {
+                    val body = response.body.string()
+                    if (body.isNotBlank()) {
                         val json = JSONObject(body)
                         val searchArr = json.optJSONObject("query")?.optJSONArray("search")
                         if (searchArr != null && searchArr.length() > 0) {
@@ -120,8 +120,8 @@ object DictionaryService {
                 val reqCand = Request.Builder().url(urlCand).header("User-Agent", userAgent).build()
                 client.newCall(reqCand).execute().use { response ->
                     if (response.isSuccessful) {
-                        val body = response.body?.string()
-                        if (!body.isNullOrBlank()) {
+                        val body = response.body.string()
+                        if (body.isNotBlank()) {
                             val json = JSONObject(body)
                             val pages = json.optJSONObject("query")?.optJSONObject("pages")
                             if (pages != null) {
@@ -160,8 +160,8 @@ object DictionaryService {
 
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    val body = response.body?.string()
-                    if (!body.isNullOrBlank()) {
+                    val body = response.body.string()
+                    if (body.isNotBlank()) {
                         val json = JSONObject(body)
                         val extract = json.optString("extract", "")
                         val title = json.optString("title", cleanWord)
@@ -191,8 +191,8 @@ object DictionaryService {
 
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    val body = response.body?.string()
-                    if (!body.isNullOrBlank()) {
+                    val body = response.body.string()
+                    if (body.isNotBlank()) {
                         val json = JSONObject(body)
                         val extract = json.optString("extract", "")
                         val title = json.optString("title", cleanWord)
@@ -269,8 +269,8 @@ object DictionaryService {
 
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    val body = response.body?.string()
-                    if (!body.isNullOrBlank()) {
+                    val body = response.body.string()
+                    if (body.isNotBlank()) {
                         val arr = JSONArray(body)
                         val partsArr = arr.optJSONArray(0)
                         if (partsArr != null) {

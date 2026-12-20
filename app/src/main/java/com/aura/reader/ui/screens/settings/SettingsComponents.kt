@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -232,24 +233,24 @@ internal fun SettingsIconBox(
             else Color(0x10000000)
         }
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(10.dp),
             color = bg,
-            modifier = Modifier.size(38.dp)
+            modifier = Modifier.size(34.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icon,
                     contentDescription = contentDescription,
                     tint = tint,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
     } else {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             color = containerColor,
-            modifier = Modifier.size(38.dp)
+            modifier = Modifier.size(40.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
@@ -282,24 +283,24 @@ internal fun SettingsPainterIconBox(
             else Color(0x10000000)
         }
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(10.dp),
             color = bg,
-            modifier = Modifier.size(38.dp)
+            modifier = Modifier.size(34.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     painter = painter,
                     contentDescription = contentDescription,
                     tint = tint,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
     } else {
         Surface(
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             color = containerColor,
-            modifier = Modifier.size(38.dp)
+            modifier = Modifier.size(40.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
@@ -346,28 +347,43 @@ internal fun ExpressiveSettingsGroup(
             )
         }
     } else {
-        Card(
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer
-            ),
-            modifier = modifier.fillMaxWidth(),
+        // Material 3 Expressive: segmented linked-corner cards (24.dp outer, 6.dp inner, 3.dp gap)
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp)),
             content = content
         )
     }
 }
 
 @Composable
+internal fun Modifier.settingsSegmentSurface(isGlass: Boolean): Modifier =
+    if (isGlass) {
+        this.fillMaxWidth()
+    } else {
+        this
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+    }
+
+@Composable
 internal fun ExpressiveDivider() {
     val isGlass = LocalIsLiquidGlass.current
-    HorizontalDivider(
-        modifier = Modifier.padding(start = if (isGlass) 66.dp else 56.dp, end = 16.dp),
-        color = if (isGlass) {
-            if (LocalIsThemeDark.current) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.08f)
-        } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.20f)
-        }
-    )
+    if (isGlass) {
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+            color = if (LocalIsThemeDark.current) {
+                Color.White.copy(alpha = 0.08f)
+            } else {
+                Color.Black.copy(alpha = 0.08f)
+            }
+        )
+    } else {
+        Spacer(modifier = Modifier.height(3.dp))
+    }
 }
 
 @Composable
@@ -380,18 +396,20 @@ internal fun ExpressiveSettingsRow(
 ) {
     val isGlass = LocalIsLiquidGlass.current
     val hPad = if (isGlass) 16.dp else 18.dp
-    val vPad = if (isGlass) 14.dp else 16.dp
+    val vPad = if (isGlass) 13.dp else 16.dp
 
+    val baseModifier = Modifier.settingsSegmentSurface(isGlass)
     val rowModifier = if (onClick != null) {
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(if (isGlass) 14.dp else 18.dp))
-            .expressiveClickable(scaleDown = 0.98f, onClick = onClick)
+        baseModifier
+            .then(if (isGlass) Modifier.clip(RoundedCornerShape(14.dp)) else Modifier)
+            .expressiveClickable(
+                scaleDown = if (isGlass) 0.98f else 0.988f,
+                hasRipple = !isGlass,
+                onClick = onClick
+            )
             .padding(horizontal = hPad, vertical = vPad)
     } else {
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = hPad, vertical = vPad)
+        baseModifier.padding(horizontal = hPad, vertical = vPad)
     }
 
     Row(

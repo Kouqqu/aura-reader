@@ -40,15 +40,18 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import android.content.ClipData
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -66,7 +69,8 @@ internal fun CrashLogDialog(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
     var entries by remember { mutableStateOf(CrashLog.loadEntries(context)) }
 
     AlertDialog(
@@ -163,7 +167,11 @@ internal fun CrashLogDialog(
                     FilledTonalButton(
                         onClick = {
                             val fullReport = CrashLog.generateFullReport(context)
-                            clipboardManager.setText(AnnotatedString(fullReport))
+                            clipboardScope.launch {
+                                clipboard.setClipEntry(
+                                    ClipEntry(ClipData.newPlainText("crash_log", fullReport))
+                                )
+                            }
                             Toast.makeText(context, strings.crashLogReportCopied, Toast.LENGTH_SHORT).show()
                         }
                     ) {

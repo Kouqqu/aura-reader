@@ -309,7 +309,7 @@ ExpressiveSettingsGroup {
     }
 
     ExpressiveDivider()
-    Column(modifier = Modifier.padding(16.dp)) {
+    Column(modifier = Modifier.settingsSegmentSurface(isGlass).padding(16.dp)) {
         Text(
             text = strings.appFontTitle,
             style = MaterialTheme.typography.bodyMedium,
@@ -609,7 +609,7 @@ ExpressiveSettingsGroup {
         }
     )
     ExpressiveDivider()
-    Column(modifier = Modifier.padding(16.dp)) {
+    Column(modifier = Modifier.settingsSegmentSurface(isGlass).padding(16.dp)) {
         val isChecking = updateCheckState is UpdateCheckState.Checking
         Row(
             verticalAlignment = Alignment.CenterVertically,

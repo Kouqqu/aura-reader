@@ -49,8 +49,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.rounded.Close
@@ -258,22 +264,34 @@ fun LibrarySearchScreen(
                                 color = if (isDark) Color.White.copy(alpha = 0.40f) else Color.Black.copy(alpha = 0.40f)
                             )
                         }
+                        val searchFieldState = rememberTextFieldState(initialText = searchQuery)
+                        LaunchedEffect(searchQuery) {
+                            if (searchFieldState.text.toString() != searchQuery) {
+                                searchFieldState.setTextAndPlaceCursorAtEnd(searchQuery)
+                            }
+                        }
+                        LaunchedEffect(searchFieldState) {
+                            snapshotFlow { searchFieldState.text.toString() }
+                                .collectLatest { text ->
+                                    if (text != searchQuery) {
+                                        onSearchQueryChange(text)
+                                    }
+                                }
+                        }
                         BasicTextField(
-                            value = searchQuery,
-                            onValueChange = onSearchQueryChange,
-                            singleLine = true,
+                            state = searchFieldState,
+                            lineLimits = TextFieldLineLimits.SingleLine,
                             textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 color = if (isDark) Color.White else Color.Black
                             ),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(
-                                onSearch = {
-                                    if (searchQuery.isNotBlank()) {
-                                        onSaveSearchQuery(searchQuery.trim())
-                                    }
+                            onKeyboardAction = {
+                                val current = searchFieldState.text.toString()
+                                if (current.isNotBlank()) {
+                                    onSaveSearchQuery(current.trim())
                                 }
-                            ),
+                            },
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
@@ -910,10 +928,23 @@ private fun SearchGenresBottomSheet(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                                 )
                             }
+                            val genreQueryState = rememberTextFieldState(initialText = query)
+                            LaunchedEffect(query) {
+                                if (genreQueryState.text.toString() != query) {
+                                    genreQueryState.setTextAndPlaceCursorAtEnd(query)
+                                }
+                            }
+                            LaunchedEffect(genreQueryState) {
+                                snapshotFlow { genreQueryState.text.toString() }
+                                    .collectLatest { text ->
+                                        if (text != query) {
+                                            query = text
+                                        }
+                                    }
+                            }
                             BasicTextField(
-                                value = query,
-                                onValueChange = { query = it },
-                                singleLine = true,
+                                state = genreQueryState,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                                     color = MaterialTheme.colorScheme.onSurface
                                 ),

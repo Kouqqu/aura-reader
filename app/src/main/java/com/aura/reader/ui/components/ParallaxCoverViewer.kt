@@ -140,7 +140,7 @@ fun ParallaxCoverViewer(
             override fun onSensorChanged(event: SensorEvent) {
                 val displayRotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                     try {
-                        context.display?.rotation ?: Surface.ROTATION_0
+                        context.display.rotation
                     } catch (_: Exception) {
                         @Suppress("DEPRECATION")
                         windowManager?.defaultDisplay?.rotation ?: Surface.ROTATION_0

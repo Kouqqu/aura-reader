@@ -43,12 +43,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import android.content.ClipData
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -165,7 +168,8 @@ fun DictionaryDialog(
     onDismiss: () -> Unit,
     onSaveWord: ((word: String, definition: String) -> Unit)? = null
 ) {
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
     val strings = LocalAppStrings.current
     var isSaved by remember { mutableStateOf(false) }
 
@@ -288,7 +292,11 @@ fun DictionaryDialog(
                     ) {
                         TextButton(
                             onClick = {
-                                clipboardManager.setText(AnnotatedString("${definition.title}: ${definition.extract}"))
+                                clipboardScope.launch {
+                                    clipboard.setClipEntry(
+                                        ClipEntry(ClipData.newPlainText("definition", "${definition.title}: ${definition.extract}"))
+                                    )
+                                }
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                         ) {
@@ -343,7 +351,8 @@ fun TranslationDialog(
     onDismiss: () -> Unit,
     onSaveWord: ((word: String, definition: String) -> Unit)? = null
 ) {
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
     val strings = LocalAppStrings.current
     var isSaved by remember { mutableStateOf(false) }
 
@@ -492,7 +501,11 @@ fun TranslationDialog(
                     ) {
                         TextButton(
                             onClick = {
-                                clipboardManager.setText(AnnotatedString(translatedText))
+                                clipboardScope.launch {
+                                    clipboard.setClipEntry(
+                                        ClipEntry(ClipData.newPlainText("translation", translatedText))
+                                    )
+                                }
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
                         ) {

@@ -61,7 +61,7 @@ class PageTurnHaptics(
 
     private fun playEffect(effect: VibrationEffect) {
         val v = vibrator ?: return
-        runCatching {
+        try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val attrs = VibrationAttributes.Builder()
                     .setUsage(VibrationAttributes.USAGE_TOUCH)
@@ -70,6 +70,7 @@ class PageTurnHaptics(
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 v.vibrate(effect)
             }
+        } catch (_: Throwable) {
         }
     }
 

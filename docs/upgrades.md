@@ -3,6 +3,12 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-21, release `2.4.2-beta.10` (`versionCode 276`).
+`2.4.2-beta.10` changed no dependencies:
+- Ported `Kyant0/AndroidLiquidGlass`'s real `LiquidSlider` (`KyantLiquidSlider.kt`) and `LiquidButton` + AGSL `InteractiveHighlight` (`KyantLiquidButton.kt`) on `io.github.kyant0:backdrop:2.0.1`, exposing `KyantDampedDragAnimation` and `inspectDragGestures` (with `consumeEvents` flag) from `KyantLiquidToggle.kt`. Wired `KyantLiquidSlider` into Liquid Glass sliders (`ReaderSettingsBottomSheet`, `TtsBottomSheet`, `AmbientSoundBottomSheet`, `ReaderBottomBar`) and `KyantLiquidButton` into key Liquid Glass actions (`ReaderSettingsBottomSheet`, `BookProfileBottomSheet`, `OpdsAuthorProfileCard`).
+- Eliminated all 66 compiler warnings (`compileDebugKotlin` and `compileDebugUnitTestKotlin` now report 0 warnings): OkHttp 5 non-null `ResponseBody`, `MaterialStateSlider` (`SliderState` + `trackRange`), `BasicTextField(state)` (`rememberTextFieldState`), `OutlinedSecureTextField`, `LocalClipboard` + `ClipEntry`, M3 1.5.0 `ListItem` trailing `content`, `rememberTransition`, `Icons.AutoMirrored.Rounded.ArrowBack`, `VibratorManager`, `Locale.forLanguageTag`, `inDither` removal, and `statusBarColor` API guard.
+- Visually separated Material 3 Expressive and Liquid Glass: softened Material ripple (`onSurface.copy(alpha = 0.40f)`) while keeping Liquid Glass and E-Ink ripple-free (`Theme.kt`); redesigned `OpdsAuthorProfileCard` per style (tonal flat card, nested bio container, circular pills in Material vs hairline translucent glass + `KyantLiquidButton` in Liquid Glass); converted Material settings groups into Android 16/17 segmented linked-corner cards (`24.dp` outer / `6.dp` inner / `3.dp` gap, circular icon plates) vs unified `LiquidGlassSurface` with `0.5.dp` dividers and `10.dp` rounded-square icon plates in Liquid Glass (`SettingsComponents.kt`, `SettingsSections.kt`, `SettingsThemeSection.kt`).
+
 Last updated: 2026-12-21, release `2.4.2-beta.9` (`versionCode 275`).
 `2.4.2-beta.9` changed dependencies:
 - Reverted `LiquidGlass.kt` (dock, add button, borders, blur, shapes) and `LibraryScreen.kt` (removed `HazeProgressive.verticalGradient` scrim under dock) back to the `2.4.2-beta.7` look.

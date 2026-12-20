@@ -1411,7 +1411,7 @@ class BookTtsService : Service(), TextToSpeech.OnInitListener {
         safeStartForeground(notification)
         updateMediaSessionState(isPlaying = true)
 
-        if (canUsePrefetched && cached != null) {
+        if (canUsePrefetched) {
             playPreparedParagraph(cached, sessionId)
             return
         }

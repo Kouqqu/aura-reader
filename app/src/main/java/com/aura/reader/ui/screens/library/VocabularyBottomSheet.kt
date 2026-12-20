@@ -148,9 +148,10 @@ fun VocabularyBottomSheet(
     }
     DisposableEffect(Unit) {
         onDispose {
-            runCatching {
+            try {
                 tts.stop()
                 tts.shutdown()
+            } catch (_: Throwable) {
             }
         }
     }
@@ -158,7 +159,7 @@ fun VocabularyBottomSheet(
     fun speakWord(text: String) {
         if (!ttsReady) return
         val hasCyrillic = text.any { it in '\u0400'..'\u04FF' }
-        tts.language = if (hasCyrillic) Locale("ru", "RU") else Locale.US
+        tts.language = if (hasCyrillic) Locale.forLanguageTag("ru-RU") else Locale.US
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "vocab_${System.currentTimeMillis()}")
     }
 

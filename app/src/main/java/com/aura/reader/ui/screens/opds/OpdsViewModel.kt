@@ -595,7 +595,7 @@ class OpdsViewModel(
                         }
                         onComplete?.invoke(loadedBook)
                     }.onFailure { err ->
-                        runCatching { file.delete() }
+                        try { file.delete() } catch (_: Throwable) {}
                         _uiState.value = OpdsUiState.Error(
                             message = "Не удалось открыть скачанный ${format.name}: ${err.localizedMessage ?: "файл повреждён"}",
                             isConnectionError = false

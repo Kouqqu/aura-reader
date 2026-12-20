@@ -14,6 +14,7 @@ import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -419,7 +420,10 @@ fun AuraReaderTheme(
         festiveColorScheme
     }
 
-    val disableRipple = designStyle == AppDesignStyle.LIQUID_GLASS && !eInkMode
+    val disableRipple = designStyle == AppDesignStyle.LIQUID_GLASS || eInkMode
+    val subtleMaterialRipple = remember(effectiveColorScheme.onSurface) {
+        RippleConfiguration(color = effectiveColorScheme.onSurface.copy(alpha = 0.40f))
+    }
 
     @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
     MaterialExpressiveTheme(
@@ -431,7 +435,7 @@ fun AuraReaderTheme(
                 LocalEInkMode provides eInkMode,
                 LocalAppDesignStyle provides designStyle,
                 LocalRippleConfiguration provides (
-                    if (disableRipple) null else LocalRippleConfiguration.current
+                    if (disableRipple) null else subtleMaterialRipple
                 ),
                 LocalIndication provides (
                     if (disableRipple) NoIndication else LocalIndication.current

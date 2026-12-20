@@ -14,13 +14,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -57,8 +56,12 @@ import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.aura.reader.data.model.AppDesignStyle
 import com.aura.reader.data.model.FlibustaAuthorProfile
+import com.aura.reader.ui.components.KyantLiquidButton
+import com.aura.reader.ui.theme.LocalAppDesignStyle
 import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.LocalEInkMode
 import com.aura.reader.ui.theme.authorBioCollapse
 import com.aura.reader.ui.theme.authorBioReadMore
 import com.aura.reader.ui.theme.authorBooksCountLabel
@@ -76,13 +79,17 @@ fun OpdsAuthorProfileCard(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val isEInk = LocalEInkMode.current
+    val isGlass = !isEInk && LocalAppDesignStyle.current == AppDesignStyle.LIQUID_GLASS
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+
     var bioExpanded by remember(profile?.authorId) { mutableStateOf(false) }
     var bioHasOverflow by remember(profile?.authorId) { mutableStateOf(false) }
     var showFullPhoto by remember(profile?.authorId) { mutableStateOf(false) }
 
     val displayName = profile?.name?.takeIf { it.isNotBlank() } ?: fallbackName
-
     val photoUrl = profile?.photoUrl?.takeIf { it.isNotBlank() }
+
     if (showFullPhoto && photoUrl != null) {
         AuthorPhotoViewerDialog(
             photoUrl = photoUrl,
@@ -91,23 +98,50 @@ fun OpdsAuthorProfileCard(
         )
     }
 
+    val cardShape = RoundedCornerShape(
+        when {
+            isEInk -> 16.dp
+            isGlass -> 24.dp
+            else -> 28.dp
+        }
+    )
+    val cardColor = when {
+        isEInk -> Color.White
+        isGlass -> if (isDark) Color.White.copy(alpha = 0.06f) else Color.White.copy(alpha = 0.72f)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val cardBorder = when {
+        isEInk -> BorderStroke(1.dp, Color.Black)
+        isGlass -> BorderStroke(
+            width = 0.6.dp,
+            color = if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
+        )
+        else -> null
+    }
+    val portraitShape = RoundedCornerShape(if (isGlass) 18.dp else 22.dp)
+    val portraitBorder = when {
+        isEInk -> BorderStroke(1.dp, Color.Black)
+        isGlass -> BorderStroke(
+            width = 0.6.dp,
+            color = if (isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.10f)
+        )
+        else -> null
+    }
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-        ),
-        tonalElevation = 2.dp
+        shape = cardShape,
+        color = cardColor,
+        border = cardBorder,
+        tonalElevation = 0.dp
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(if (isGlass) 16.dp else 18.dp),
+            verticalArrangement = Arrangement.spacedBy(if (isGlass) 12.dp else 14.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -118,16 +152,17 @@ fun OpdsAuthorProfileCard(
                 Surface(
                     modifier = Modifier
                         .size(width = 76.dp, height = 96.dp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(portraitShape)
                         .then(
                             if (photoUrl != null) Modifier.clickable { showFullPhoto = true } else Modifier
                         ),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-                    )
+                    shape = portraitShape,
+                    color = if (isGlass) {
+                        if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
+                    },
+                    border = portraitBorder
                 ) {
                     if (photoUrl != null) {
                         AsyncImage(
@@ -144,12 +179,21 @@ fun OpdsAuthorProfileCard(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                                    if (isGlass || isEInk) {
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (isEInk) 0.4f else 0.55f),
+                                                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (isEInk) 0.2f else 0.35f)
+                                            )
                                         )
-                                    )
+                                    } else {
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                MaterialTheme.colorScheme.primaryContainer,
+                                                MaterialTheme.colorScheme.secondaryContainer
+                                            )
+                                        )
+                                    }
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
@@ -194,7 +238,7 @@ fun OpdsAuthorProfileCard(
                 ) {
                     Text(
                         text = displayName,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = if (isGlass) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 2,
@@ -232,17 +276,35 @@ fun OpdsAuthorProfileCard(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            statsParts.forEach { stat ->
+                            statsParts.forEachIndexed { idx, stat ->
                                 Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)
+                                    shape = if (isGlass) RoundedCornerShape(8.dp) else CircleShape,
+                                    color = when {
+                                        isEInk -> Color.Transparent
+                                        isGlass -> if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+                                        idx == 0 -> MaterialTheme.colorScheme.primaryContainer
+                                        else -> MaterialTheme.colorScheme.secondaryContainer
+                                    },
+                                    border = when {
+                                        isEInk -> BorderStroke(0.8.dp, Color.Black)
+                                        isGlass -> BorderStroke(
+                                            0.5.dp,
+                                            if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+                                        )
+                                        else -> null
+                                    }
                                 ) {
                                     Text(
                                         text = stat,
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        fontWeight = if (isGlass) FontWeight.Medium else FontWeight.SemiBold,
+                                        color = when {
+                                            isEInk -> Color.Black
+                                            isGlass -> MaterialTheme.colorScheme.onSurfaceVariant
+                                            idx == 0 -> MaterialTheme.colorScheme.onPrimaryContainer
+                                            else -> MaterialTheme.colorScheme.onSecondaryContainer
+                                        },
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                     )
                                 }
                             }
@@ -259,16 +321,29 @@ fun OpdsAuthorProfileCard(
                 ) {
                     profile.genres.forEach { genre ->
                         Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+                            shape = if (isGlass) RoundedCornerShape(10.dp) else CircleShape,
+                            color = when {
+                                isEInk -> Color.Transparent
+                                isGlass -> if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.05f)
+                                else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            border = if (isEInk) {
+                                BorderStroke(0.8.dp, Color.Black)
+                            } else if (isGlass) {
+                                BorderStroke(
+                                    0.5.dp,
+                                    if (isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.07f)
+                                )
+                            } else null
                         ) {
                             Text(
                                 text = genre,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.Medium,
+                                color = if (isGlass) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                             )
                         }
                     }
@@ -277,43 +352,93 @@ fun OpdsAuthorProfileCard(
 
             // Biography (collapsible)
             if (profile != null && profile.bio.isNotBlank()) {
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        text = profile.bio,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (bioExpanded) Int.MAX_VALUE else 4,
-                        overflow = TextOverflow.Ellipsis,
-                        onTextLayout = { layoutResult ->
-                            if (!bioExpanded) {
-                                bioHasOverflow = layoutResult.hasVisualOverflow
+                val bioContent: @Composable () -> Unit = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = profile.bio,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = if (bioExpanded) Int.MAX_VALUE else 4,
+                            overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { layoutResult ->
+                                if (!bioExpanded) {
+                                    bioHasOverflow = layoutResult.hasVisualOverflow
+                                }
+                            }
+                        )
+                        if (bioHasOverflow || bioExpanded) {
+                            if (isGlass) {
+                                KyantLiquidButton(
+                                    onClick = { bioExpanded = !bioExpanded },
+                                    height = 32.dp,
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                    surfaceBackdropColor = if (isDark) Color(0xFF1F2128) else Color(0xFFF3F4F8)
+                                ) {
+                                    Text(
+                                        text = if (bioExpanded) strings.authorBioCollapse else strings.authorBioReadMore,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Icon(
+                                        imageVector = if (bioExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            } else {
+                                Surface(
+                                    onClick = { bioExpanded = !bioExpanded },
+                                    shape = CircleShape,
+                                    color = if (isEInk) Color.Transparent else MaterialTheme.colorScheme.primaryContainer,
+                                    border = if (isEInk) BorderStroke(0.8.dp, Color.Black) else null
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = if (bioExpanded) strings.authorBioCollapse else strings.authorBioReadMore,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isEInk) Color.Black else MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                        Icon(
+                                            imageVector = if (bioExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = if (isEInk) Color.Black else MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
                             }
                         }
+                    }
+                }
+
+                if (isGlass || isEInk) {
+                    HorizontalDivider(
+                        thickness = if (isEInk) 0.8.dp else 0.5.dp,
+                        color = if (isEInk) {
+                            Color.Black.copy(alpha = 0.25f)
+                        } else if (isDark) {
+                            Color.White.copy(alpha = 0.10f)
+                        } else {
+                            Color.Black.copy(alpha = 0.08f)
+                        }
                     )
-                    if (bioHasOverflow || bioExpanded) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { bioExpanded = !bioExpanded }
-                                .padding(horizontal = 4.dp, vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = if (bioExpanded) strings.authorBioCollapse else strings.authorBioReadMore,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Icon(
-                                imageVector = if (bioExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                    bioContent()
+                } else {
+                    // Material 3 Expressive: nested tonal container instead of horizontal divider
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Box(modifier = Modifier.padding(14.dp)) {
+                            bioContent()
                         }
                     }
                 }
@@ -328,31 +453,44 @@ fun OpdsAuthorProfileCard(
                     profile.externalLinks.forEach { link ->
                         Surface(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(CircleShape)
                                 .clickable {
-                                    runCatching {
+                                    try {
                                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link.url)))
+                                    } catch (_: Throwable) {
                                     }
                                 },
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                            shape = CircleShape,
+                            color = when {
+                                isEInk -> Color.Transparent
+                                isGlass -> if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f)
+                                else -> MaterialTheme.colorScheme.surfaceContainerHighest
+                            },
+                            border = when {
+                                isEInk -> BorderStroke(0.8.dp, Color.Black)
+                                isGlass -> BorderStroke(
+                                    0.5.dp,
+                                    if (isDark) Color.White.copy(alpha = 0.16f) else Color.Black.copy(alpha = 0.10f)
+                                )
+                                else -> null
+                            }
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
                                     contentDescription = null,
                                     modifier = Modifier.size(13.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = if (isEInk) Color.Black else MaterialTheme.colorScheme.primary
                                 )
                                 Text(
                                     text = link.label,
                                     style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isEInk) Color.Black else if (isGlass) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )

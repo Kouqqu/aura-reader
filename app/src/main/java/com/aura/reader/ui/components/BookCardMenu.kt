@@ -3,7 +3,7 @@ package com.aura.reader.ui.components
 import androidx.collection.mutableIntListOf
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
@@ -65,7 +65,7 @@ fun BookCardMenu(
 
     val expandedState = remember { MutableTransitionState(false) }
     expandedState.targetState = expanded
-    val settle = updateTransition(expandedState, label = "bookCardMenu")
+    val settle = rememberTransition(expandedState, label = "bookCardMenu")
     val alpha by settle.animateFloat(
         transitionSpec = { motion.defaultEffectsSpec() },
         label = "bookCardMenuAlpha"

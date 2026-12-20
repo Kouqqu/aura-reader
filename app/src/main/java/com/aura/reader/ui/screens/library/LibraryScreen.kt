@@ -920,7 +920,7 @@ fun LibraryScreen(
                                             }
 
                                             if (showHeroCard) {
-                                                val heroBook = currentHeroBook ?: return@LazyVerticalGrid
+                                                val heroBook = currentHeroBook
                                                 item(key = "currently_reading_hero", span = { GridItemSpan(maxLineSpan) }) {
                                                     CurrentlyReadingHeroCard(
                                                         book = heroBook,

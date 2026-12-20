@@ -41,9 +41,12 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.ui.platform.LocalClipboardManager
+import android.content.ClipData
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.launch
 import android.widget.Toast
 import com.aura.reader.ui.theme.LocalAppStrings
 import com.aura.reader.ui.theme.saveQuoteOrNotePlaceholder
@@ -114,7 +117,8 @@ fun BookmarksAndQuotesBottomSheet(
         )
     }
     val strings = LocalAppStrings.current
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val clipboardScope = rememberCoroutineScope()
     val sheetState = rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden)
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     var newQuoteText by remember { mutableStateOf("") }
@@ -515,7 +519,11 @@ fun BookmarksAndQuotesBottomSheet(
                                             Row(verticalAlignment = Alignment.CenterVertically) {
                                                 IconButton(
                                                     onClick = {
-                                                        clipboardManager.setText(AnnotatedString("${item.word}: ${item.definition}"))
+                                                        clipboardScope.launch {
+                                                            clipboard.setClipEntry(
+                                                                ClipEntry(ClipData.newPlainText("word", "${item.word}: ${item.definition}"))
+                                                            )
+                                                        }
                                                         Toast.makeText(context, strings.wordCopied, Toast.LENGTH_SHORT).show()
                                                     },
                                                     modifier = Modifier.size(32.dp)

@@ -79,7 +79,8 @@ object BookMetadataSearchService {
 
             val resp = client.newCall(req).execute()
             if (!resp.isSuccessful) return null
-            val body = resp.body?.string() ?: return null
+            val body = resp.body.string()
+            if (body.isBlank()) return null
             val root = JSONObject(body)
             val dataArr = root.optJSONObject("payload")?.optJSONArray("data") ?: return null
             if (dataArr.length() == 0) return null
@@ -96,7 +97,8 @@ object BookMetadataSearchService {
                 .build()
             val artResp = client.newCall(artReq).execute()
             if (!artResp.isSuccessful) return null
-            val artBody = artResp.body?.string() ?: return null
+            val artBody = artResp.body.string()
+            if (artBody.isBlank()) return null
             val artRoot = JSONObject(artBody)
             val artData = artRoot.optJSONObject("payload")?.optJSONObject("data") ?: return null
 
@@ -146,7 +148,8 @@ object BookMetadataSearchService {
 
             val resp = client.newCall(req).execute()
             if (!resp.isSuccessful) return null
-            val body = resp.body?.string() ?: return null
+            val body = resp.body.string()
+            if (body.isBlank()) return null
             val root = JSONObject(body)
             val matches = root.optJSONArray("matches") ?: return null
             if (matches.length() == 0) return null
@@ -162,7 +165,8 @@ object BookMetadataSearchService {
                 .build()
             val workResp = client.newCall(workReq).execute()
             if (!workResp.isSuccessful) return null
-            val workBody = workResp.body?.string() ?: return null
+            val workBody = workResp.body.string()
+            if (workBody.isBlank()) return null
             val workRoot = JSONObject(workBody)
 
             val rawDesc = workRoot.optString("work_description", "")
@@ -202,7 +206,8 @@ object BookMetadataSearchService {
 
             val resp = client.newCall(req).execute()
             if (!resp.isSuccessful) return null
-            val body = resp.body?.string() ?: return null
+            val body = resp.body.string()
+            if (body.isBlank()) return null
             val root = JSONObject(body)
             val docs = root.optJSONArray("docs") ?: return null
             if (docs.length() == 0) return null
@@ -230,8 +235,8 @@ object BookMetadataSearchService {
                     .build()
                 val wResp = client.newCall(wReq).execute()
                 if (wResp.isSuccessful) {
-                    val wBody = wResp.body?.string()
-                    if (!wBody.isNullOrBlank()) {
+                    val wBody = wResp.body.string()
+                    if (wBody.isNotBlank()) {
                         val wRoot = JSONObject(wBody)
                         val dVal = wRoot.opt("description")
                         if (dVal is String && dVal.isNotBlank()) {

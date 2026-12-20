@@ -18,6 +18,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
@@ -36,7 +40,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,8 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,10 +73,16 @@ internal fun SetupPrivatePasswordDialog(
     onSavePassword: (String) -> Unit
 ) {
     val strings = LocalAppStrings.current
-    var password by remember { mutableStateOf("") }
-    var confirmPassword by remember { mutableStateOf("") }
+    val passwordState = rememberTextFieldState()
+    val confirmPasswordState = rememberTextFieldState()
     var passwordVisible by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(passwordState, confirmPasswordState) {
+        snapshotFlow { passwordState.text.toString() to confirmPasswordState.text.toString() }
+            .collectLatest {
+                errorMessage = null
+            }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -114,15 +122,10 @@ internal fun SetupPrivatePasswordDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = {
-                        password = it
-                        errorMessage = null
-                    },
+                OutlinedSecureTextField(
+                    state = passwordState,
                     label = { Text(strings.privateFolderPassword) },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -136,15 +139,10 @@ internal fun SetupPrivatePasswordDialog(
                     shape = RoundedCornerShape(14.dp)
                 )
 
-                OutlinedTextField(
-                    value = confirmPassword,
-                    onValueChange = {
-                        confirmPassword = it
-                        errorMessage = null
-                    },
+                OutlinedSecureTextField(
+                    state = confirmPasswordState,
                     label = { Text(strings.privateFolderConfirmPassword) },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
@@ -162,6 +160,8 @@ internal fun SetupPrivatePasswordDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val password = passwordState.text.toString()
+                    val confirmPassword = confirmPasswordState.text.toString()
                     if (password.isBlank()) {
                         errorMessage = strings.privateFolderPasswordEmpty
                     } else if (password != confirmPassword) {
@@ -194,7 +194,7 @@ internal fun UnlockPrivateFolderDialog(
     val strings = LocalAppStrings.current
     val context = LocalContext.current
     val isBiometricAvailable = remember(context) { BiometricHelper.isBiometricAvailable(context) }
-    var password by remember { mutableStateOf("") }
+    val passwordState = rememberTextFieldState()
     var passwordVisible by remember { mutableStateOf(false) }
 
     val authLauncher = rememberAuthenticationLauncher { result ->
@@ -261,12 +261,10 @@ internal fun UnlockPrivateFolderDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
+                OutlinedSecureTextField(
+                    state = passwordState,
                     label = { Text(strings.privateFolderPassword) },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -303,7 +301,7 @@ internal fun UnlockPrivateFolderDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onUnlock(password) },
+                onClick = { onUnlock(passwordState.text.toString()) },
                 shape = RoundedCornerShape(12.dp)
             ) {
                 Text(strings.enter)
@@ -325,11 +323,22 @@ internal fun ChangePrivatePasswordDialog(
     onChangePassword: (String, String) -> Unit
 ) {
     val strings = LocalAppStrings.current
-    var oldPassword by remember { mutableStateOf("") }
-    var newPassword by remember { mutableStateOf("") }
-    var confirmNewPassword by remember { mutableStateOf("") }
+    val oldPasswordState = rememberTextFieldState()
+    val newPasswordState = rememberTextFieldState()
+    val confirmNewPasswordState = rememberTextFieldState()
     var passwordVisible by remember { mutableStateOf(false) }
     var localError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(oldPasswordState, newPasswordState, confirmNewPasswordState) {
+        snapshotFlow {
+            Triple(
+                oldPasswordState.text.toString(),
+                newPasswordState.text.toString(),
+                confirmNewPasswordState.text.toString()
+            )
+        }.collectLatest {
+            localError = null
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -362,15 +371,10 @@ internal fun ChangePrivatePasswordDialog(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
-                    value = oldPassword,
-                    onValueChange = {
-                        oldPassword = it
-                        localError = null
-                    },
+                OutlinedSecureTextField(
+                    state = oldPasswordState,
                     label = { Text(strings.privateFolderOldPassword) },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     trailingIcon = {
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
@@ -384,29 +388,19 @@ internal fun ChangePrivatePasswordDialog(
                     shape = RoundedCornerShape(14.dp)
                 )
 
-                OutlinedTextField(
-                    value = newPassword,
-                    onValueChange = {
-                        newPassword = it
-                        localError = null
-                    },
+                OutlinedSecureTextField(
+                    state = newPasswordState,
                     label = { Text(strings.privateFolderNewPassword) },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
                 )
 
-                OutlinedTextField(
-                    value = confirmNewPassword,
-                    onValueChange = {
-                        confirmNewPassword = it
-                        localError = null
-                    },
+                OutlinedSecureTextField(
+                    state = confirmNewPasswordState,
                     label = { Text(strings.privateFolderConfirmPassword) },
-                    singleLine = true,
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                    textObfuscationMode = if (passwordVisible) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp)
@@ -425,6 +419,9 @@ internal fun ChangePrivatePasswordDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val oldPassword = oldPasswordState.text.toString()
+                    val newPassword = newPasswordState.text.toString()
+                    val confirmNewPassword = confirmNewPasswordState.text.toString()
                     if (oldPassword.isBlank()) {
                         localError = strings.privateFolderPasswordEmpty
                     } else if (newPassword.isBlank()) {

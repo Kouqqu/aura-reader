@@ -88,7 +88,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aura.reader.service.BookTtsService
+import com.aura.reader.ui.components.KyantLiquidSlider
 import com.aura.reader.ui.components.LiquidGlassSwitch
+import com.aura.reader.ui.components.MaterialStateSlider
 import com.aura.reader.service.TtsState
 import com.aura.reader.ui.theme.LocalAppStrings
 
@@ -260,21 +262,39 @@ fun TtsBottomSheet(
                             mutableFloatStateOf(ttsState.currentParagraphIndex.toFloat())
                         }
 
-                        Slider(
-                            value = if (isDraggingSlider) sliderVal else ttsState.currentParagraphIndex.toFloat(),
-                            onValueChange = {
-                                isDraggingSlider = true
-                                sliderVal = it
-                            },
-                            onValueChangeFinished = {
-                                isDraggingSlider = false
-                                onSeekParagraph(sliderVal.toInt().coerceIn(0, ttsState.totalParagraphs - 1))
-                            },
-                            valueRange = 0f..(ttsState.totalParagraphs - 1).toFloat(),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(32.dp)
-                        )
+                        val seekValue = if (isDraggingSlider) sliderVal else ttsState.currentParagraphIndex.toFloat()
+                        val seekRange = 0f..(ttsState.totalParagraphs - 1).toFloat()
+                        if (isGlass && !isEInk) {
+                            KyantLiquidSlider(
+                                value = seekValue,
+                                onValueChange = {
+                                    isDraggingSlider = true
+                                    sliderVal = it
+                                },
+                                onValueChangeFinished = {
+                                    isDraggingSlider = false
+                                    onSeekParagraph(sliderVal.toInt().coerceIn(0, ttsState.totalParagraphs - 1))
+                                },
+                                valueRange = seekRange,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        } else {
+                            MaterialStateSlider(
+                                value = seekValue,
+                                onValueChange = {
+                                    isDraggingSlider = true
+                                    sliderVal = it
+                                },
+                                onValueChangeFinished = {
+                                    isDraggingSlider = false
+                                    onSeekParagraph(sliderVal.toInt().coerceIn(0, ttsState.totalParagraphs - 1))
+                                },
+                                valueRange = seekRange,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(32.dp)
+                            )
+                        }
                     } else {
                         val progress = if (ttsState.totalParagraphs > 0) {
                             (ttsState.currentParagraphIndex.toFloat() + 1f) / ttsState.totalParagraphs.toFloat()
@@ -442,13 +462,23 @@ fun TtsBottomSheet(
                 )
             }
 
-            Slider(
-                value = ttsState.pitch,
-                onValueChange = onPitchChange,
-                valueRange = 0.75f..1.25f,
-                steps = 4,
-                modifier = Modifier.fillMaxWidth()
-            )
+            if (isGlass && !isEInk) {
+                KyantLiquidSlider(
+                    value = ttsState.pitch,
+                    onValueChange = onPitchChange,
+                    valueRange = 0.75f..1.25f,
+                    steps = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                MaterialStateSlider(
+                    value = ttsState.pitch,
+                    onValueChange = onPitchChange,
+                    valueRange = 0.75f..1.25f,
+                    steps = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
             Spacer(modifier = Modifier.height(18.dp))
 

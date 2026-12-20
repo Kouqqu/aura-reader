@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoStories
@@ -83,7 +84,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aura.reader.data.model.Book
 import com.aura.reader.data.model.formatVolumeShort
+import com.aura.reader.ui.components.KyantLiquidButton
 import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.LocalEInkMode
 import com.aura.reader.ui.theme.personalNotePlaceholder
 import com.aura.reader.ui.theme.personalNoteTitle
 import java.text.SimpleDateFormat
@@ -123,6 +126,7 @@ fun BookProfileBottomSheet(
     isDark: Boolean = false
 ) {
     val strings = LocalAppStrings.current
+    val isEInk = LocalEInkMode.current
     val sheetState = rememberBottomSheetState(initialValue = androidx.compose.material3.SheetValue.Hidden)
 
     var isEditMode by remember { mutableStateOf(false) }
@@ -472,21 +476,42 @@ fun BookProfileBottomSheet(
                             }
 
                             val isCompleted = book.progressPercent >= 100
-                            OutlinedButton(
-                                onClick = onToggleRead,
-                                shape = RoundedCornerShape(12.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (isCompleted) Icons.Rounded.Refresh else Icons.Rounded.CheckCircle,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (isCompleted) strings.resetProgress else strings.markAsFinished,
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
-                                )
+                            if (isGlass && !isEInk) {
+                                KyantLiquidButton(
+                                    onClick = onToggleRead,
+                                    height = 34.dp,
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.22f),
+                                    surfaceBackdropColor = cardBg
+                                ) {
+                                    Icon(
+                                        imageVector = if (isCompleted) Icons.Rounded.Refresh else Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = if (isCompleted) strings.resetProgress else strings.markAsFinished,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
+                                    )
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = onToggleRead,
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isCompleted) Icons.Rounded.Refresh else Icons.Rounded.CheckCircle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = if (isCompleted) strings.resetProgress else strings.markAsFinished,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium)
+                                    )
+                                }
                             }
                         }
 
@@ -826,7 +851,7 @@ fun BookProfileBottomSheet(
                             }
                         }) {
                             Icon(
-                                imageVector = Icons.Rounded.ArrowBack,
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                                 contentDescription = strings.cancel,
                                 tint = titleColor
                             )
@@ -839,17 +864,34 @@ fun BookProfileBottomSheet(
                         )
                     }
 
-                    Button(
-                        onClick = {
-                            saveAll()
-                            isEditMode = false
-                        },
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            text = strings.saveAction,
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
-                        )
+                    if (isGlass && !isEInk) {
+                        KyantLiquidButton(
+                            onClick = {
+                                saveAll()
+                                isEditMode = false
+                            },
+                            height = 40.dp,
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.72f)
+                        ) {
+                            Text(
+                                text = strings.saveAction,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = {
+                                saveAll()
+                                isEditMode = false
+                            },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = strings.saveAction,
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)
+                            )
+                        }
                     }
                 }
 

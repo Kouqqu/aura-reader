@@ -266,7 +266,7 @@ internal fun KyantLiquidToggle(
     }
 }
 
-private class KyantDampedDragAnimation(
+internal class KyantDampedDragAnimation(
     private val animationScope: CoroutineScope,
     val initialValue: Float,
     val valueRange: ClosedRange<Float>,
@@ -304,6 +304,11 @@ private class KyantDampedDragAnimation(
     private val velocityTracker = VelocityTracker()
 
     val value: Float get() = valueAnimation.value
+    val progress: Float
+        get() {
+            val span = valueRange.endInclusive - valueRange.start
+            return if (span <= 0f) 0f else ((value - valueRange.start) / span).fastCoerceIn(0f, 1f)
+        }
     val targetValue: Float get() = valueAnimation.targetValue
     val pressProgress: Float get() = pressProgressAnimation.value
     val scaleX: Float get() = scaleXAnimation.value
@@ -387,7 +392,8 @@ private class KyantDampedDragAnimation(
     }
 }
 
-private suspend fun PointerInputScope.inspectDragGestures(
+internal suspend fun PointerInputScope.inspectDragGestures(
+    consumeEvents: Boolean = true,
     onDragStart: (down: PointerInputChange) -> Unit = {},
     onDragEnd: (change: PointerInputChange) -> Unit = {},
     onDragCancel: () -> Unit = {},
@@ -396,23 +402,30 @@ private suspend fun PointerInputScope.inspectDragGestures(
     awaitEachGesture {
         val initialDown = awaitFirstDown(false, PointerEventPass.Initial)
         val down = awaitFirstDown(false)
-        down.consume()
+        if (consumeEvents) {
+            down.consume()
+        }
         val drag = initialDown
 
         onDragStart(down)
         onDrag(drag, Offset.Zero)
         val upEvent = drag(
             pointerId = drag.id,
+            consumeEvents = consumeEvents,
             onDrag = {
                 val delta = it.positionChange()
-                it.consume()
+                if (consumeEvents) {
+                    it.consume()
+                }
                 onDrag(it, delta)
             }
         )
         if (upEvent == null) {
             onDragCancel()
         } else {
-            upEvent.consume()
+            if (consumeEvents) {
+                upEvent.consume()
+            }
             onDragEnd(upEvent)
         }
     }
@@ -420,6 +433,7 @@ private suspend fun PointerInputScope.inspectDragGestures(
 
 private suspend inline fun AwaitPointerEventScope.drag(
     pointerId: PointerId,
+    consumeEvents: Boolean = true,
     onDrag: (PointerInputChange) -> Unit
 ): PointerInputChange? {
     val isPointerUp = currentEvent.changes.fastFirstOrNull { it.id == pointerId }?.pressed != true
@@ -429,7 +443,7 @@ private suspend inline fun AwaitPointerEventScope.drag(
     var pointer = pointerId
     while (true) {
         val change = awaitDragOrUp(pointer) ?: return null
-        if (change.isConsumed) {
+        if (consumeEvents && change.isConsumed) {
             return null
         }
         if (change.changedToUpIgnoreConsumed()) {

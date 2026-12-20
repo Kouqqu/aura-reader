@@ -49,8 +49,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aura.reader.ui.components.KyantLiquidSlider
+import com.aura.reader.ui.components.MaterialStateSlider
 import com.aura.reader.ui.components.SyncBottomSheetSystemBars
 import com.aura.reader.ui.theme.LocalAppStrings
+import com.aura.reader.ui.theme.LocalEInkMode
 import com.aura.reader.util.AmbientSoundPlayer
 import com.aura.reader.util.AmbientSoundType
 
@@ -64,6 +67,7 @@ fun AmbientSoundBottomSheet(
 ) {
     val context = LocalContext.current
     val strings = LocalAppStrings.current
+    val isEInk = LocalEInkMode.current
     val currentSound by AmbientSoundPlayer.currentSound.collectAsState()
     val volume by AmbientSoundPlayer.volume.collectAsState()
     val sleepTimerMinutes by AmbientSoundPlayer.sleepTimerMinutes.collectAsState()
@@ -253,17 +257,27 @@ fun AmbientSoundBottomSheet(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    Slider(
-                        value = volume,
-                        onValueChange = { AmbientSoundPlayer.setVolume(it) },
-                        valueRange = 0f..1f,
-                        colors = SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.primary,
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = if (isDark) Color(0xFF2C2C34) else if (isSepia) Color(0xFFDFD4C0) else Color(0xFFE2E4EB)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (isGlass && !isEInk) {
+                        KyantLiquidSlider(
+                            value = volume,
+                            onValueChange = { AmbientSoundPlayer.setVolume(it) },
+                            valueRange = 0f..1f,
+                            surfaceBackdropColor = sheetBg,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        MaterialStateSlider(
+                            value = volume,
+                            onValueChange = { AmbientSoundPlayer.setVolume(it) },
+                            valueRange = 0f..1f,
+                            colors = SliderDefaults.colors(
+                                thumbColor = MaterialTheme.colorScheme.primary,
+                                activeTrackColor = MaterialTheme.colorScheme.primary,
+                                inactiveTrackColor = if (isDark) Color(0xFF2C2C34) else if (isSepia) Color(0xFFDFD4C0) else Color(0xFFE2E4EB)
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(14.dp))
 

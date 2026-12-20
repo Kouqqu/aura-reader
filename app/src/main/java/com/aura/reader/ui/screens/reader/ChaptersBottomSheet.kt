@@ -124,14 +124,6 @@ fun ChaptersBottomSheet(
                                 onChapterSelected(index)
                                 onDismiss()
                             },
-                        headlineContent = {
-                            Text(
-                                text = chapter.title.ifBlank { "Глава ${index + 1}" },
-                                style = if (chapter.depth == 0) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-                                fontWeight = if (isSelected) FontWeight.Bold else if (chapter.depth == 0) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                            )
-                        },
                         leadingContent = if (isSelected) {
                             {
                                 Icon(
@@ -159,7 +151,15 @@ fun ChaptersBottomSheet(
                             } else {
                                 MaterialTheme.colorScheme.surfaceContainerHigh
                             }
-                        )
+                        ),
+                        content = {
+                            Text(
+                                text = chapter.title.ifBlank { "Глава ${index + 1}" },
+                                style = if (chapter.depth == 0) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                                fontWeight = if (isSelected) FontWeight.Bold else if (chapter.depth == 0) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     )
                 }
             }

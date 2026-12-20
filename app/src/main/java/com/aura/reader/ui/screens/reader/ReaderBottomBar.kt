@@ -14,7 +14,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
+import android.os.VibratorManager
+import com.aura.reader.ui.components.KyantLiquidSlider
 import com.aura.reader.ui.components.LiquidGlassSurface
+import com.aura.reader.ui.components.MaterialStateSlider
+import com.aura.reader.ui.theme.LocalEInkMode
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.aura.reader.ui.theme.LocalAppStrings
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -91,6 +95,14 @@ fun BoxScope.ReaderBottomBar(
     val strings = LocalAppStrings.current
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
+    val isEInk = LocalEInkMode.current
+    val sliderBackdropColor = if (isSepiaTheme) {
+        Color(0xFFE8DFC8)
+    } else if (isThemeDark) {
+        Color(0xFF22242C)
+    } else {
+        Color(0xFFF2F3F7)
+    }
     var lastPageSliderStep by remember { mutableIntStateOf(-1) }
     var lastChapterSliderStep by remember { mutableIntStateOf(-1) }
 
@@ -243,38 +255,55 @@ fun BoxScope.ReaderBottomBar(
                                              }
                                          }
 
-                                         Slider(
-                                             value = if (isDraggingPageSlider) localPageSliderValue else effectiveCurrentPage.toFloat().coerceIn(0f, (effectiveTotalPages - 1).coerceAtLeast(1).toFloat()),
-                                             onValueChange = { newVal ->
-                                                 isDraggingPageSlider = true
-                                                 localPageSliderValue = newVal
-                                                 val step = kotlin.math.round(newVal).toInt().coerceIn(0, (effectiveTotalPages - 1).coerceAtLeast(0))
-                                                 if (step != lastPageSliderStep) {
-                                                     lastPageSliderStep = step
-                                                     if (settings.hapticFeedbackEnabled) {
-                                                         performSliderTick(context, haptic)
-                                                     }
+                                         val pageSliderValue = if (isDraggingPageSlider) localPageSliderValue else effectiveCurrentPage.toFloat().coerceIn(0f, (effectiveTotalPages - 1).coerceAtLeast(1).toFloat())
+                                         val pageSliderRange = 0f..(effectiveTotalPages - 1).coerceAtLeast(1).toFloat()
+                                         val onPageSliderChange: (Float) -> Unit = { newVal ->
+                                             isDraggingPageSlider = true
+                                             localPageSliderValue = newVal
+                                             val step = kotlin.math.round(newVal).toInt().coerceIn(0, (effectiveTotalPages - 1).coerceAtLeast(0))
+                                             if (step != lastPageSliderStep) {
+                                                 lastPageSliderStep = step
+                                                 if (settings.hapticFeedbackEnabled) {
+                                                     performSliderTick(context, haptic)
                                                  }
-                                             },
-                                             onValueChangeFinished = {
-                                                 isDraggingPageSlider = false
-                                                 val finalStep = kotlin.math.round(localPageSliderValue).toInt().coerceIn(0, (effectiveTotalPages - 1).coerceAtLeast(0))
-                                                 if (isSinglePageChapters) {
-                                                     viewModel.setChapter(finalStep)
-                                                 }
-                                                 onRequestPage(finalStep)
-                                             },
-                                             valueRange = 0f..(effectiveTotalPages - 1).coerceAtLeast(1).toFloat(),
-                                             steps = 0,
-                                             modifier = Modifier.weight(1f),
-                                             colors = SliderDefaults.colors(
-                                                 thumbColor = MaterialTheme.colorScheme.primary,
-                                                 activeTrackColor = MaterialTheme.colorScheme.primary,
-                                                 inactiveTrackColor = if (isGlass) {
-                                                     if (isThemeDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.12f)
-                                                 } else MaterialTheme.colorScheme.surfaceContainerHighest
+                                             }
+                                         }
+                                         val onPageSliderFinished: () -> Unit = {
+                                             isDraggingPageSlider = false
+                                             val finalStep = kotlin.math.round(localPageSliderValue).toInt().coerceIn(0, (effectiveTotalPages - 1).coerceAtLeast(0))
+                                             if (isSinglePageChapters) {
+                                                 viewModel.setChapter(finalStep)
+                                             }
+                                             onRequestPage(finalStep)
+                                         }
+                                         if (isGlass && !isEInk) {
+                                             KyantLiquidSlider(
+                                                 value = pageSliderValue,
+                                                 onValueChange = onPageSliderChange,
+                                                 onValueChangeFinished = onPageSliderFinished,
+                                                 valueRange = pageSliderRange,
+                                                 accentColor = MaterialTheme.colorScheme.primary,
+                                                 trackColor = if (isThemeDark) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.14f),
+                                                 surfaceBackdropColor = sliderBackdropColor,
+                                                 modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
                                              )
-                                         )
+                                         } else {
+                                             MaterialStateSlider(
+                                                 value = pageSliderValue,
+                                                 onValueChange = onPageSliderChange,
+                                                 onValueChangeFinished = onPageSliderFinished,
+                                                 valueRange = pageSliderRange,
+                                                 steps = 0,
+                                                 modifier = Modifier.weight(1f),
+                                                 colors = SliderDefaults.colors(
+                                                     thumbColor = MaterialTheme.colorScheme.primary,
+                                                     activeTrackColor = MaterialTheme.colorScheme.primary,
+                                                     inactiveTrackColor = if (isGlass) {
+                                                         if (isThemeDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.12f)
+                                                     } else MaterialTheme.colorScheme.surfaceContainerHighest
+                                                 )
+                                             )
+                                         }
 
                                          IconButton(
                                              onClick = {
@@ -415,35 +444,52 @@ fun BoxScope.ReaderBottomBar(
                                              )
                                         }
 
-                                        Slider(
-                                            value = if (isDraggingChapterSlider) localChapterSliderValue else currentChapterIndex.toFloat().coerceIn(0f, (chapters.size - 1).coerceAtLeast(1).toFloat()),
-                                            onValueChange = { newVal ->
-                                                isDraggingChapterSlider = true
-                                                localChapterSliderValue = newVal
-                                                val step = kotlin.math.round(newVal).toInt().coerceIn(chapters.indices)
-                                                if (step != lastChapterSliderStep) {
-                                                    lastChapterSliderStep = step
-                                                    if (settings.hapticFeedbackEnabled) {
-                                                        performSliderTick(context, haptic)
-                                                    }
+                                        val chapterSliderValue = if (isDraggingChapterSlider) localChapterSliderValue else currentChapterIndex.toFloat().coerceIn(0f, (chapters.size - 1).coerceAtLeast(1).toFloat())
+                                        val chapterSliderRange = 0f..(chapters.size - 1).coerceAtLeast(1).toFloat()
+                                        val onChapterSliderChange: (Float) -> Unit = { newVal ->
+                                            isDraggingChapterSlider = true
+                                            localChapterSliderValue = newVal
+                                            val step = kotlin.math.round(newVal).toInt().coerceIn(chapters.indices)
+                                            if (step != lastChapterSliderStep) {
+                                                lastChapterSliderStep = step
+                                                if (settings.hapticFeedbackEnabled) {
+                                                    performSliderTick(context, haptic)
                                                 }
-                                            },
-                                            onValueChangeFinished = {
-                                                isDraggingChapterSlider = false
-                                                val finalStep = kotlin.math.round(localChapterSliderValue).toInt().coerceIn(chapters.indices)
-                                                viewModel.setChapter(finalStep)
-                                                if (isSinglePageChapters) {
-                                                    viewModel.requestScrollToBlock(finalStep)
-                                                }
-                                            },
-                                            valueRange = 0f..(chapters.size - 1).coerceAtLeast(1).toFloat(),
-                                            steps = 0,
-                                            modifier = Modifier.weight(1f),
-                                            colors = SliderDefaults.colors(
-                                                thumbColor = MaterialTheme.colorScheme.primary,
-                                                activeTrackColor = MaterialTheme.colorScheme.primary
+                                            }
+                                        }
+                                        val onChapterSliderFinished: () -> Unit = {
+                                            isDraggingChapterSlider = false
+                                            val finalStep = kotlin.math.round(localChapterSliderValue).toInt().coerceIn(chapters.indices)
+                                            viewModel.setChapter(finalStep)
+                                            if (isSinglePageChapters) {
+                                                viewModel.requestScrollToBlock(finalStep)
+                                            }
+                                        }
+                                        if (isGlass && !isEInk) {
+                                            KyantLiquidSlider(
+                                                value = chapterSliderValue,
+                                                onValueChange = onChapterSliderChange,
+                                                onValueChangeFinished = onChapterSliderFinished,
+                                                valueRange = chapterSliderRange,
+                                                accentColor = MaterialTheme.colorScheme.primary,
+                                                trackColor = if (isThemeDark) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.14f),
+                                                surfaceBackdropColor = sliderBackdropColor,
+                                                modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
                                             )
-                                        )
+                                        } else {
+                                            MaterialStateSlider(
+                                                value = chapterSliderValue,
+                                                onValueChange = onChapterSliderChange,
+                                                onValueChangeFinished = onChapterSliderFinished,
+                                                valueRange = chapterSliderRange,
+                                                steps = 0,
+                                                modifier = Modifier.weight(1f),
+                                                colors = SliderDefaults.colors(
+                                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                                    activeTrackColor = MaterialTheme.colorScheme.primary
+                                                )
+                                            )
+                                        }
 
                                         IconButton(
                                             onClick = {
@@ -510,7 +556,12 @@ fun BoxScope.ReaderBottomBar(
 
 private fun performSliderTick(context: Context, haptic: HapticFeedback) {
     try {
-        val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && vibrator?.hasVibrator() == true) {
             vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
         } else {

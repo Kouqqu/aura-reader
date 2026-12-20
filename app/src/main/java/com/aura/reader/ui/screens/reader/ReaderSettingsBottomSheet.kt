@@ -91,7 +91,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.isSystemInDarkTheme
 import com.aura.reader.data.model.AppDesignStyle
+import com.aura.reader.ui.components.KyantLiquidButton
+import com.aura.reader.ui.components.KyantLiquidSlider
 import com.aura.reader.ui.components.LiquidGlassSwitch
+import com.aura.reader.ui.components.MaterialStateSlider
 import com.aura.reader.data.model.PageTurnAnimation
 import com.aura.reader.data.model.ReaderFontFamily
 import com.aura.reader.data.model.ReaderSettings
@@ -568,26 +571,38 @@ fun ReaderSettingsBottomSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("A", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = itemSubtitleColor)
-                    Slider(
-                        value = settings.fontSizeSp,
-                        onValueChange = onFontSizeChange,
-                        valueRange = 12f..32f,
-                        steps = 9,
-                        colors = if (isEInk) {
-                            androidx.compose.material3.SliderDefaults.colors(
-                                thumbColor = Color.Black,
-                                activeTrackColor = Color.Black,
-                                inactiveTrackColor = Color(0xFFCCCCCC),
-                                activeTickColor = Color.White,
-                                inactiveTickColor = Color(0xFF999999)
-                            )
-                        } else {
-                            androidx.compose.material3.SliderDefaults.colors()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 12.dp)
-                    )
+                    if (isGlass && !isEInk) {
+                        KyantLiquidSlider(
+                            value = settings.fontSizeSp,
+                            onValueChange = onFontSizeChange,
+                            valueRange = 12f..32f,
+                            steps = 9,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 12.dp)
+                        )
+                    } else {
+                        MaterialStateSlider(
+                            value = settings.fontSizeSp,
+                            onValueChange = onFontSizeChange,
+                            valueRange = 12f..32f,
+                            steps = 9,
+                            colors = if (isEInk) {
+                                androidx.compose.material3.SliderDefaults.colors(
+                                    thumbColor = Color.Black,
+                                    activeTrackColor = Color.Black,
+                                    inactiveTrackColor = Color(0xFFCCCCCC),
+                                    activeTickColor = Color.White,
+                                    inactiveTickColor = Color(0xFF999999)
+                                )
+                            } else {
+                                androidx.compose.material3.SliderDefaults.colors()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(horizontal = 12.dp)
+                        )
+                    }
                     Text("A", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = itemTitleColor)
                 }
 
@@ -1149,26 +1164,42 @@ fun ReaderSettingsBottomSheet(
 
                 if (onResetReadingSpeed != null) {
                     Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedButton(
-                        onClick = { showResetSpeedConfirmDialog = true },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = if (isGlass) {
-                            ButtonDefaults.outlinedButtonColors(
-                                contentColor = MaterialTheme.colorScheme.error
+                    if (isGlass && !isEInk) {
+                        KyantLiquidButton(
+                            onClick = { showResetSpeedConfirmDialog = true },
+                            tint = MaterialTheme.colorScheme.error.copy(alpha = 0.22f),
+                            height = 44.dp,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Speed,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(18.dp)
                             )
-                        } else ButtonDefaults.outlinedButtonColors(),
-                        border = if (isGlass) {
-                            BorderStroke(0.8.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f))
-                        } else ButtonDefaults.outlinedButtonBorder(enabled = true),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Speed,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(strings.resetReadingSpeedTitle)
+                            Text(
+                                text = strings.resetReadingSpeedTitle,
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = { showResetSpeedConfirmDialog = true },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(),
+                            border = ButtonDefaults.outlinedButtonBorder(enabled = true),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Speed,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(strings.resetReadingSpeedTitle)
+                        }
                     }
                 }
                 } // end Tab 2 (Чтение)

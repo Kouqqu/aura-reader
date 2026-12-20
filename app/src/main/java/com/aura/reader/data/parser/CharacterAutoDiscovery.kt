@@ -271,7 +271,7 @@ object CharacterAutoDiscovery {
                 .header("User-Agent", USER_AGENT)
                 .build()
             client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) null else resp.body?.string()
+                if (!resp.isSuccessful) null else resp.body.string()
             }
         } catch (_: Exception) {
             null

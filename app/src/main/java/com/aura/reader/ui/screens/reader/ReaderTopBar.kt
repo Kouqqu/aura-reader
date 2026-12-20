@@ -150,10 +150,25 @@ fun BoxScope.ReaderTopBar(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            val readerSearchState = androidx.compose.foundation.text.input.rememberTextFieldState(initialText = searchQuery)
+                            androidx.compose.runtime.LaunchedEffect(searchQuery) {
+                                if (readerSearchState.text.toString() != searchQuery) {
+                                    readerSearchState.edit {
+                                        replace(0, length, searchQuery)
+                                    }
+                                }
+                            }
+                            androidx.compose.runtime.LaunchedEffect(readerSearchState) {
+                                androidx.compose.runtime.snapshotFlow { readerSearchState.text.toString() }
+                                    .collect { text ->
+                                        if (text != searchQuery) {
+                                            viewModel.performSearch(text)
+                                        }
+                                    }
+                            }
                             BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { viewModel.performSearch(it) },
-                                singleLine = true,
+                                state = readerSearchState,
+                                lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
                                 textStyle = MaterialTheme.typography.bodyMedium.copy(
                                     color = MaterialTheme.colorScheme.onSurface
                                 ),

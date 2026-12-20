@@ -79,8 +79,8 @@ object CoverSearchService {
 
                 val response = client.newCall(request).execute()
                 if (response.isSuccessful) {
-                    val jsonStr = response.body?.string()
-                    if (!jsonStr.isNullOrBlank()) {
+                    val jsonStr = response.body.string()
+                    if (jsonStr.isNotBlank()) {
                         val root = JSONObject(jsonStr)
                         val dataArr = root.optJSONObject("payload")?.optJSONArray("data")
                         if (dataArr != null) {
@@ -130,8 +130,8 @@ object CoverSearchService {
 
                 val response = client.newCall(request).execute()
                 if (response.isSuccessful) {
-                    val jsonStr = response.body?.string()
-                    if (!jsonStr.isNullOrBlank()) {
+                    val jsonStr = response.body.string()
+                    if (jsonStr.isNotBlank()) {
                         val root = JSONObject(jsonStr)
                         val matches = root.optJSONArray("matches")
                         if (matches != null) {
@@ -172,8 +172,8 @@ object CoverSearchService {
 
                 val response = client.newCall(request).execute()
                 if (response.isSuccessful) {
-                    val jsonStr = response.body?.string()
-                    if (!jsonStr.isNullOrBlank()) {
+                    val jsonStr = response.body.string()
+                    if (jsonStr.isNotBlank()) {
                         val root = JSONObject(jsonStr)
                         val items = root.optJSONArray("results")
                         if (items != null) {
@@ -210,8 +210,8 @@ object CoverSearchService {
 
                 val response = client.newCall(request).execute()
                 if (response.isSuccessful) {
-                    val jsonStr = response.body?.string()
-                    if (!jsonStr.isNullOrBlank()) {
+                    val jsonStr = response.body.string()
+                    if (jsonStr.isNotBlank()) {
                         val root = JSONObject(jsonStr)
                         val docs = root.optJSONArray("docs")
                         if (docs != null) {
@@ -260,7 +260,7 @@ object CoverSearchService {
             val response = client.newCall(request).execute()
             if (!response.isSuccessful) return@withContext null
 
-            val bytes = response.body?.bytes() ?: return@withContext null
+            val bytes = response.body.bytes()
             return@withContext compressBytesToBase64(bytes)
         } catch (e: Exception) {
             null

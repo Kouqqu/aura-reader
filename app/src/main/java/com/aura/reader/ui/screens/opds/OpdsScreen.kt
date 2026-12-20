@@ -874,7 +874,7 @@ fun OpdsScreen(
                                     }
                                 }
 
-                                if (isAllSearch && res != null) {
+                                if (isAllSearch) {
                                     // 1. Found Series Section (collapsible + top 3 preview by default)
                                     if (res.series.isNotEmpty()) {
                                         item(key = "header_found_series") {

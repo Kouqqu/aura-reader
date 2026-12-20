@@ -1810,3 +1810,17 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
 - **Sample Book (`SampleBookProvider.kt`):**
   - Rewrote footnote `3` (RU/EN) to describe backups/Google Drive instead of Developer Mode.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).
+
+## 2.4.2-beta.10 (versionCode 276) — Kyant0 Slider/Button, Zero Compiler Warnings, Material 3 Expressive vs Liquid Glass
+- **Kyant0 Controls (`KyantLiquidToggle.kt`, `KyantLiquidSlider.kt`, `KyantLiquidButton.kt`):**
+  - Made `KyantDampedDragAnimation` and `inspectDragGestures` `internal`, added `progress`, and added `consumeEvents: Boolean = true` so `InteractiveHighlight` does not steal clicks from sibling `clickable` modifiers.
+  - Ported `LiquidSlider` (with `steps`, `onValueChangeFinished`, haptics, and `MaterialStateSlider` fallback) and `LiquidButton` + AGSL `InteractiveHighlight`.
+  - Wired `KyantLiquidSlider` into `ReaderSettingsBottomSheet`, `TtsBottomSheet`, `AmbientSoundBottomSheet`, and `ReaderBottomBar`, and `KyantLiquidButton` into `ReaderSettingsBottomSheet`, `BookProfileBottomSheet`, and `OpdsAuthorProfileCard`.
+- **Zero Compiler Warnings (66 → 0):**
+  - Fixed OkHttp 5 non-null `ResponseBody` and nullability/always-true warnings across `FlibustaWebService`, `OpdsService`, `CharacterAutoDiscovery`, `HtmlParser`, `BookMetadataSearchService`, `CoverSearchService`, `DictionaryService`, `BookTtsService`, `ParallaxCoverViewer`, `LibraryScreen`, and `OpdsScreen`.
+  - Migrated `Slider` → `MaterialStateSlider`, `BasicTextField` → `rememberTextFieldState` (`LibrarySearchScreen`, `ReaderTopBar`), `PasswordVisualTransformation` → `OutlinedSecureTextField` (`PrivateFolderDialogs`), `LocalClipboardManager` → `LocalClipboard` + `ClipEntry` (`BookmarksAndQuotesBottomSheet`, `ReaderDialogs`, `CrashLogDialog`), `ListItem` → trailing `content` (`ChaptersBottomSheet`), `updateTransition` → `rememberTransition` (`BookCardMenu`), `ArrowBack` → `AutoMirrored` (`BookProfileBottomSheet`), `VIBRATOR_SERVICE` → `VibratorManager` (`ReaderBottomBar`, `PixelParticleBurst`), `Locale.forLanguageTag` (`VocabularyBottomSheet`), removed `inDither` (`CoverBitmapCache`), guarded `statusBarColor` for `< API 35` (`ExpressiveModifiers`), and replaced coerced `runCatching` blocks (`PageTurnHaptics`, `VocabularyBottomSheet`, `OpdsAuthorProfileCard`, `OpdsViewModel`).
+- **Material 3 Expressive vs Liquid Glass (`Theme.kt`, `OpdsAuthorProfileCard.kt`, `SettingsComponents.kt`, `SettingsSections.kt`, `SettingsThemeSection.kt`):**
+  - Softened Material ripple (`RippleConfiguration(color = onSurface.copy(alpha = 0.40f))`) while keeping Liquid Glass and E-Ink ripple-free.
+  - Styled `OpdsAuthorProfileCard` distinctly for Material (tonal `surfaceContainerHigh`, nested bio block, pill chips, no border), Liquid Glass (translucent hairline card, `0.5.dp` divider, `KyantLiquidButton`), and E-Ink (white + `1.dp` black border).
+  - Converted Material settings groups into segmented linked-corner cards (`24.dp` outer / `6.dp` inner / `3.dp` gap, circular `40.dp` icon badges) with `settingsSegmentSurface` for inline blocks, while keeping Liquid Glass as a unified frosted card with `0.5.dp` dividers and `10.dp` rounded-square `34.dp` icon plates.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0, 0 Kotlin warnings).
