@@ -3,6 +3,13 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-23, release `2.4.2-beta.11` (`versionCode 277`).
+`2.4.2-beta.11` changed no dependencies:
+- Fixed stepped `KyantLiquidSlider` drag stalling (`KyantLiquidSlider.kt`): tracked an unsnapped `rawDragValue` accumulator during drag so small per-frame deltas cross step thresholds instead of snapping back (fixes font size and TTS pitch sliders in Liquid Glass).
+- Added live page readout while scrubbing the reader page slider (`ReaderBottomBar.kt`): hoisted `localPageSliderValue` / `isDraggingPageSlider` above the row so `Стр. X из Y` updates in real time in bold `primary` color in both Liquid Glass and Material modes.
+- Fixed `KyantLiquidButton` contrast (`KyantLiquidButton.kt`): preserved caller `tint.alpha` instead of overwriting it with `0.75f` (and applied `BlendMode.Hue` only for strong tints `alpha >= 0.4f`), restoring legible text on tinted Liquid Glass pills (`OpdsAuthorProfileCard`, `ReaderSettingsBottomSheet`, `BookProfileBottomSheet`).
+- Fixed `KyantLiquidToggle` tap detection (`KyantLiquidToggle.kt`): added `touchSlop` threshold (`min 6.dp`) with `totalDragX` / `dragStartFraction` so tapping directly on the white pill toggles cleanly instead of latching onto 1–2 px jitter, and made the track clickable as well.
+
 Last updated: 2026-12-21, release `2.4.2-beta.10` (`versionCode 276`).
 `2.4.2-beta.10` changed no dependencies:
 - Ported `Kyant0/AndroidLiquidGlass`'s real `LiquidSlider` (`KyantLiquidSlider.kt`) and `LiquidButton` + AGSL `InteractiveHighlight` (`KyantLiquidButton.kt`) on `io.github.kyant0:backdrop:2.0.1`, exposing `KyantDampedDragAnimation` and `inspectDragGestures` (with `consumeEvents` flag) from `KyantLiquidToggle.kt`. Wired `KyantLiquidSlider` into Liquid Glass sliders (`ReaderSettingsBottomSheet`, `TtsBottomSheet`, `AmbientSoundBottomSheet`, `ReaderBottomBar`) and `KyantLiquidButton` into key Liquid Glass actions (`ReaderSettingsBottomSheet`, `BookProfileBottomSheet`, `OpdsAuthorProfileCard`).

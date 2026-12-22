@@ -214,6 +214,15 @@ fun BoxScope.ReaderBottomBar(
                                     Spacer(modifier = Modifier.height(4.dp))
 
                                     // Page Slider
+                                    var localPageSliderValue by remember { mutableFloatStateOf(effectiveCurrentPage.toFloat()) }
+                                    var isDraggingPageSlider by remember { mutableStateOf(false) }
+
+                                    androidx.compose.runtime.LaunchedEffect(effectiveCurrentPage) {
+                                        if (!isDraggingPageSlider) {
+                                            localPageSliderValue = effectiveCurrentPage.toFloat()
+                                        }
+                                    }
+
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         verticalAlignment = Alignment.CenterVertically
@@ -244,15 +253,6 @@ fun BoxScope.ReaderBottomBar(
                                                      (if (isThemeDark) Color.White else Color.Black).copy(alpha = 0.25f)
                                                  }
                                              )
-                                         }
-
-                                         var localPageSliderValue by remember { mutableFloatStateOf(effectiveCurrentPage.toFloat()) }
-                                         var isDraggingPageSlider by remember { mutableStateOf(false) }
-
-                                         androidx.compose.runtime.LaunchedEffect(effectiveCurrentPage) {
-                                             if (!isDraggingPageSlider) {
-                                                 localPageSliderValue = effectiveCurrentPage.toFloat()
-                                             }
                                          }
 
                                          val pageSliderValue = if (isDraggingPageSlider) localPageSliderValue else effectiveCurrentPage.toFloat().coerceIn(0f, (effectiveTotalPages - 1).coerceAtLeast(1).toFloat())
@@ -334,10 +334,22 @@ fun BoxScope.ReaderBottomBar(
                                          }
                                     }
 
+                                    val displayPage = if (isDraggingPageSlider) {
+                                        kotlin.math.round(localPageSliderValue).toInt().coerceIn(0, (effectiveTotalPages - 1).coerceAtLeast(0))
+                                    } else {
+                                        effectiveCurrentPage
+                                    }
                                     Text(
-                                        text = "${strings.page} ${effectiveCurrentPage + 1} ${strings.ofPages} $effectiveTotalPages",
+                                        text = "${strings.page} ${displayPage + 1} ${strings.ofPages} $effectiveTotalPages",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (isGlass) (if (isThemeDark) Color.White.copy(alpha = 0.70f) else Color.Black.copy(alpha = 0.65f)) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = if (isDraggingPageSlider) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isDraggingPageSlider) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else if (isGlass) {
+                                            if (isThemeDark) Color.White.copy(alpha = 0.70f) else Color.Black.copy(alpha = 0.65f)
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                         modifier = Modifier.align(Alignment.CenterHorizontally)
                                     )
                                 } else {

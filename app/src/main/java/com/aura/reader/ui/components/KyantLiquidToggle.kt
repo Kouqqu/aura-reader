@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.MutatorMutex
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -101,12 +103,15 @@ internal fun KyantLiquidToggle(
     val haptic = LocalHapticFeedback.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val dragWidth = with(density) { 20f.dp.toPx() }
+    val touchSlop = LocalViewConfiguration.current.touchSlop.coerceAtLeast(with(density) { 6.dp.toPx() })
     val animationScope = rememberCoroutineScope()
     val latestChecked by rememberUpdatedState(checked)
     val latestOnCheckedChange by rememberUpdatedState(onCheckedChange)
     val latestEnabled by rememberUpdatedState(enabled)
 
     var didDrag by remember { mutableStateOf(false) }
+    var totalDragX by remember { mutableFloatStateOf(0f) }
+    var dragStartFraction by remember { mutableFloatStateOf(if (checked) 1f else 0f) }
     var fraction by remember { mutableFloatStateOf(if (checked) 1f else 0f) }
     var lastHapticOn by remember { mutableStateOf(checked) }
 
@@ -120,30 +125,35 @@ internal fun KyantLiquidToggle(
             pressedScale = 1.5f,
             onDragStarted = {
                 didDrag = false
+                totalDragX = 0f
+                dragStartFraction = fraction
                 lastHapticOn = fraction >= 0.5f
             },
             onDragStopped = {
                 if (!latestEnabled) return@KyantDampedDragAnimation
                 if (didDrag) {
-                    fraction = if (targetValue >= 0.5f) 1f else 0f
+                    fraction = if (fraction >= 0.5f) 1f else 0f
                     latestOnCheckedChange(fraction == 1f)
-                    didDrag = false
                 } else {
                     fraction = if (latestChecked) 0f else 1f
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     latestOnCheckedChange(fraction == 1f)
                 }
+                didDrag = false
+                totalDragX = 0f
             },
             onDrag = { _, dragAmount ->
                 if (!latestEnabled) return@KyantDampedDragAnimation
-                if (!didDrag) {
-                    didDrag = dragAmount.x != 0f
+                totalDragX += dragAmount.x
+                if (!didDrag && abs(totalDragX) > touchSlop) {
+                    didDrag = true
                 }
-                val delta = dragAmount.x / dragWidth
+                if (!didDrag) return@KyantDampedDragAnimation
+                val delta = totalDragX / dragWidth
                 fraction = if (isLtr) {
-                    (fraction + delta).fastCoerceIn(0f, 1f)
+                    (dragStartFraction + delta).fastCoerceIn(0f, 1f)
                 } else {
-                    (fraction - delta).fastCoerceIn(0f, 1f)
+                    (dragStartFraction - delta).fastCoerceIn(0f, 1f)
                 }
                 val nowOn = fraction >= 0.5f
                 if (nowOn != lastHapticOn) {
@@ -184,6 +194,17 @@ internal fun KyantLiquidToggle(
             Modifier
                 .layerBackdrop(trackBackdrop)
                 .clip(Capsule())
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = null,
+                    indication = null,
+                    onClick = {
+                        val next = !latestChecked
+                        fraction = if (next) 1f else 0f
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        latestOnCheckedChange(next)
+                    }
+                )
                 .drawBehind {
                     val value = dampedDragAnimation.value
                     drawRect(lerp(trackColor, accentColor, value))

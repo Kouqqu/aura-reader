@@ -117,8 +117,13 @@ internal fun KyantLiquidButton(
                 },
                 onDrawSurface = {
                     if (tint.isSpecified) {
-                        drawRect(tint, blendMode = BlendMode.Hue)
-                        drawRect(tint.copy(alpha = 0.75f))
+                        if (tint.alpha >= 0.4f) {
+                            drawRect(tint, blendMode = BlendMode.Hue)
+                            drawRect(tint)
+                        } else {
+                            // Subtle translucent tint: preserve caller alpha so colored text stays legible
+                            drawRect(tint)
+                        }
                     }
                     if (surfaceColor.isSpecified) {
                         drawRect(surfaceColor)

@@ -1824,3 +1824,10 @@ Verified with `testDebugUnitTest assembleDebug` (exit code 0).
   - Styled `OpdsAuthorProfileCard` distinctly for Material (tonal `surfaceContainerHigh`, nested bio block, pill chips, no border), Liquid Glass (translucent hairline card, `0.5.dp` divider, `KyantLiquidButton`), and E-Ink (white + `1.dp` black border).
   - Converted Material settings groups into segmented linked-corner cards (`24.dp` outer / `6.dp` inner / `3.dp` gap, circular `40.dp` icon badges) with `settingsSegmentSurface` for inline blocks, while keeping Liquid Glass as a unified frosted card with `0.5.dp` dividers and `10.dp` rounded-square `34.dp` icon plates.
 - **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0, 0 Kotlin warnings).
+
+## 2.4.2-beta.11 (versionCode 277) — Liquid Slider Stepping, Live Page Readout, Button Contrast, Toggle Tap Slop
+- **Stepped Slider Fix (`KyantLiquidSlider.kt`):** Added unsnapped `rawDragValue` accumulator during drag so stepped sliders (`fontSizeSp`, TTS `pitch`) smoothly advance across steps with haptic ticks instead of snapping back to the current step on every frame.
+- **Live Page Counter (`ReaderBottomBar.kt`):** Hoisted `localPageSliderValue` and `isDraggingPageSlider` above the slider `Row` so the page label updates live while scrubbing (bold + `primary` while dragging).
+- **Liquid Button Contrast (`KyantLiquidButton.kt`):** Preserved caller `tint.alpha` instead of overriding it with `0.75f` (limiting `BlendMode.Hue` to `tint.alpha >= 0.4f`), fixing unreadable text on `OpdsAuthorProfileCard`, `ReaderSettingsBottomSheet`, and `BookProfileBottomSheet`.
+- **Toggle Tap Fix (`KyantLiquidToggle.kt`):** Added `touchSlop` check (`max(viewConfig.touchSlop, 6.dp)`) with `totalDragX` / `dragStartFraction` so tapping directly on the white pill toggles reliably, and made the track itself clickable.
+- **Verification:** `testDebugUnitTest`, `lintDebug`, and `assembleDebug` passed (exit code 0).

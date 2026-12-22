@@ -16,6 +16,7 @@ import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -131,6 +132,7 @@ internal fun KyantLiquidSlider(
         val latestTrackWidth by rememberUpdatedState(trackWidth)
 
         var didDrag by remember { mutableStateOf(false) }
+        var rawDragValue by remember { mutableFloatStateOf(coercedValue) }
         var lastHapticStep by remember { mutableIntStateOf(-1) }
         var lastEdgeHaptic by remember { mutableIntStateOf(0) } // -1 start, 1 end, 0 middle
 
@@ -144,6 +146,7 @@ internal fun KyantLiquidSlider(
                 pressedScale = 1.5f,
                 onDragStarted = {
                     didDrag = false
+                    rawDragValue = latestValue
                     lastEdgeHaptic = when (latestValue) {
                         valueRange.start -> -1
                         valueRange.endInclusive -> 1
@@ -156,8 +159,8 @@ internal fun KyantLiquidSlider(
                 },
                 onDragStopped = {
                     if (latestEnabled) {
-                        val finalVal = snapValue(if (didDrag) targetValue else latestValue)
                         if (didDrag) {
+                            val finalVal = snapValue(rawDragValue)
                             latestOnValueChange(finalVal)
                         }
                         latestOnValueChangeFinished?.invoke()
@@ -172,31 +175,33 @@ internal fun KyantLiquidSlider(
                     if (!didDrag) return@KyantDampedDragAnimation
                     val w = latestTrackWidth.coerceAtLeast(1)
                     val delta = (valueRange.endInclusive - valueRange.start) * (dragAmount.x / w)
-                    val rawNext = if (isLtr) {
-                        (targetValue + delta).coerceIn(valueRange)
+                    val nextRaw = if (isLtr) {
+                        (rawDragValue + delta).coerceIn(valueRange)
                     } else {
-                        (targetValue - delta).coerceIn(valueRange)
+                        (rawDragValue - delta).coerceIn(valueRange)
                     }
-                    val nextVal = snapValue(rawNext)
+                    rawDragValue = nextRaw
+                    val nextVal = snapValue(nextRaw)
                     if (latestSteps > 0) {
                         val segments = latestSteps + 1
                         val idx = (((nextVal - valueRange.start) / span) * segments).roundToInt()
                         if (idx != lastHapticStep) {
                             lastHapticStep = idx
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            latestOnValueChange(nextVal)
                         }
                     } else {
                         val edge = when {
-                            rawNext <= valueRange.start -> -1
-                            rawNext >= valueRange.endInclusive -> 1
+                            nextRaw <= valueRange.start -> -1
+                            nextRaw >= valueRange.endInclusive -> 1
                             else -> 0
                         }
                         if (edge != 0 && edge != lastEdgeHaptic) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         }
                         lastEdgeHaptic = edge
+                        latestOnValueChange(nextVal)
                     }
-                    latestOnValueChange(nextVal)
                 }
             )
         }
