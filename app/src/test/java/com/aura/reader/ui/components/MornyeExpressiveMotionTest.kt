@@ -79,6 +79,17 @@ class MornyeExpressiveMotionTest {
         val after = brushSnowAmount(1f, 70f)
         assertEquals(0.5f, after, 0.01f)
         assertEquals(0f, brushSnowAmount(after, 200f), 0.001f)
+
+        val drift = SnowDriftModel(stepPx = 3f, deepestPx = 7f, cornerRadiusPx = 30f, widthPx = 240f)
+        drift.fillNatural(density = 1f)
+        assertFalse(drift.isEmpty)
+        // Corner ends taper to 0 while center has snow
+        assertEquals(0f, drift.depths.first(), 0.01f)
+        assertTrue(drift.depths[drift.length / 2] > 2f)
+        // Local sweep clears center without wiping distant edges
+        assertTrue(drift.sweep(atX = 120f, reachPx = 30f))
+        assertEquals(0f, drift.depths[drift.length / 2], 0.01f)
+        assertTrue(drift.depths[drift.length / 4] > 1f)
     }
 
     @Test

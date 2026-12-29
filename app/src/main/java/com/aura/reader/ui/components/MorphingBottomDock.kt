@@ -454,7 +454,10 @@ fun MorphingFloatingBottomBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Box(contentAlignment = Alignment.TopCenter) {
+                    SnowLedgeDockWrapper(
+                        cornerRadius = 30.dp,
+                        isDark = isDark
+                    ) {
                         FloatingNavigationIsland(
                             designStyle = designStyle,
                             clarity = clarity,
@@ -464,7 +467,6 @@ fun MorphingFloatingBottomBar(
                             onSearchClick = onSearchClick,
                             onSettingsClick = onSettingsClick
                         )
-                        DockSnowCap(isDark = isDark)
                     }
 
                     Spacer(modifier = Modifier.width(10.dp))

@@ -1,8 +1,5 @@
 package com.aura.reader.ui.screens.settings
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,13 +12,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -34,105 +29,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.aura.reader.data.model.AppDesignStyle
 import com.aura.reader.ui.components.expressiveClickable
-import com.aura.reader.ui.theme.LocalAppLanguage
 import com.aura.reader.ui.theme.AppLanguage
+import com.aura.reader.ui.theme.LocalAppLanguage
 import com.aura.reader.util.AppIconSwitcher
 import com.aura.reader.util.AppLauncherIcon
-
-/**
- * Compact live Canvas mini-preview of the chosen interface style (Material 3 vs Liquid Glass)
- * drawn in the active theme's real colors (inspired by Mornye 5.6.0's compact settings drawings).
- */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-internal fun DesignStyleLivePreviewStrip(
-    currentStyle: AppDesignStyle,
-    modifier: Modifier = Modifier
-) {
-    val scheme = MaterialTheme.colorScheme
-    val motion = MaterialTheme.motionScheme
-    val isGlass = currentStyle == AppDesignStyle.LIQUID_GLASS
-
-    val cardColor by animateColorAsState(
-        targetValue = if (isGlass) scheme.primaryContainer.copy(alpha = 0.45f) else scheme.surfaceContainerHigh,
-        animationSpec = motion.defaultEffectsSpec(),
-        label = "previewCardColor"
-    )
-    val dockColor by animateColorAsState(
-        targetValue = if (isGlass) scheme.primary.copy(alpha = 0.25f) else scheme.secondaryContainer,
-        animationSpec = motion.defaultEffectsSpec(),
-        label = "previewDockColor"
-    )
-
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = scheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, scheme.outlineVariant.copy(alpha = 0.35f)),
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(82.dp)
-                .padding(12.dp)
-        ) {
-            val w = size.width
-            val h = size.height
-            // Mini hero card on left
-            drawRoundRect(
-                color = cardColor,
-                topLeft = Offset(0f, 0f),
-                size = Size(w * 0.46f, h * 0.68f),
-                cornerRadius = CornerRadius(10.dp.toPx())
-            )
-            // Cover accent inside hero
-            drawRoundRect(
-                color = scheme.primary.copy(alpha = 0.8f),
-                topLeft = Offset(8.dp.toPx(), 8.dp.toPx()),
-                size = Size(22.dp.toPx(), h * 0.44f),
-                cornerRadius = CornerRadius(5.dp.toPx())
-            )
-            // Mini list cards on right
-            drawRoundRect(
-                color = cardColor,
-                topLeft = Offset(w * 0.51f, 0f),
-                size = Size(w * 0.49f, h * 0.30f),
-                cornerRadius = CornerRadius(8.dp.toPx())
-            )
-            drawRoundRect(
-                color = cardColor,
-                topLeft = Offset(w * 0.51f, h * 0.38f),
-                size = Size(w * 0.49f, h * 0.30f),
-                cornerRadius = CornerRadius(8.dp.toPx())
-            )
-            // Floating bottom dock
-            val dockW = w * 0.56f
-            val dockH = 14.dp.toPx()
-            drawRoundRect(
-                color = dockColor,
-                topLeft = Offset((w - dockW) / 2f, h - dockH),
-                size = Size(dockW, dockH),
-                cornerRadius = CornerRadius(dockH / 2f)
-            )
-            // Active pill in dock
-            drawRoundRect(
-                color = scheme.primary,
-                topLeft = Offset((w - dockW) / 2f + 6.dp.toPx(), h - dockH + 3.dp.toPx()),
-                size = Size(dockW * 0.32f, dockH - 6.dp.toPx()),
-                cornerRadius = CornerRadius(dockH / 2f)
-            )
-        }
-    }
-}
 
 /**
  * Theme-matched dynamic App Icon selector (Mornye 5.6.0 App icon in your color).

@@ -90,6 +90,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -171,12 +172,11 @@ internal fun ExpressiveThemePill(
     Surface(
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-            val sheet = getSheetCoordinates()
             val btn = pillCoordinates
-            val centerOffset = if (sheet != null && sheet.isAttached && btn != null && btn.isAttached) {
-                sheet.localPositionOf(btn, Offset(btn.size.width / 2f, btn.size.height / 2f))
+            val centerOffset = if (btn != null && btn.isAttached) {
+                btn.boundsInRoot().center
             } else {
-                Offset(btn?.size?.width?.div(2f) ?: 100f, 100f)
+                Offset.Zero
             }
             onClick(centerOffset)
         },

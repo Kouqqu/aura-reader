@@ -3,6 +3,13 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-29, release `2.4.2-beta.13` (`versionCode 279`).
+`2.4.2-beta.13` changed no dependencies:
+- Removed the unlabeled wireframe `DesignStyleLivePreviewStrip` above "Стиль приложения" (`SettingsPages.kt`, `SettingsLivePreviews.kt`).
+- Rebuilt dock snow (`DockSnowCap.kt` → `SnowLedgeDockWrapper` + `SnowDriftModel`) by directly porting Mornye v5.6.0's `holiday_snow.dart` (`SnowLedge` / `_Drift`): snow now perches cleanly above the rounded pill edge (`offset(y = -7.dp)`), curves along the `30.dp` corner radius, tapers naturally before the ends, and sweeps locally under the finger.
+- Fixed `CircularReveal` origin to use root window coordinates (`boundsInRoot().center` in `SettingsComponents.kt`) and disabled overlapping `PixelFullScreenBurst` when `CircularReveal` runs (`SettingsPages.kt`).
+- Upgraded the Material 3 `FloatingNavigationIsland` (`LiquidGlass.kt`) to Mornye v5.6.0's frosted `64.dp` stadium bar (`surfaceContainerHigh` with subtle Haze blur, `secondaryContainer` active pill, and `expressiveBounce` press).
+
 Last updated: 2026-12-29, release `2.4.2-beta.12` (`versionCode 278`).
 `2.4.2-beta.12` changed no dependencies:
 - Added Mornye-inspired Material 3 Expressive motion & interaction system:

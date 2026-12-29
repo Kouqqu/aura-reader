@@ -1,100 +1,262 @@
 package com.aura.reader.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.aura.reader.data.model.HolidaySeason
 import com.aura.reader.data.model.LocalHolidaySeason
 import com.aura.reader.ui.theme.LocalEInkMode
 import kotlinx.coroutines.delay
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
- * Pure helper computing remaining snow accumulation after a horizontal brush swipe.
+ * Pure heightfield model ported from Mornye v5.6.0's `holiday_snow.dart` (`_Drift`):
+ * stores snow depth along the top edge of a rounded pill, naturally curving down
+ * along the corner radius and tapering to zero before the rounded ends.
  */
+internal class SnowDriftModel(
+    val stepPx: Float,
+    val deepestPx: Float,
+    val cornerRadiusPx: Float,
+    val widthPx: Float
+) {
+    private val count = max(0, (widthPx / stepPx).toInt())
+    val depths = FloatArray(count)
+
+    val length: Int get() = depths.size
+    val isEmpty: Boolean get() = depths.all { it <= THIN_FRACTION * deepestPx }
+
+    fun xAt(index: Int): Float = (index + 0.5f) * stepPx
+
+    /** How far the rounded corner drops below the flat top edge at [x]. */
+    fun fallAt(x: Float): Float {
+        val edge = min(x, widthPx - x)
+        if (edge >= cornerRadiusPx) return 0f
+        val across = cornerRadiusPx - edge
+        val under = max(0f, cornerRadiusPx * cornerRadiusPx - across * across)
+        return cornerRadiusPx - sqrt(under)
+    }
+
+    /** Natural uneven snow depth ceiling at [x], smoothly tapering to 0 at rounded ends. */
+    fun roomAt(x: Float, density: Float = 1f): Float {
+        val edge = min(x, widthPx - x)
+        val t = ((edge - cornerRadiusPx * 0.35f) / (cornerRadiusPx * 1.1f)).coerceIn(0f, 1f)
+        val smooth = t * t * (3f - 2f * t)
+        val xDp = x / density.coerceAtLeast(0.5f)
+        val lumps = (
+            0.62 +
+                0.20 * sin(xDp / 23.0 + 1.3) +
+                0.12 * sin(xDp / 9.5 + 4.1) +
+                0.06 * sin(xDp / 41.0 + 0.4)
+            ).toFloat()
+        return deepestPx * lumps * smooth
+    }
+
+    /** Populates a full natural snow bank along the ledge. */
+    fun fillNatural(density: Float = 1f, fraction: Float = 1f) {
+        for (i in 0 until count) {
+            depths[i] = roomAt(xAt(i), density) * fraction.coerceIn(0f, 1f)
+        }
+    }
+
+    /** Gently regrows missing snow back toward the natural ceiling. */
+    fun regrowStep(density: Float = 1f, stepFraction: Float = 0.14f): Boolean {
+        var changed = false
+        for (i in 0 until count) {
+            val target = roomAt(xAt(i), density)
+            if (depths[i] < target) {
+                depths[i] = min(target, depths[i] + target * stepFraction)
+                changed = true
+            }
+        }
+        return changed
+    }
+
+    /** Clears snow within [reachPx] of finger position [atX], feathering the rim. */
+    fun sweep(atX: Float, reachPx: Float): Boolean {
+        var sweptAny = false
+        for (i in 0 until count) {
+            val d = depths[i]
+            if (d <= 0f) continue
+            val away = abs(xAt(i) - atX) / reachPx.coerceAtLeast(1f)
+            val keep = ((away - 0.7f) / 0.3f).coerceIn(0f, 1f)
+            val next = d * keep
+            if (next < d - 0.05f) {
+                depths[i] = if (next < 0.05f) 0f else next
+                sweptAny = true
+            }
+        }
+        return sweptAny
+    }
+
+    companion object {
+        const val THIN_FRACTION = 0.05f
+    }
+}
+
+/** Backwards-compatible pure helper kept for unit tests. */
 internal fun brushSnowAmount(currentAmount: Float, dragDeltaPx: Float): Float =
     (currentAmount - abs(dragDeltaPx) / 140f).coerceIn(0f, 1f)
 
 /**
- * Soft snow cap resting on the floating bottom dock during winter holidays
- * (inspired by Mornye 5.6.0's holiday_snow.dart): swipe horizontally along
- * the dock to brush the snow off; it slowly settles back over time.
+ * Mornye v5.6.0-style `SnowLedge` wrapper: perches a soft, corner-following snow bank
+ * cleanly on top of a floating rounded dock (outside its top edge, never overlapping
+ * the buttons inside). Swiping horizontally sweeps snow off only under the finger.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun DockSnowCap(
+fun SnowLedgeDockWrapper(
+    cornerRadius: Dp,
     isDark: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
 ) {
     val season = LocalHolidaySeason.current
     val isEInk = LocalEInkMode.current
     val motionTier = LocalDeviceMotionTier.current
     val isWinter = season == HolidaySeason.NEW_YEAR
-    if (!isWinter || isEInk || !motionTier.atLeast(DeviceMotionTier.MID)) return
 
-    var snowAmount by remember { mutableFloatStateOf(1f) }
+    if (!isWinter || isEInk || !motionTier.atLeast(DeviceMotionTier.MID)) {
+        Box(modifier = modifier) { content() }
+        return
+    }
+
+    val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
-    val animatedSnow by animateFloatAsState(
-        targetValue = snowAmount,
-        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-        label = "dockSnowAmount"
-    )
+    val scheme = MaterialTheme.colorScheme
+    val deepestDp = 7.dp
+    val stepPx = with(density) { 3.dp.toPx() }
+    val deepestPx = with(density) { deepestDp.toPx() }
+    val radiusPx = with(density) { cornerRadius.toPx() }
+    val reachPx = with(density) { 34.dp.toPx() }
+    val restOverlapPx = with(density) { 1.2.dp.toPx() }
 
-    // Gently regrow brushed-off snow after a short pause
-    LaunchedEffect(snowAmount) {
-        if (snowAmount < 1f) {
-            delay(12_000L)
-            snowAmount = (snowAmount + 0.35f).coerceAtMost(1f)
+    var dockWidthPx by remember { mutableIntStateOf(0) }
+    var repaintTick by remember { mutableIntStateOf(0) }
+    var drift by remember { mutableStateOf<SnowDriftModel?>(null) }
+
+    LaunchedEffect(dockWidthPx, radiusPx) {
+        if (dockWidthPx > 0) {
+            val model = SnowDriftModel(
+                stepPx = stepPx,
+                deepestPx = deepestPx,
+                cornerRadiusPx = radiusPx,
+                widthPx = dockWidthPx.toFloat()
+            )
+            model.fillNatural(density = density.density)
+            drift = model
+            repaintTick++
         }
     }
 
-    if (animatedSnow <= 0.02f) return
+    // Gently regrow swept snow over time
+    LaunchedEffect(drift) {
+        val model = drift ?: return@LaunchedEffect
+        while (true) {
+            delay(8_000L)
+            if (model.regrowStep(density = density.density, stepFraction = 0.22f)) {
+                repaintTick++
+            }
+        }
+    }
 
-    val snowColor = if (isDark) Color(0xFFEFF6FF).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.96f)
-    val shadowColor = Color(0xFF93C5FD).copy(alpha = if (isDark) 0.25f else 0.35f)
+    val bankColor = if (isDark) {
+        scheme.onSurface.copy(alpha = 0.90f)
+    } else {
+        scheme.surfaceContainerLowest.copy(alpha = 0.95f)
+    }
+    val rimColor = if (isDark) null else scheme.outline.copy(alpha = 0.28f)
 
-    Canvas(
+    Box(
         modifier = modifier
-            .width(196.dp)
-            .height(14.dp)
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures { _, dragAmount ->
-                    val next = brushSnowAmount(snowAmount, dragAmount)
-                    if (next == 0f && snowAmount > 0f) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            .onSizeChanged { dockWidthPx = it.width }
+            .pointerInput(drift) {
+                val model = drift ?: return@pointerInput
+                detectHorizontalDragGestures { change, _ ->
+                    if (model.sweep(atX = change.position.x, reachPx = reachPx)) {
+                        repaintTick++
+                        if (model.isEmpty) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
                     }
-                    snowAmount = next
+                }
+            },
+        contentAlignment = Alignment.TopCenter
+    ) {
+        content()
+
+        val activeDrift = drift
+        if (activeDrift != null && dockWidthPx > 0) {
+            val widthDp = with(density) { dockWidthPx.toDp() }
+            Canvas(
+                modifier = Modifier
+                    .width(widthDp)
+                    .height(deepestDp + cornerRadius)
+                    .offset(y = -deepestDp)
+            ) {
+                // Read repaintTick to trigger redraws on sweep/regrow
+                @Suppress("UNUSED_VARIABLE")
+                val tick = repaintTick
+                val thin = deepestPx * SnowDriftModel.THIN_FRACTION
+                var from = -1
+                for (i in 0..activeDrift.length) {
+                    val lying = i < activeDrift.length && activeDrift.depths[i] > thin
+                    if (lying && from < 0) from = i
+                    if (lying || from < 0) continue
+
+                    // Draw one continuous smooth snow bank segment [from, i)
+                    val path = Path()
+                    fun edgeY(idx: Int) = deepestPx + activeDrift.fallAt(activeDrift.xAt(idx))
+                    var last = Offset(activeDrift.xAt(from) - stepPx / 2f, edgeY(from))
+                    path.moveTo(last.x, last.y)
+                    for (k in from until i) {
+                        val next = Offset(activeDrift.xAt(k), edgeY(k) - activeDrift.depths[k])
+                        val mid = Offset((last.x + next.x) / 2f, (last.y + next.y) / 2f)
+                        path.quadraticTo(last.x, last.y, mid.x, mid.y)
+                        last = next
+                    }
+                    val end = Offset(activeDrift.xAt(i - 1) + stepPx / 2f, edgeY(i - 1))
+                    path.quadraticTo(last.x, last.y, end.x, end.y)
+                    for (k in (i - 1) downTo from) {
+                        val rest = min(activeDrift.depths[k] * 0.4f, restOverlapPx)
+                        path.lineTo(activeDrift.xAt(k), edgeY(k) + rest)
+                    }
+                    path.close()
+
+                    drawPath(path = path, color = bankColor)
+                    if (rimColor != null) {
+                        drawPath(path = path, color = rimColor, style = Stroke(width = 0.8.dp.toPx()))
+                    }
+                    from = -1
                 }
             }
-    ) {
-        val w = size.width
-        val h = size.height * animatedSnow
-        val base = size.height
-        val path = Path().apply {
-            moveTo(10.dp.toPx(), base)
-            cubicTo(w * 0.16f, base - h * 0.95f, w * 0.28f, base - h * 0.35f, w * 0.42f, base - h * 0.85f)
-            cubicTo(w * 0.56f, base - h * 1.10f, w * 0.70f, base - h * 0.45f, w * 0.84f, base - h * 0.78f)
-            quadraticTo(w * 0.92f, base - h * 0.55f, w - 10.dp.toPx(), base)
-            close()
         }
-        drawPath(path = path, color = shadowColor)
-        drawPath(path = path, color = snowColor)
     }
 }

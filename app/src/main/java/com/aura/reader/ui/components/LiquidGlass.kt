@@ -782,35 +782,50 @@ fun FloatingNavigationIsland(
             }
         }
     } else {
-        // MATERIAL 3 EXPRESSIVE STYLE (Authentic Chumpy-style Pill Dock)
-        val density = LocalDensity.current
+        // MATERIAL 3 EXPRESSIVE STYLE (Mornye v5.6.0 FloatingNavigationBar:
+        // frosted surfaceContainerHigh stadium pill, 64dp height, secondaryContainer active pill)
         val haptic = LocalHapticFeedback.current
-        val dockShape = RoundedCornerShape(30.dp)
-        val isAmoled = isDark && MaterialTheme.colorScheme.background == Color.Black
+        val dockShape = RoundedCornerShape(32.dp)
+        val hazeState = LocalHazeState.current
+        val scheme = MaterialTheme.colorScheme
+        val isEInk = com.aura.reader.ui.theme.LocalEInkMode.current
+        val motionTier = LocalDeviceMotionTier.current
+        val useFrost = hazeState != null && !isEInk && motionTier.atLeast(DeviceMotionTier.HIGH)
 
-        val m3DockBgColor = if (isDark) {
-            if (isAmoled) Color(0xF40A0A0C) else Color(0xF4141416)
+        val m3DockBgColor = if (useFrost) {
+            scheme.surfaceContainerHigh.copy(alpha = 0.62f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.96f)
+            scheme.surfaceContainerHigh.copy(alpha = 0.96f)
         }
 
+        val frostModifier = if (useFrost && hazeState != null) {
+            Modifier.clip(dockShape).hazeBlur(
+                input = HazeInput.Sources(hazeState),
+                style = HazeBlurStyle {
+                    blurRadius(22.dp)
+                    noiseFactor(0.02f)
+                }
+            )
+        } else Modifier
+
         val m3DockBorder = BorderStroke(
-            1.dp,
-            if (isDark) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+            0.8.dp,
+            if (isDark) Color.White.copy(alpha = 0.08f) else scheme.outlineVariant.copy(alpha = 0.30f)
         )
 
         Surface(
             shape = dockShape,
             color = m3DockBgColor,
             border = m3DockBorder,
-            shadowElevation = if (isDark) 0.dp else 8.dp,
+            shadowElevation = if (isDark || isEInk) 0.dp else 6.dp,
             modifier = modifier
-                .height(60.dp)
+                .height(64.dp)
+                .then(frostModifier)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -822,19 +837,22 @@ fun FloatingNavigationIsland(
 
                 tabs.forEachIndexed { index, (icon, label, onClick) ->
                     val isTabActive = selectedTab == index
-                    val itemShape = RoundedCornerShape(25.dp)
+                    val itemShape = RoundedCornerShape(24.dp)
+                    val tabInteraction = remember { MutableInteractionSource() }
 
                     Surface(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onClick()
                         },
+                        interactionSource = tabInteraction,
                         shape = itemShape,
                         color = if (isTabActive) {
-                            MaterialTheme.colorScheme.primaryContainer
+                            scheme.secondaryContainer
                         } else Color.Transparent,
                         modifier = Modifier
                             .fillMaxHeight()
+                            .expressiveBounce(tabInteraction, scaleDown = 0.94f)
                             .animateContentSize(
                                 animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec()
                             )
@@ -842,7 +860,7 @@ fun FloatingNavigationIsland(
                         Row(
                             modifier = Modifier
                                 .fillMaxHeight()
-                                .padding(horizontal = if (isTabActive) 14.dp else 12.dp),
+                                .padding(horizontal = if (isTabActive) 16.dp else 13.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
@@ -850,11 +868,11 @@ fun FloatingNavigationIsland(
                                 imageVector = icon,
                                 contentDescription = label,
                                 tint = if (isTabActive) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
+                                    scheme.onSecondaryContainer
                                 } else {
-                                    if (isDark) Color.White.copy(alpha = 0.55f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                    scheme.onSurfaceVariant
                                 },
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(22.dp)
                             )
                             AnimatedVisibility(
                                 visible = isTabActive,

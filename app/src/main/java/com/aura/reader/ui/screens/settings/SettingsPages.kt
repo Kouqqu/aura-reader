@@ -159,10 +159,6 @@ fun SettingsInterfacePage(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 if (!appSettings.eInkModeEnabled) {
-                    DesignStyleLivePreviewStrip(
-                        currentStyle = appSettings.appDesignStyle,
-                        modifier = Modifier.padding(bottom = 10.dp)
-                    )
                     SettingsDesignStyleSection(
                         appDesignStyle = appSettings.appDesignStyle,
                         isThemeDark = isThemeDark,
@@ -197,13 +193,13 @@ fun SettingsInterfacePage(
                     },
                     onOpenReaderThemeSettings = onOpenReaderThemeSettings,
                     onThemePicked = { mode, origin, colors ->
-                        burstOrigin = origin
-                        burstColors = colors
-                        burstTriggerKey = System.currentTimeMillis()
                         val applyTheme = { onUpdateSettings { it.copy(themeMode = mode) } }
                         if (circularReveal != null) {
                             circularReveal.trigger(origin, applyTheme)
                         } else {
+                            burstOrigin = origin
+                            burstColors = colors
+                            burstTriggerKey = System.currentTimeMillis()
                             applyTheme()
                         }
                     }
