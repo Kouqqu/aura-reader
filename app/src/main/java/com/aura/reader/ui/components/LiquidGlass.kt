@@ -782,10 +782,10 @@ fun FloatingNavigationIsland(
             }
         }
     } else {
-        // MATERIAL 3 EXPRESSIVE STYLE (Mornye v5.6.0 FloatingNavigationBar:
-        // frosted surfaceContainerHigh stadium pill, 64dp height, secondaryContainer active pill)
+        // MATERIAL 3 EXPRESSIVE STYLE (Mornye v5.6.0 frosted stadium pill,
+        // matched to 60.dp height so it aligns cleanly with the 60.dp + and Back buttons)
         val haptic = LocalHapticFeedback.current
-        val dockShape = RoundedCornerShape(32.dp)
+        val dockShape = RoundedCornerShape(30.dp)
         val hazeState = LocalHazeState.current
         val scheme = MaterialTheme.colorScheme
         val isEInk = com.aura.reader.ui.theme.LocalEInkMode.current
@@ -819,13 +819,13 @@ fun FloatingNavigationIsland(
             border = m3DockBorder,
             shadowElevation = if (isDark || isEInk) 0.dp else 6.dp,
             modifier = modifier
-                .height(64.dp)
+                .height(60.dp)
                 .then(frostModifier)
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -837,7 +837,7 @@ fun FloatingNavigationIsland(
 
                 tabs.forEachIndexed { index, (icon, label, onClick) ->
                     val isTabActive = selectedTab == index
-                    val itemShape = RoundedCornerShape(24.dp)
+                    val itemShape = RoundedCornerShape(25.dp)
                     val tabInteraction = remember { MutableInteractionSource() }
 
                     Surface(
@@ -860,7 +860,7 @@ fun FloatingNavigationIsland(
                         Row(
                             modifier = Modifier
                                 .fillMaxHeight()
-                                .padding(horizontal = if (isTabActive) 16.dp else 13.dp),
+                                .padding(horizontal = if (isTabActive) 14.dp else 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center
                         ) {
@@ -872,7 +872,7 @@ fun FloatingNavigationIsland(
                                 } else {
                                     scheme.onSurfaceVariant
                                 },
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                             AnimatedVisibility(
                                 visible = isTabActive,

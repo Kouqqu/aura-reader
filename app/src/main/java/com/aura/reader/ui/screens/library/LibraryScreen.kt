@@ -818,78 +818,86 @@ fun LibraryScreen(
                                                             Modifier
                                                                 .fillMaxWidth()
                                                                 .height(height)
+                                                                .padding(bottom = if (libraryViewMode != "GRID") 10.dp else 0.dp)
                                                                 .clip(RoundedCornerShape(24.dp))
                                                         )
                                                     }
                                                 }
                                             }
+                                            val sectionBottomGap = if (!isGlass && libraryViewMode != "GRID") 10.dp else 0.dp
                                             // Instant Update Notification Banner
                                             val curUpdate = updateInfo
                                             if (curUpdate != null && curUpdate.isAvailable && updateNotificationsEnabled) {
                                                 item(span = { GridItemSpan(maxLineSpan) }) {
-                                                    LibraryUpdateBanner(
-                                                        update = curUpdate,
-                                                        isGlass = isGlass,
-                                                        isThemeDark = isThemeDark,
-                                                        installState = updateInstallState,
-                                                        onDownloadAndInstall = {
-                                                            viewModel.downloadAndInstallUpdate(context)
-                                                        },
-                                                        onInstallDownloaded = {
-                                                            viewModel.installDownloadedUpdate(context)
-                                                        },
-                                                        onOpenUpdatePage = { url ->
-                                                            viewModel.openUpdatePage(context, url)
-                                                        }
-                                                    )
+                                                    Box(modifier = Modifier.padding(bottom = sectionBottomGap)) {
+                                                        LibraryUpdateBanner(
+                                                            update = curUpdate,
+                                                            isGlass = isGlass,
+                                                            isThemeDark = isThemeDark,
+                                                            installState = updateInstallState,
+                                                            onDownloadAndInstall = {
+                                                                viewModel.downloadAndInstallUpdate(context)
+                                                            },
+                                                            onInstallDownloaded = {
+                                                                viewModel.installDownloadedUpdate(context)
+                                                            },
+                                                            onOpenUpdatePage = { url ->
+                                                                viewModel.openUpdatePage(context, url)
+                                                            }
+                                                        )
+                                                    }
                                                 }
                                             }
 
                                             // Daily Reading Stats (Toggleable in Settings)
                                             if (readingStatsEnabled) {
                                                 item(span = { GridItemSpan(maxLineSpan) }) {
-                                                    LibraryReadingStatsBanner(
-                                                        isGlass = isGlass,
-                                                        isThemeDark = isThemeDark,
-                                                        todayMinutes = todayMinutes,
-                                                        currentStreakDays = readingStatsData.currentStreakDays,
-                                                        onClick = { showReadingStatsSheet = true }
-                                                    )
+                                                    Box(modifier = Modifier.padding(bottom = sectionBottomGap)) {
+                                                        LibraryReadingStatsBanner(
+                                                            isGlass = isGlass,
+                                                            isThemeDark = isThemeDark,
+                                                            todayMinutes = todayMinutes,
+                                                            currentStreakDays = readingStatsData.currentStreakDays,
+                                                            onClick = { showReadingStatsSheet = true }
+                                                        )
+                                                    }
                                                 }
                                             }
 
                                             // Collections Filter Chips Row
                                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                                LibraryCollectionChips(
-                                                    activeFilter = activeCollectionFilter,
-                                                    hasSeries = remember(recentBooks, privateBookIds) { recentBooks.any { !it.series.isNullOrBlank() && it.id !in privateBookIds } },
-                                                    userCollections = userCollections,
-                                                    isGlass = isGlass,
-                                                    isThemeDark = isThemeDark,
-                                                    onFilterChange = { viewModel.setCollectionFilter(it) },
-                                                    onDeleteCollection = { collectionToDelete = it },
-                                                    onNewCollection = { showNewCollectionDialog = true },
-                                                    onPrivateFolderClick = {
-                                                        if (activeCollectionFilter.type == CollectionFilterType.PRIVATE_FOLDER) {
-                                                            viewModel.lockPrivateFolder()
-                                                        } else if (!hasPrivatePassword) {
-                                                            showSetupPrivatePasswordDialog = true
-                                                        } else if (isPrivateUnlocked) {
-                                                            viewModel.setCollectionFilter(ActiveCollectionFilter(CollectionFilterType.PRIVATE_FOLDER))
-                                                        } else {
-                                                            privateFolderError = null
-                                                            showUnlockPrivatePasswordDialog = true
+                                                Box(modifier = Modifier.padding(bottom = sectionBottomGap)) {
+                                                    LibraryCollectionChips(
+                                                        activeFilter = activeCollectionFilter,
+                                                        hasSeries = remember(recentBooks, privateBookIds) { recentBooks.any { !it.series.isNullOrBlank() && it.id !in privateBookIds } },
+                                                        userCollections = userCollections,
+                                                        isGlass = isGlass,
+                                                        isThemeDark = isThemeDark,
+                                                        onFilterChange = { viewModel.setCollectionFilter(it) },
+                                                        onDeleteCollection = { collectionToDelete = it },
+                                                        onNewCollection = { showNewCollectionDialog = true },
+                                                        onPrivateFolderClick = {
+                                                            if (activeCollectionFilter.type == CollectionFilterType.PRIVATE_FOLDER) {
+                                                                viewModel.lockPrivateFolder()
+                                                            } else if (!hasPrivatePassword) {
+                                                                showSetupPrivatePasswordDialog = true
+                                                            } else if (isPrivateUnlocked) {
+                                                                viewModel.setCollectionFilter(ActiveCollectionFilter(CollectionFilterType.PRIVATE_FOLDER))
+                                                            } else {
+                                                                privateFolderError = null
+                                                                showUnlockPrivatePasswordDialog = true
+                                                            }
+                                                        },
+                                                        trashCount = trashCount,
+                                                        onTrashClick = {
+                                                            if (activeCollectionFilter.type == CollectionFilterType.TRASH) {
+                                                                viewModel.setCollectionFilter(ActiveCollectionFilter(CollectionFilterType.ALL))
+                                                            } else {
+                                                                viewModel.setCollectionFilter(ActiveCollectionFilter(CollectionFilterType.TRASH))
+                                                            }
                                                         }
-                                                    },
-                                                    trashCount = trashCount,
-                                                    onTrashClick = {
-                                                        if (activeCollectionFilter.type == CollectionFilterType.TRASH) {
-                                                            viewModel.setCollectionFilter(ActiveCollectionFilter(CollectionFilterType.ALL))
-                                                        } else {
-                                                            viewModel.setCollectionFilter(ActiveCollectionFilter(CollectionFilterType.TRASH))
-                                                        }
-                                                    }
-                                                )
+                                                    )
+                                                }
                                             }
 
                                             if (activeCollectionFilter.type != CollectionFilterType.ALL) {
@@ -920,7 +928,7 @@ fun LibraryScreen(
                                                         shape = RoundedCornerShape(16.dp),
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .padding(top = 8.dp, bottom = 2.dp)
+                                                            .padding(top = 4.dp, bottom = sectionBottomGap + 2.dp)
                                                     )
                                                 }
                                             }
@@ -937,7 +945,7 @@ fun LibraryScreen(
                                                             showChangePrivatePasswordDialog = true
                                                         },
                                                         onLock = { viewModel.lockPrivateFolder() },
-                                                        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                                                        modifier = Modifier.padding(top = 4.dp, bottom = sectionBottomGap + 4.dp)
                                                     )
                                                 }
                                             }
@@ -949,7 +957,7 @@ fun LibraryScreen(
                                                         isGlass = isGlass,
                                                         isDark = isThemeDark,
                                                         onClearTrash = { showClearTrashConfirmDialog = true },
-                                                        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                                                        modifier = Modifier.padding(top = 4.dp, bottom = sectionBottomGap + 4.dp)
                                                     )
                                                 }
                                             }
@@ -985,7 +993,7 @@ fun LibraryScreen(
                                                         isGlass = readerSettings.appDesignStyle == AppDesignStyle.LIQUID_GLASS,
                                                         isDark = isThemeDark,
                                                         clarity = readerSettings.glassClarity,
-                                                        modifier = Modifier.padding(bottom = 6.dp)
+                                                        modifier = Modifier.padding(bottom = sectionBottomGap + 6.dp)
                                                     )
                                                 }
                                             }

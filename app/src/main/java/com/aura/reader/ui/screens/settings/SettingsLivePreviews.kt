@@ -111,19 +111,20 @@ internal fun AppIconPickerSection(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 AppLauncherIcon.entries.forEach { icon ->
                     val isSelected = selectedIcon == icon
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
+                            .weight(1f)
                             .clip(RoundedCornerShape(14.dp))
                             .expressiveClickable {
                                 selectedIcon = icon
                                 AppIconSwitcher.applyIcon(context, icon)
                             }
-                            .padding(horizontal = 4.dp, vertical = 4.dp)
+                            .padding(horizontal = 2.dp, vertical = 4.dp)
                     ) {
                         Box(
                             modifier = Modifier
@@ -144,7 +145,9 @@ internal fun AppIconPickerSection(
                             text = if (isRu) icon.labelRu else icon.labelEn,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                     }
                 }

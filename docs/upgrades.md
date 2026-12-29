@@ -3,6 +3,12 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-29, release `2.4.2-beta.15` (`versionCode 281`).
+`2.4.2-beta.15` changed no dependencies:
+- Fixed bottom dock vertical misalignment (`DockSnowCap.kt`): replaced the child `Canvas` (`height = 85.dp`) inside `SnowLedgeDockWrapper` with pure `Modifier.drawWithContent`, so snow adds `0.dp` to layout height and never pushes the navigation pill or settings capsule above the `+` / `←` buttons. Scoped the initial-pass swipe listener to the top edge band (`y <= radius * 0.85`).
+- Matched Material 3 `FloatingNavigationIsland` (`LiquidGlass.kt`) back to `60.dp` height (`RoundedCornerShape(30.dp)`) to align seamlessly with the `60.dp` `+`, `←`, and `SettingsCategoryDock` buttons.
+- Fixed squished library sections in Material 3 list mode (`LibraryScreen.kt`): restored `12.dp` spacing between the update banner, reading stats card, collection chips, search field, private/trash banners, and hero card via `sectionBottomGap = 10.dp`, keeping the tight `2.dp` connected gap exclusively between adjacent `BookCard` rows.
+
 Last updated: 2026-12-29, release `2.4.2-beta.14` (`versionCode 280`).
 `2.4.2-beta.14` changed no dependencies:
 - Deep port of Mornye v5.6.0's actual Material 3 visual system across the main screens:

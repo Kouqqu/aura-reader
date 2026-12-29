@@ -1,11 +1,6 @@
 package com.aura.reader.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,8 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -150,10 +145,8 @@ internal fun brushSnowAmount(currentAmount: Float, dragDeltaPx: Float): Float =
 
 /**
  * Port of Mornye v5.6.0's `SnowLedge` + `_Drift` + `_Swept` clumps.
- * - Activates for ALL winter seasons (`season.isWinterSeason`: New Year, Old New Year, both Christmases).
- * - Uses a non-consuming `PointerEventPass.Initial` listener so horizontal brushing never steals taps
- *   or Liquid Glass pill slider drags.
- * - Spawns gravity-driven falling snow clumps whenever snow is swept off the ledge.
+ * Draws purely via `Modifier.drawWithContent` so it adds **0 dp** to the wrapped
+ * dock's layout bounds and never shifts neighboring buttons.
  */
 @Composable
 fun SnowLedgeDockWrapper(
@@ -174,7 +167,7 @@ fun SnowLedgeDockWrapper(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val scheme = MaterialTheme.colorScheme
-    val deepestDp = 7.dp
+    val deepestDp = 6.5.dp
     val stepPx = with(density) { 3.dp.toPx() }
     val deepestPx = with(density) { deepestDp.toPx() }
     val radiusPx = with(density) { cornerRadius.toPx() }
@@ -182,6 +175,7 @@ fun SnowLedgeDockWrapper(
     val restOverlapPx = with(density) { 1.2.dp.toPx() }
     val gravityPx = with(density) { 420.dp.toPx() }
     val slopPx = with(density) { 10.dp.toPx() }
+    val strokePx = with(density) { 0.8.dp.toPx() }
 
     var dockWidthPx by remember { mutableIntStateOf(0) }
     var repaintTick by remember { mutableIntStateOf(0) }
@@ -247,25 +241,28 @@ fun SnowLedgeDockWrapper(
     Box(
         modifier = modifier
             .onSizeChanged { dockWidthPx = it.width }
-            // Non-consuming initial-pass listener mirrors Flutter's Listener so dock taps/drags stay intact
+            // Non-consuming initial-pass listener limited to the upper band so dock taps/drags stay intact
             .pointerInput(drift) {
                 val model = drift ?: return@pointerInput
                 awaitPointerEventScope {
                     var startX = 0f
                     var lastX = 0f
                     var movedEnough = false
+                    var tracking = false
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
                         val change = event.changes.firstOrNull() ?: continue
                         if (!change.pressed) {
                             movedEnough = false
+                            tracking = false
                             continue
                         }
-                        if (change.previousPressed.not()) {
+                        if (!change.previousPressed) {
+                            tracking = change.position.y <= radiusPx * 0.85f
                             startX = change.position.x
                             lastX = startX
                             movedEnough = false
-                        } else {
+                        } else if (tracking) {
                             val x = change.position.x
                             val dx = x - lastX
                             lastX = x
@@ -280,7 +277,7 @@ fun SnowLedgeDockWrapper(
                                         clumps.add(
                                             SweptSnowClump(
                                                 x = pt.x,
-                                                y = pt.y + deepestPx,
+                                                y = pt.y,
                                                 vx = push + (Random.nextFloat() - 0.5f) * with(density) { 40.dp.toPx() },
                                                 vy = -with(density) { (18f + Random.nextFloat() * 28f).dp.toPx() },
                                                 radius = with(density) { (1.8f + Random.nextFloat() * 2.2f).dp.toPx() }
@@ -296,22 +293,13 @@ fun SnowLedgeDockWrapper(
                         }
                     }
                 }
-            },
-        contentAlignment = Alignment.TopCenter
-    ) {
-        content()
-
-        val activeDrift = drift
-        if (activeDrift != null && dockWidthPx > 0) {
-            val widthDp = with(density) { dockWidthPx.toDp() }
-            Canvas(
-                modifier = Modifier
-                    .width(widthDp)
-                    .height(deepestDp + cornerRadius + 48.dp)
-                    .offset(y = -deepestDp)
-            ) {
+            }
+            // Draw strictly outside layout measurement so neighboring dock buttons never shift
+            .drawWithContent {
+                drawContent()
                 @Suppress("UNUSED_VARIABLE")
                 val tick = repaintTick
+                val activeDrift = drift ?: return@drawWithContent
                 val thin = deepestPx * SnowDriftModel.THIN_FRACTION
                 var from = -1
                 for (i in 0..activeDrift.length) {
@@ -320,7 +308,8 @@ fun SnowLedgeDockWrapper(
                     if (lying || from < 0) continue
 
                     val path = Path()
-                    fun edgeY(idx: Int) = deepestPx + activeDrift.fallAt(activeDrift.xAt(idx))
+                    // 0f is the exact top edge of the dock pill; snow rises upward into negative Y
+                    fun edgeY(idx: Int) = activeDrift.fallAt(activeDrift.xAt(idx))
                     var last = Offset(activeDrift.xAt(from) - stepPx / 2f, edgeY(from))
                     path.moveTo(last.x, last.y)
                     for (k in from until i) {
@@ -339,12 +328,11 @@ fun SnowLedgeDockWrapper(
 
                     drawPath(path = path, color = bankColor)
                     if (rimColor != null) {
-                        drawPath(path = path, color = rimColor, style = Stroke(width = 0.8.dp.toPx()))
+                        drawPath(path = path, color = rimColor, style = Stroke(width = strokePx))
                     }
                     from = -1
                 }
 
-                // Draw falling swept snow clumps
                 for (c in clumps) {
                     val alpha = (1f - c.age / 0.9f).coerceIn(0f, 1f)
                     drawCircle(
@@ -354,6 +342,7 @@ fun SnowLedgeDockWrapper(
                     )
                 }
             }
-        }
+    ) {
+        content()
     }
 }
