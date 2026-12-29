@@ -60,6 +60,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -108,6 +110,7 @@ import androidx.compose.runtime.setValue
 fun BookCard(
     book: Book,
     index: Int = 0,
+    totalCount: Int = 1,
     isGlass: Boolean = false,
     isDark: Boolean = isSystemInDarkTheme(),
     isReorderMode: Boolean = false,
@@ -148,14 +151,25 @@ fun BookCard(
 
     val cardInteractionSource = remember { MutableInteractionSource() }
     val isCardPressed by cardInteractionSource.collectIsPressedAsState()
+    var cardSizeDp by remember { mutableStateOf(Pair(360f, 96f)) }
+    val targetPressScale = if (isGlass) 0.97f else com.aura.reader.ui.components.mornyeTouchScale(cardSizeDp.first, cardSizeDp.second)
     val bounceScale by animateFloatAsState(
-        targetValue = if (isCardPressed) 0.97f else 1f,
+        targetValue = if (isCardPressed) targetPressScale else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium
         ),
         label = "cardBounce"
     )
+    // Mornye v5.6.0 TrackCardSegment connected corners in Material 3 mode (20dp outer / 4dp inner)
+    val cardShape = if (isGlass) {
+        RoundedCornerShape(20.dp)
+    } else if (isDraggingThis || isSelected) {
+        RoundedCornerShape(20.dp)
+    } else {
+        com.aura.reader.ui.components.connectedRowShape(index = index, count = totalCount)
+    }
+    val densityLocal = LocalDensity.current
 
     val dragModifier = if (canReorder) {
         Modifier.pointerInput(book.id) {
@@ -177,6 +191,9 @@ fun BookCard(
         modifier = Modifier
             .fillMaxWidth()
             .zIndex(if (isDraggingThis) 100f else 1f)
+            .onSizeChanged { sz ->
+                cardSizeDp = with(densityLocal) { Pair(sz.width.toDp().value, sz.height.toDp().value) }
+            }
             .graphicsLayer {
                 val currentScale = if (isDraggingThis) 1.05f else bounceScale
                 this.scaleX = currentScale
@@ -188,7 +205,7 @@ fun BookCard(
                     this.shadowElevation = 16f
                 }
             }
-            .clip(RoundedCornerShape(20.dp))
+            .clip(cardShape)
             .then(dragModifier)
             .combinedClickable(
                 interactionSource = cardInteractionSource,
@@ -209,14 +226,14 @@ fun BookCard(
                     }
                 } else null
             ),
-        shape = RoundedCornerShape(20.dp),
+        shape = cardShape,
         colors = CardDefaults.cardColors(
             containerColor = if (isGlass) {
                 if (isDark) Color(0x2818181B) else Color(0x65FFFFFF)
             } else if (isDraggingThis) {
                 MaterialTheme.colorScheme.surfaceContainerHighest
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                MaterialTheme.colorScheme.surfaceContainerHigh
             }
         ),
         border = if (isSelected) {
@@ -266,7 +283,10 @@ fun BookCard(
                 title = book.title,
                 bookId = book.id,
                 modifier = Modifier
-                    .size(width = 64.dp, height = 90.dp)
+                    .size(
+                        width = if (isGlass) 64.dp else 54.dp,
+                        height = if (isGlass) 90.dp else 78.dp
+                    )
                     .clip(RoundedCornerShape(10.dp))
                     .combinedClickable(
                         onClick = {
@@ -660,14 +680,14 @@ fun BookGridCard(
                     }
                 } else null
             ),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(if (isGlass) 20.dp else 18.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isGlass) {
                 if (isDark) Color(0x2818181B) else Color(0x65FFFFFF)
             } else if (isDraggingThis) {
                 MaterialTheme.colorScheme.surfaceContainerHighest
             } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
+                MaterialTheme.colorScheme.surfaceContainerHigh
             }
         ),
         border = if (isSelected) {
@@ -679,14 +699,14 @@ fun BookGridCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(10.dp)
+                .padding(if (isGlass) 10.dp else 8.dp)
                 .animateContentSize()
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(184.dp)
-                    .clip(RoundedCornerShape(14.dp)),
+                    .clip(RoundedCornerShape(if (isGlass) 14.dp else 16.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 val hasCover = !book.coverBase64.isNullOrBlank()

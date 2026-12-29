@@ -212,9 +212,9 @@ fun AuraNavGraph(
 }
 
 private const val NAV_SLIDE_OFFSET_DENOMINATOR = 4
-private const val NAV_SCALE_FACTOR = 0.9f
-private const val NAV_ENTER_DURATION_MS = 240
-private const val NAV_EXIT_DURATION_MS = 220
+private const val NAV_SCALE_FACTOR = 0.88f
+private const val NAV_ENTER_DURATION_MS = 280
+private const val NAV_EXIT_DURATION_MS = 240
 private val NavStandardEasing = CubicBezierEasing(0.2f, 0.0f, 0.0f, 1.0f)
 
 private fun resolveSwipeEdge(

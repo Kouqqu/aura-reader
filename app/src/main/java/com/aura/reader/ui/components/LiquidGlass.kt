@@ -798,7 +798,7 @@ fun FloatingNavigationIsland(
             scheme.surfaceContainerHigh.copy(alpha = 0.96f)
         }
 
-        val frostModifier = if (useFrost && hazeState != null) {
+        val frostModifier = if (useFrost) {
             Modifier.clip(dockShape).hazeBlur(
                 input = HazeInput.Sources(hazeState),
                 style = HazeBlurStyle {

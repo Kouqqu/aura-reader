@@ -230,6 +230,21 @@ AnimatedContent(
                     val auraAlpha = (1f - pageOffset).coerceIn(0f, 1f)
                     val scrollAlpha = (1f - collapsedFraction / 0.35f).coerceIn(0f, 1f) * auraAlpha
 
+                    // Mornye v5.6.0 TopBarFrost: clear at rest, smoothly ramps into a feathered
+                    // surface fade as books scroll under the pinned bar (zero hard horizontal line).
+                    val frostProgress = (collapsedFraction / 0.35f).coerceIn(0f, 1f)
+                    if (frostProgress > 0.01f) {
+                        val baseColor = if (isThemeDark) Color(0xFF101014) else Color(0xFFFFFFFF)
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0.00f to baseColor.copy(alpha = 0.88f * frostProgress),
+                                0.68f to baseColor.copy(alpha = 0.72f * frostProgress),
+                                0.90f to baseColor.copy(alpha = 0.25f * frostProgress),
+                                1.00f to Color.Transparent
+                            )
+                        )
+                    }
+
                     if (isThemeDark && scrollAlpha > 0.005f) {
                         val cloudCenter = if (top != null && logo != null && top.isAttached && logo.isAttached) {
                             val logoPos = top.localPositionOf(logo, Offset(logo.size.width / 2f, logo.size.height / 2f))

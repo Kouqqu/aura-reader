@@ -441,12 +441,17 @@ fun MorphingFloatingBottomBar(
 
                     Spacer(modifier = Modifier.width(10.dp))
 
-                    SettingsCategoryDock(
-                        selectedCategory = selectedSettingsCategory,
-                        onSelectCategory = onSelectSettingsCategory,
-                        isGlass = isGlass,
+                    SnowLedgeDockWrapper(
+                        cornerRadius = 30.dp,
                         isDark = isDark
-                    )
+                    ) {
+                        SettingsCategoryDock(
+                            selectedCategory = selectedSettingsCategory,
+                            onSelectCategory = onSelectSettingsCategory,
+                            isGlass = isGlass,
+                            isDark = isDark
+                        )
+                    }
                 }
             } else {
                 // Main Dock: [ Navigation Island: Books | Search | Settings ] + [ + Add ]

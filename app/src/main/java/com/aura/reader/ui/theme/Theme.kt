@@ -287,7 +287,25 @@ fun AuraReaderTheme(
     }
 
     val finalColorScheme = if (!readerMode) {
-        colorScheme
+        // Port Mornye v5.6.0 `AppTheme.refreshedScheme` for Material 3:
+        // shift page surface to surfaceDim (dark) / surfaceBright (light) so
+        // connected surfaceContainer / surfaceContainerHigh boxes pop cleanly.
+        val isMaterial = designStyle == AppDesignStyle.MATERIAL
+        val isDarkTheme = when (themeMode) {
+            ReaderThemeMode.LIGHT, ReaderThemeMode.SEPIA -> false
+            ReaderThemeMode.DARK, ReaderThemeMode.AMOLED -> true
+            ReaderThemeMode.SYSTEM_DYNAMIC -> systemDark
+        }
+        val isAmoled = themeMode == ReaderThemeMode.AMOLED
+        if (isMaterial && !isAmoled && themeMode != ReaderThemeMode.SEPIA) {
+            val baseSurface = if (isDarkTheme) colorScheme.surfaceDim else colorScheme.surfaceBright
+            colorScheme.copy(
+                surface = baseSurface,
+                background = baseSurface
+            )
+        } else {
+            colorScheme
+        }
     } else {
         when (themeMode) {
             ReaderThemeMode.DARK -> colorScheme.withNeutralReaderSurfaces(ReaderDarkBackground)

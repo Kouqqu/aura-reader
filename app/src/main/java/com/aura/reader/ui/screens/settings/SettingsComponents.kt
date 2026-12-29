@@ -347,11 +347,11 @@ internal fun ExpressiveSettingsGroup(
             )
         }
     } else {
-        // Material 3 Expressive: segmented linked-corner cards (24.dp outer, 6.dp inner, 3.dp gap)
+        // Material 3 Expressive: Mornye v5.6.0 connected rows (20.dp outer, 4.dp inner, 2.dp gap)
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp)),
+                .clip(RoundedCornerShape(20.dp)),
             content = content
         )
     }
@@ -364,7 +364,7 @@ internal fun Modifier.settingsSegmentSurface(isGlass: Boolean): Modifier =
     } else {
         this
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(4.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
     }
 
@@ -382,7 +382,7 @@ internal fun ExpressiveDivider() {
             }
         )
     } else {
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(2.dp))
     }
 }
 
@@ -426,9 +426,11 @@ internal fun ExpressiveSettingsRow(
             Column {
                 Text(
                     text = title,
-                    style = if (isGlass) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = if (isGlass) FontWeight.SemiBold else FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!subtitle.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(2.dp))

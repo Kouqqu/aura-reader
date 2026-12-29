@@ -167,7 +167,7 @@ fun CurrentlyReadingHeroCard(
             } else MaterialTheme.colorScheme.surfaceContainerHigh
         ),
         border = heroBorder,
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isGlass) 0.dp else 4.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))

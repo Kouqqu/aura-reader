@@ -794,27 +794,11 @@ fun OpdsScreen(
                     }
                     is OpdsUiState.Success -> {
                         if (state.books.isEmpty()) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(32.dp),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(64.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    text = strings.noBooksFound,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                            com.aura.reader.ui.components.ExpressiveStatusPlaceholder(
+                                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                                title = strings.noBooksFound,
+                                reason = strings.searchHint
+                            )
                         } else {
                             val res = state.searchResult
                             val isAllSearch = res != null && searchScope == OpdsSearchType.ALL

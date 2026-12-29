@@ -109,4 +109,25 @@ class MornyeExpressiveMotionTest {
         assertEquals(AppLauncherIcon.AMBER, AppLauncherIcon.matchForColorPreset("ORANGE"))
         assertEquals(AppLauncherIcon.INDIGO, AppLauncherIcon.matchForColorPreset("INDIGO"))
     }
+
+    @Test
+    fun mornyeTouchScale_scalesLargerForChipsAndSubtlerForWideRows() {
+        val chipScale = mornyeTouchScale(widthDp = 100f, heightDp = 40f)
+        val tileScale = mornyeTouchScale(widthDp = 180f, heightDp = 220f)
+        val rowScale = mornyeTouchScale(widthDp = 360f, heightDp = 88f)
+        assertTrue(chipScale < tileScale)
+        assertTrue(tileScale < rowScale)
+        assertTrue(chipScale in 0.90f..0.95f)
+        assertTrue(rowScale in 0.95f..0.99f)
+    }
+
+    @Test
+    fun connectedRowShape_assignsOuterAndInnerCorners() {
+        val first = connectedRowShape(index = 0, count = 3)
+        val middle = connectedRowShape(index = 1, count = 3)
+        val last = connectedRowShape(index = 2, count = 3)
+        assertEquals(first.topStart, last.bottomStart)
+        assertEquals(middle.topStart, middle.bottomStart)
+        assertTrue(first.topStart != middle.topStart)
+    }
 }

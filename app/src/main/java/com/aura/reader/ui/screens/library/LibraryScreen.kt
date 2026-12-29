@@ -797,7 +797,9 @@ fun LibraryScreen(
                                                 .fillMaxSize()
                                                 .jellyOverscroll(),
                                             contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp),
-                                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(
+                                                if (!isGlass && libraryViewMode != "GRID") 2.dp else 12.dp
+                                            ),
                                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                                         ) {
                                             if (isSearchExpanded && !isGlass && !isEInk) {
@@ -1344,6 +1346,7 @@ fun LibraryScreen(
                                                     BookCard(
                                                         book = book,
                                                         index = index,
+                                                        totalCount = displayedRecentBooks.size,
                                                         isGlass = isGlass,
                                                         isDark = isThemeDark,
                                                         isReorderMode = isReorderMode,

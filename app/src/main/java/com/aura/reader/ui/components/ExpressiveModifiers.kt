@@ -28,6 +28,44 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Velocity
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * Pure Mornye v5.6.0 `ExpressivePressable` sizing formula:
+ * gives every control roughly the same physical depression in dp at arm's length
+ * (chip ~0.92, tile ~0.94, full-width row ~0.97), clamped to [0.90, 1.0].
+ */
+internal fun mornyeTouchGiveDp(longestSideDp: Float): Float =
+    min(8f * sqrt(max(longestSideDp, 1f) / 100f), 12f)
+
+internal fun mornyeTouchScale(widthDp: Float, heightDp: Float): Float {
+    val longest = max(max(widthDp, heightDp), 1f)
+    return (1f - mornyeTouchGiveDp(longest) / longest).coerceIn(0.90f, 1f)
+}
+
+/**
+ * Connected row corner radii from Mornye v5.6.0 (`connectedRowRadius`):
+ * 20dp outer corners on the ends of a run, 4dp inner corners between rows.
+ */
+fun connectedRowShape(
+    index: Int,
+    count: Int,
+    outerCorner: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(20f),
+    innerCorner: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(4f)
+): androidx.compose.foundation.shape.RoundedCornerShape {
+    val isFirst = index == 0
+    val isLast = index >= count - 1
+    val top = if (isFirst) outerCorner else innerCorner
+    val bottom = if (isLast) outerCorner else innerCorner
+    return androidx.compose.foundation.shape.RoundedCornerShape(
+        topStart = top,
+        topEnd = top,
+        bottomStart = bottom,
+        bottomEnd = bottom
+    )
+}
 
 /**
  * Material 3 Expressive spring physics bounce modifier.

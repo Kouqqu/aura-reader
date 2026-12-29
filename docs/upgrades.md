@@ -3,6 +3,20 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-29, release `2.4.2-beta.14` (`versionCode 280`).
+`2.4.2-beta.14` changed no dependencies:
+- Deep port of Mornye v5.6.0's actual Material 3 visual system across the main screens:
+  - `Theme.kt` + `Type.kt`: ported `AppTheme.refreshedScheme` (`surfaceDim` dark / `surfaceBright` light page base so tonal `surfaceContainer` / `surfaceContainerHigh` boxes pop cleanly) and tight expressive heading tracking (`-0.02em`).
+  - `ExpressiveModifiers.kt`: ported `ExpressivePressable`'s exact `touchGive` / `touchScale` formula (size-aware physical press depression: chip ~0.92, tile ~0.94, row ~0.97) and `connectedRowShape` (`20.dp` outer / `4.dp` inner).
+  - `BookCards.kt` + `LibraryScreen.kt`: Material 3 list mode now renders connected `TrackCardSegment` runs (`20.dp` outer / `4.dp` inner / `2.dp` gap, flat `surfaceContainerHigh`, compact `54×78dp` cover); grid mode uses cover-first `16.dp` tiles; Liquid Glass remains untouched.
+  - `CurrentlyReadingHeroCard.kt`: flattened Material 3 elevation (`0.dp`) to rely on tonal contrast and cover-matched tint.
+  - `LibraryTopBar.kt`: added scroll-driven `TopBarFrost` feathered scrim ramping smoothly as books pass under the pinned header.
+  - `SettingsComponents.kt`: aligned Material 3 connected settings rhythm (`20.dp` outer / `4.dp` inner / `2.dp` gap) and fixed line-wrap clamping on `ExpressiveSettingsRow` titles.
+  - `OpdsScreen.kt`: replaced ad-hoc empty state with `ExpressiveStatusPlaceholder`.
+  - `DockSnowCap.kt` + `MorphingBottomDock.kt`: switched to `season.isWinterSeason` (covers New Year, Old New Year, and both Christmases), wrapped `SettingsCategoryDock` too, replaced consuming drag handler with non-consuming `PointerEventPass.Initial` listener, and added gravity-driven falling swept snow clumps.
+  - `NavGraph.kt`: tuned transition scale (`0.88f`) and timing (`280ms`/`240ms`) to match Mornye's card-recede depth.
+  - `LiquidGlass.kt`: removed the redundant null check warning.
+
 Last updated: 2026-12-29, release `2.4.2-beta.13` (`versionCode 279`).
 `2.4.2-beta.13` changed no dependencies:
 - Removed the unlabeled wireframe `DesignStyleLivePreviewStrip` above "Стиль приложения" (`SettingsPages.kt`, `SettingsLivePreviews.kt`).
