@@ -454,15 +454,18 @@ fun MorphingFloatingBottomBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    FloatingNavigationIsland(
-                        designStyle = designStyle,
-                        clarity = clarity,
-                        selectedTab = selectedMainTab,
-                        isDark = isDark,
-                        onMyBooksClick = onMyBooksClick,
-                        onSearchClick = onSearchClick,
-                        onSettingsClick = onSettingsClick
-                    )
+                    Box(contentAlignment = Alignment.TopCenter) {
+                        FloatingNavigationIsland(
+                            designStyle = designStyle,
+                            clarity = clarity,
+                            selectedTab = selectedMainTab,
+                            isDark = isDark,
+                            onMyBooksClick = onMyBooksClick,
+                            onSearchClick = onSearchClick,
+                            onSettingsClick = onSettingsClick
+                        )
+                        DockSnowCap(isDark = isDark)
+                    }
 
                     Spacer(modifier = Modifier.width(10.dp))
 

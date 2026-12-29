@@ -50,6 +50,7 @@ import com.aura.reader.ui.theme.LocalAppStrings
 import com.aura.reader.ui.theme.inFavorites
 import com.aura.reader.ui.theme.userCollectionsLabel
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryDialogs(
     updateInfo: UpdateInfo?,
@@ -58,6 +59,7 @@ fun LibraryDialogs(
     collectionToDelete: String?,
     bookForCollections: Book?,
     userCollections: List<String>,
+    allBooks: List<Book> = emptyList(),
     onDismissUpdate: () -> Unit,
     onDownloadAndInstall: () -> Unit = {},
     onInstallDownloaded: () -> Unit = {},
@@ -74,55 +76,97 @@ fun LibraryDialogs(
 ) {
     val strings = LocalAppStrings.current
 
-    // Update Dialog
+    // Update Bottom Sheet (Mornye 5.6.0 / 5.6.1 unified update prompt with inline progress)
     updateInfo?.let { info ->
-        AlertDialog(
-            onDismissRequest = { onDismissUpdate() },
-            title = {
-                Text(
-                    text = strings.updateAvailableTitle(info.latestVersion),
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth()
+        com.aura.reader.ui.components.ExpressiveModalBottomSheet(
+            onDismissRequest = { onDismissUpdate() }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.padding(bottom = 12.dp)
                 ) {
-                    OutlinedButton(
-                        onClick = { onOpenUpdatePage(info.releaseUrl) },
+                    Surface(
                         shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(44.dp)
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_github),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(strings.downloadFromGithub)
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
                     }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = strings.updateAvailableTitle(info.latestVersion),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (updateInstallState is UpdateInstallState.Downloading) {
+                            val pct = ((updateInstallState.progress ?: 0f) * 100f).toInt().coerceIn(0, 100)
+                            Text(
+                                text = "$pct%",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
 
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 300.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        com.aura.reader.ui.components.MarkdownReleaseNotes(
-                            markdown = info.changelog
+                if (updateInstallState is UpdateInstallState.Downloading) {
+                    val p = updateInstallState.progress
+                    if (p != null) {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = { p.coerceIn(0f, 1f) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp)
+                                .height(6.dp)
+                        )
+                    } else {
+                        androidx.compose.material3.LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp)
+                                .height(6.dp)
                         )
                     }
                 }
-            },
-            confirmButton = {
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 300.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(bottom = 14.dp)
+                ) {
+                    com.aura.reader.ui.components.MarkdownReleaseNotes(
+                        markdown = info.changelog
+                    )
+                }
+
                 Button(
                     onClick = {
-                        onDownloadAndInstall()
-                        onDismissUpdate()
+                        when (updateInstallState) {
+                            is UpdateInstallState.Ready -> onInstallDownloaded()
+                            is UpdateInstallState.Downloading -> {}
+                            else -> onDownloadAndInstall()
+                        }
                     },
-                    shape = RoundedCornerShape(14.dp)
+                    enabled = updateInstallState !is UpdateInstallState.Downloading,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Download,
@@ -130,20 +174,48 @@ fun LibraryDialogs(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(strings.updateAction)
+                    Text(
+                        when (updateInstallState) {
+                            is UpdateInstallState.Downloading -> {
+                                val pct = ((updateInstallState.progress ?: 0f) * 100f).toInt().coerceIn(0, 100)
+                                "$pct%"
+                            }
+                            is UpdateInstallState.Ready -> strings.updateAction
+                            else -> strings.updateAction
+                        }
+                    )
                 }
-            },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { onSkipVersion(info.latestVersion) }) {
-                        Text(strings.skipVersion, color = MaterialTheme.colorScheme.outline)
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { onOpenUpdatePage(info.releaseUrl) },
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_github),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("GitHub")
                     }
-                    TextButton(onClick = { onDismissUpdate() }) {
-                        Text(strings.later)
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        TextButton(onClick = { onSkipVersion(info.latestVersion) }) {
+                            Text(strings.skipVersion, color = MaterialTheme.colorScheme.outline)
+                        }
+                        TextButton(onClick = { onDismissUpdate() }) {
+                            Text(strings.later)
+                        }
                     }
                 }
             }
-        )
+        }
     }
 
     // Dialog: Create New Collection
@@ -207,152 +279,19 @@ fun LibraryDialogs(
         )
     }
 
-    // Dialog: Add/Remove Book Collections & Manual Shelving
+    // Collection Pocket Sheet (Mornye 5.6.1 instant-toggle pockets with peeking book covers)
     bookForCollections?.let { b ->
-        val currentSelected = remember(b.collections) { b.collections.toMutableStateList() }
-        var selectedManualShelf by remember(b.manualShelf) { mutableStateOf(b.manualShelf) }
-        var isFavorite by remember(b.isFavorite) { mutableStateOf(b.isFavorite) }
-
-        AlertDialog(
-            onDismissRequest = { onDismissBookCollections() },
-            title = {
-                Column {
-                    Text(strings.addToCollection, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        b.title,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+        val liveBook = allBooks.find { it.id == b.id } ?: b
+        com.aura.reader.ui.components.CollectionPocketSheet(
+            book = liveBook,
+            allBooks = allBooks,
+            userCollections = userCollections,
+            onDismiss = onDismissBookCollections,
+            onSavePlacement = { id, cols, shelf, fav ->
+                onSaveBookPlacement(id, cols, shelf, fav)
+                onSaveBookCollections(id, cols)
             },
-            text = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 380.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    Text(
-                        text = "Полка книги",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 6.dp)
-                    )
-
-                    val shelves = listOf(
-                        Triple(null, "Авто (по прогрессу)", "Определяется автоматически"),
-                        Triple("READING", "Читаю", "Закрепить на полке «Читаю»"),
-                        Triple("UNREAD", "Непрочитанные", "Оставить на полке «Непрочитанные»"),
-                        Triple("FINISHED", "Прочитано", "Закрепить на полке «Прочитано»")
-                    )
-
-                    shelves.forEach { (shelfKey, title, hint) ->
-                        val isSelected = selectedManualShelf == shelfKey
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { selectedManualShelf = shelfKey }
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = isSelected,
-                                onClick = { selectedManualShelf = shelfKey }
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal)
-                                Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f))
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { isFavorite = !isFavorite }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = isFavorite,
-                            onCheckedChange = { isFavorite = it }
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(strings.inFavorites, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = strings.userCollectionsLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(bottom = 6.dp)
-                    )
-
-                    if (userCollections.isEmpty()) {
-                        Text(
-                            text = "Пока нет созданных коллекций",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(bottom = 8.dp)
-                        )
-                    } else {
-                        for (col in userCollections) {
-                            val isChecked = currentSelected.contains(col)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        if (isChecked) currentSelected.remove(col) else currentSelected.add(col)
-                                    }
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Checkbox(
-                                    checked = isChecked,
-                                    onCheckedChange = { chk ->
-                                        if (chk) currentSelected.add(col) else currentSelected.remove(col)
-                                    }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(col, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-                    TextButton(onClick = { onNewCollectionRequested() }) {
-                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(strings.newCollection)
-                    }
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    onSaveBookPlacement(b.id, currentSelected.toList(), selectedManualShelf, isFavorite)
-                    onSaveBookCollections(b.id, currentSelected.toList())
-                    onDismissBookCollections()
-                }) {
-                    Text(strings.save)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { onDismissBookCollections() }) {
-                    Text(strings.cancel)
-                }
-            }
+            onNewCollectionRequested = onNewCollectionRequested
         )
     }
 }

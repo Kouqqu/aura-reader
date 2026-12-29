@@ -195,14 +195,16 @@ fun VocabularyBottomSheet(
     val learningCount = remember(savedWords) { savedWords.count { !it.isMastered } }
     val masteredCount = remember(savedWords) { savedWords.count { it.isMastered } }
 
+    val stackMod = com.aura.reader.ui.components.rememberSheetStackModifier()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        dragHandle = { com.aura.reader.ui.components.BendingDragHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .sheetTopClearance(),
+            .sheetTopClearance()
+            .then(stackMod),
         contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         SyncBottomSheetSystemBars()

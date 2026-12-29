@@ -83,6 +83,10 @@ fun AuraNavGraph(
         }
     }
 
+    val isEInk = com.aura.reader.ui.theme.LocalEInkMode.current
+    val motionTier = com.aura.reader.ui.components.LocalDeviceMotionTier.current
+    val simplifiedMotion = isEInk || !motionTier.atLeast(com.aura.reader.ui.components.DeviceMotionTier.MID)
+
     SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransitionScope provides this) {
             Box(
@@ -95,24 +99,43 @@ fun AuraNavGraph(
                     startDestination = startDestination,
                     enterTransition = {
                         lastBackSwipeEdge[0] = NavigationEvent.EDGE_LEFT
-                        sharedAxisEnterTransition(AnimatedContentTransitionScope.SlideDirection.Start)
+                        sharedAxisEnterTransition(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            simplified = simplifiedMotion,
+                            steadyStartDelayMs = if (!simplifiedMotion && targetState.destination.route == NavRoutes.READER) 16 else 0
+                        )
                     },
                     exitTransition = {
-                        sharedAxisExitTransition(AnimatedContentTransitionScope.SlideDirection.Start)
+                        sharedAxisExitTransition(
+                            towards = AnimatedContentTransitionScope.SlideDirection.Start,
+                            simplified = simplifiedMotion
+                        )
                     },
                     popEnterTransition = {
-                        sharedAxisEnterTransition(predictivePopSlideDirection(lastBackSwipeEdge[0]))
+                        sharedAxisEnterTransition(
+                            towards = predictivePopSlideDirection(lastBackSwipeEdge[0]),
+                            simplified = simplifiedMotion
+                        )
                     },
                     popExitTransition = {
-                        sharedAxisExitTransition(predictivePopSlideDirection(lastBackSwipeEdge[0]))
+                        sharedAxisExitTransition(
+                            towards = predictivePopSlideDirection(lastBackSwipeEdge[0]),
+                            simplified = simplifiedMotion
+                        )
                     },
                     predictivePopEnterTransition = { swipeEdge ->
                         val resolved = resolveSwipeEdge(swipeEdge, lastBackSwipeEdge)
-                        sharedAxisEnterTransition(predictivePopSlideDirection(resolved))
+                        sharedAxisEnterTransition(
+                            towards = predictivePopSlideDirection(resolved),
+                            simplified = simplifiedMotion
+                        )
                     },
                     predictivePopExitTransition = { swipeEdge ->
                         val resolved = resolveSwipeEdge(swipeEdge, lastBackSwipeEdge)
-                        sharedAxisExitTransition(predictivePopSlideDirection(resolved))
+                        sharedAxisExitTransition(
+                            towards = predictivePopSlideDirection(resolved),
+                            simplified = simplifiedMotion
+                        )
                     }
                 ) {
                 composable(NavRoutes.ONBOARDING) {
@@ -215,23 +238,47 @@ private fun predictivePopSlideDirection(
     }
 
 private fun <T> AnimatedContentTransitionScope<T>.sharedAxisEnterTransition(
-    towards: AnimatedContentTransitionScope.SlideDirection
-): EnterTransition =
-    fadeIn(animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = NavStandardEasing)) +
+    towards: AnimatedContentTransitionScope.SlideDirection,
+    simplified: Boolean = false,
+    steadyStartDelayMs: Int = 0
+): EnterTransition {
+    if (simplified) {
+        return fadeIn(animationSpec = tween(durationMillis = 120))
+    }
+    return fadeIn(
+        animationSpec = tween(
+            durationMillis = NAV_ENTER_DURATION_MS,
+            delayMillis = steadyStartDelayMs,
+            easing = NavStandardEasing
+        )
+    ) +
         scaleIn(
             initialScale = NAV_SCALE_FACTOR,
-            animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = NavStandardEasing)
+            animationSpec = tween(
+                durationMillis = NAV_ENTER_DURATION_MS,
+                delayMillis = steadyStartDelayMs,
+                easing = NavStandardEasing
+            )
         ) +
         slideIntoContainer(
             towards = towards,
-            animationSpec = tween(durationMillis = NAV_ENTER_DURATION_MS, easing = NavStandardEasing),
+            animationSpec = tween(
+                durationMillis = NAV_ENTER_DURATION_MS,
+                delayMillis = steadyStartDelayMs,
+                easing = NavStandardEasing
+            ),
             initialOffset = { it / NAV_SLIDE_OFFSET_DENOMINATOR }
         )
+}
 
 private fun <T> AnimatedContentTransitionScope<T>.sharedAxisExitTransition(
-    towards: AnimatedContentTransitionScope.SlideDirection
-): ExitTransition =
-    fadeOut(animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = NavStandardEasing)) +
+    towards: AnimatedContentTransitionScope.SlideDirection,
+    simplified: Boolean = false
+): ExitTransition {
+    if (simplified) {
+        return fadeOut(animationSpec = tween(durationMillis = 100))
+    }
+    return fadeOut(animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = NavStandardEasing)) +
         scaleOut(
             targetScale = NAV_SCALE_FACTOR,
             animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = NavStandardEasing)
@@ -241,3 +288,4 @@ private fun <T> AnimatedContentTransitionScope<T>.sharedAxisExitTransition(
             animationSpec = tween(durationMillis = NAV_EXIT_DURATION_MS, easing = NavStandardEasing),
             targetOffset = { it / NAV_SLIDE_OFFSET_DENOMINATOR }
         )
+}

@@ -723,7 +723,7 @@ fun LibraryScreen(
             }
         },
         floatingActionButtonPosition = FabPosition.Center,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { com.aura.reader.ui.components.CompactExpressiveSnackbarHost(snackbarHostState) }
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -888,6 +888,39 @@ fun LibraryScreen(
                                                         }
                                                     }
                                                 )
+                                            }
+
+                                            if (activeCollectionFilter.type != CollectionFilterType.ALL) {
+                                                item(key = "in_collection_search", span = { GridItemSpan(maxLineSpan) }) {
+                                                    OutlinedTextField(
+                                                        value = searchQuery,
+                                                        onValueChange = { viewModel.setSearchQuery(it) },
+                                                        placeholder = { Text(strings.searchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                                        leadingIcon = {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.Search,
+                                                                contentDescription = null,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        },
+                                                        trailingIcon = {
+                                                            if (searchQuery.isNotEmpty()) {
+                                                                IconButton(onClick = { viewModel.setSearchQuery("") }) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Rounded.Close,
+                                                                        contentDescription = null,
+                                                                        modifier = Modifier.size(18.dp)
+                                                                    )
+                                                                }
+                                                            }
+                                                        },
+                                                        singleLine = true,
+                                                        shape = RoundedCornerShape(16.dp),
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(top = 8.dp, bottom = 2.dp)
+                                                    )
+                                                }
                                             }
 
                                             if (activeCollectionFilter.type == CollectionFilterType.PRIVATE_FOLDER) {
@@ -2050,6 +2083,7 @@ fun LibraryScreen(
         collectionToDelete = collectionToDelete,
         bookForCollections = bookForCollections,
         userCollections = userCollections,
+        allBooks = recentBooks,
         onDismissUpdate = { viewModel.dismissUpdateDialog() },
         onDownloadAndInstall = { viewModel.downloadAndInstallUpdate(context) },
         onInstallDownloaded = { viewModel.installDownloadedUpdate(context) },

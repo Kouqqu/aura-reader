@@ -149,6 +149,8 @@ class MainActivity : FragmentActivity() {
             val appSettings by preferencesManager.appSettings.collectAsState(
                 initial = com.aura.reader.data.model.AppSettings()
             )
+            val deviceMotionTier = com.aura.reader.ui.components.rememberDeviceMotionTier()
+            val sheetStackController = remember { com.aura.reader.ui.components.SheetStackController() }
             val completed = hasCompletedOnboarding
             if (completed != null) {
                 CompositionLocalProvider(
@@ -156,7 +158,9 @@ class MainActivity : FragmentActivity() {
                     com.aura.reader.ui.theme.LocalAppLanguage provides appLanguage,
                     com.aura.reader.data.model.LocalHolidaySeason provides holidaySeason,
                     com.aura.reader.ui.components.LocalMaterialYouEnabled provides materialYouEnabled,
-                    com.aura.reader.ui.theme.LocalColorPreset provides colorPreset
+                    com.aura.reader.ui.theme.LocalColorPreset provides colorPreset,
+                    com.aura.reader.ui.components.LocalDeviceMotionTier provides deviceMotionTier,
+                    com.aura.reader.ui.components.LocalSheetStackController provides sheetStackController
                 ) {
                     AuraReaderTheme(
                         themeMode = if (appSettings.eInkModeEnabled) ReaderThemeMode.LIGHT else settings.appThemeMode,
@@ -178,18 +182,20 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                         val navController = rememberNavController()
-                        AuraNavGraph(
-                            navController = navController,
-                            libraryViewModel = libraryViewModel,
-                            readerViewModel = readerViewModel,
-                            opdsViewModel = opdsViewModel,
-                            preferencesManager = preferencesManager,
-                            startDestination = if (completed) {
-                                NavRoutes.LIBRARY
-                            } else {
-                                NavRoutes.ONBOARDING
-                            }
-                        )
+                        com.aura.reader.ui.components.CircularRevealHost {
+                            AuraNavGraph(
+                                navController = navController,
+                                libraryViewModel = libraryViewModel,
+                                readerViewModel = readerViewModel,
+                                opdsViewModel = opdsViewModel,
+                                preferencesManager = preferencesManager,
+                                startDestination = if (completed) {
+                                    NavRoutes.LIBRARY
+                                } else {
+                                    NavRoutes.ONBOARDING
+                                }
+                            )
+                        }
                     }
                 }
             }

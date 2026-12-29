@@ -176,19 +176,24 @@ object AmbientSoundPlayer {
         _sleepTimerMinutes.value = clamped
         if (clamped == 0 || _currentSound.value == AmbientSoundType.OFF) {
             _sleepTimerRemainingSec.value = 0
+            val v = _volume.value
+            try {
+                mediaPlayer?.setVolume(v, v)
+            } catch (_: Exception) {}
             return
         }
         val totalSec = clamped * 60
         _sleepTimerRemainingSec.value = totalSec
         sleepTimerJob = timerScope.launch {
             var remaining = totalSec
-            val baseVol = _volume.value
             while (isActive && remaining > 0) {
                 delay(1000L)
                 remaining--
                 _sleepTimerRemainingSec.value = remaining
-                if (remaining in 1..10) {
-                    val fadeVol = (baseVol * (remaining / 10f)).coerceIn(0f, 1f)
+                val baseVol = _volume.value
+                val mult = com.aura.reader.ui.components.sleepFadeVolumeMultiplier(remaining, fadeWindowSec = 60)
+                if (mult < 1f) {
+                    val fadeVol = (baseVol * mult).coerceIn(0f, 1f)
                     try {
                         mediaPlayer?.setVolume(fadeVol, fadeVol)
                     } catch (_: Exception) {}

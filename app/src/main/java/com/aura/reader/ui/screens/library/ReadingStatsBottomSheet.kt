@@ -3,6 +3,16 @@ import com.aura.reader.ui.components.sheetTopClearance
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -102,28 +112,23 @@ fun ReadingStatsBottomSheet(
         if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
     } else Color.Transparent
 
+    val stackMod = com.aura.reader.ui.components.rememberSheetStackModifier()
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = {
-            if (isLiquidGlass) {
-                Box(
-                    modifier = Modifier
-                        .padding(vertical = 12.dp)
-                        .size(width = 36.dp, height = 4.5.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.15f)
-                        )
-                )
-            } else {
-                BottomSheetDefaults.DragHandle()
-            }
+            com.aura.reader.ui.components.BendingDragHandle(
+                isGlass = isLiquidGlass,
+                isDark = isDark
+            )
         },
         containerColor = sheetBgColor,
         scrimColor = Color.Black.copy(alpha = 0.65f),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        modifier = Modifier.sheetTopClearance(),
+        modifier = Modifier
+            .sheetTopClearance()
+            .then(stackMod),
         contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
@@ -158,6 +163,15 @@ fun ReadingStatsBottomSheet(
 
             // Streak Card
             StreakBanner(statsData = statsData, strings = strings, isGlass = isLiquidGlass, isDark = isDark)
+
+            if (statsData.totalMinutes > 0) {
+                Spacer(modifier = Modifier.height(10.dp))
+                ReadingRewindStoryCard(
+                    statsData = statsData,
+                    strings = strings,
+                    isDark = isDark
+                )
+            }
 
             if (onToggleStreakFreeze != null) {
                 Spacer(modifier = Modifier.height(10.dp))
@@ -532,12 +546,11 @@ private fun StatCard(
                 modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.height(6.dp))
-            Text(
+            com.aura.reader.ui.components.RollingCountText(
                 text = value,
-                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1
+                color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
@@ -569,20 +582,88 @@ private fun WeeklyActivityChart(
     isDark: Boolean = isSystemInDarkTheme()
 ) {
     val maxMinutes = (weeklyStats.maxOfOrNull { it.minutes } ?: 0).coerceAtLeast(30)
+    val avgMinutes = remember(weeklyStats) {
+        if (weeklyStats.isEmpty()) 0 else weeklyStats.sumOf { it.minutes } / weeklyStats.size
+    }
     var animationTriggered by remember { mutableStateOf(false) }
+    var selectedIndex by remember { mutableStateOf<Int?>(null) }
+    val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(Unit) {
         animationTriggered = true
     }
 
+    val activeStat = selectedIndex?.let { weeklyStats.getOrNull(it) }
+    if (activeStat != null) {
+        val delta = activeStat.minutes - avgMinutes
+        val deltaText = when {
+            delta > 0 -> "+$delta"
+            delta < 0 -> "$delta"
+            else -> "0"
+        }
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.75f),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 10.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = activeStat.dateStr,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+                com.aura.reader.ui.components.RollingCountText(
+                    text = "${strings.minutesRead(activeStat.minutes)} ($deltaText)",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(140.dp),
+            .height(140.dp)
+            .pointerInput(weeklyStats) {
+                detectHorizontalDragGestures(
+                    onDragEnd = { selectedIndex = null },
+                    onDragCancel = { selectedIndex = null }
+                ) { change, _ ->
+                    if (weeklyStats.isNotEmpty() && size.width > 0) {
+                        val idx = ((change.position.x / size.width) * weeklyStats.size)
+                            .toInt()
+                            .coerceIn(0, weeklyStats.lastIndex)
+                        if (idx != selectedIndex) {
+                            selectedIndex = idx
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    }
+                }
+            }
+            .pointerInput(weeklyStats) {
+                detectTapGestures { offset ->
+                    if (weeklyStats.isNotEmpty() && size.width > 0) {
+                        val idx = ((offset.x / size.width) * weeklyStats.size)
+                            .toInt()
+                            .coerceIn(0, weeklyStats.lastIndex)
+                        selectedIndex = if (selectedIndex == idx) null else idx
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                }
+            },
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom
     ) {
-        weeklyStats.forEach { stat ->
+        weeklyStats.forEachIndexed { idx, stat ->
+            val isHighlighted = selectedIndex == idx
             val targetRatio = (stat.minutes.toFloat() / maxMinutes).coerceIn(0f, 1f)
             val animatedRatio by animateFloatAsState(
                 targetValue = if (animationTriggered) targetRatio else 0f,
@@ -607,6 +688,11 @@ private fun WeeklyActivityChart(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
+                    .graphicsLayer {
+                        val s = if (isHighlighted) 1.08f else 1f
+                        scaleX = s
+                        scaleY = s
+                    }
             ) {
                 // Top minute label
                 if (stat.minutes > 0) {
@@ -850,6 +936,115 @@ private fun ReadingHeatmapGrid(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+    }
+}
+
+/**
+ * Interactive 3-slide Book Rewind story card (inspired by Mornye 5.6.1's Rewind):
+ * tap to step through Total Reading Time, Best Streak, and Reading Rhythm.
+ */
+@Composable
+private fun ReadingRewindStoryCard(
+    statsData: ReadingStatsData,
+    strings: Strings,
+    isDark: Boolean
+) {
+    var slideIndex by remember { mutableStateOf(0) }
+    val slides = remember(statsData) {
+        val hours = statsData.totalMinutes / 60
+        val mins = statsData.totalMinutes % 60
+        val activeRatio = if (statsData.heatmap84Days.isNotEmpty()) {
+            (statsData.heatmap84Days.count { it.minutes > 0 } * 100) / statsData.heatmap84Days.size
+        } else 0
+        listOf(
+            Triple(
+                "Aura Rewind · 1/3",
+                strings.totalHoursAndMinutes(hours, mins),
+                "${statsData.activeDaysCount} дн. · ~${statsData.dailyAverageMinutes} мин/день"
+            ),
+            Triple(
+                "Aura Rewind · 2/3",
+                "${statsData.longestStreakDays} дн.",
+                "Рекорд дня: ${strings.minutesRead(statsData.bestDayMinutes)}"
+            ),
+            Triple(
+                "Aura Rewind · 3/3",
+                "$activeRatio%",
+                "Ритм чтения за последние 12 недель"
+            )
+        )
+    }
+
+    val gradient = Brush.linearGradient(
+        colors = listOf(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = if (isDark) 0.85f else 0.92f)
+        )
+    )
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable { slideIndex = (slideIndex + 1) % slides.size }
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(gradient)
+                .padding(16.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                // Story progress segments
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    repeat(slides.size) { idx ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (idx <= slideIndex) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.22f)
+                                )
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                AnimatedContent(
+                    targetState = slideIndex,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "rewindSlide"
+                ) { idx ->
+                    val (eyebrow, bigMetric, caption) = slides[idx]
+                    Column {
+                        Text(
+                            text = eyebrow,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        com.aura.reader.ui.components.RollingCountText(
+                            text = bigMetric,
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = caption,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+            }
         }
     }
 }

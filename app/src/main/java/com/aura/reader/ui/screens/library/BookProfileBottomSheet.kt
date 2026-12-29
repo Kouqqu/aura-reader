@@ -200,6 +200,8 @@ fun BookProfileBottomSheet(
         }
     }
 
+    val stackMod = com.aura.reader.ui.components.rememberSheetStackModifier()
+
     ModalBottomSheet(
         onDismissRequest = {
             if (isEditMode && hasUnsavedChanges) {
@@ -215,7 +217,8 @@ fun BookProfileBottomSheet(
         containerColor = sheetBg,
         contentColor = sheetContentColor,
         modifier = Modifier
-            .sheetTopClearance(),
+            .sheetTopClearance()
+            .then(stackMod),
         contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         val isEInk = com.aura.reader.ui.theme.LocalEInkMode.current
@@ -248,23 +251,31 @@ fun BookProfileBottomSheet(
                 .padding(bottom = 36.dp)
                 .animateContentSize()
         ) {
-            // Centered drag handle seamlessly overlaid on top of the cover glow
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 12.dp, bottom = 14.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 36.dp, height = 4.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isDark) Color.White.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.18f)
-                        )
-                )
-            }
-            if (!isEditMode) {
+            // Centered bending drag handle seamlessly overlaid on top of the cover glow
+            com.aura.reader.ui.components.BendingDragHandle(
+                isGlass = isGlass,
+                isDark = isDark
+            )
+            @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+            val sheetMotion = MaterialTheme.motionScheme
+            androidx.compose.animation.AnimatedContent(
+                targetState = isEditMode,
+                transitionSpec = {
+                    val forward = targetState
+                    val enter = androidx.compose.animation.slideInHorizontally(
+                        animationSpec = sheetMotion.defaultSpatialSpec()
+                    ) { w -> if (forward) w / 4 else -w / 4 } +
+                        androidx.compose.animation.fadeIn(sheetMotion.defaultEffectsSpec())
+                    val exit = androidx.compose.animation.slideOutHorizontally(
+                        animationSpec = sheetMotion.defaultSpatialSpec()
+                    ) { w -> if (forward) -w / 4 else w / 4 } +
+                        androidx.compose.animation.fadeOut(sheetMotion.fastEffectsSpec())
+                    androidx.compose.animation.ContentTransform(enter, exit)
+                },
+                label = "bookProfileSheetFlow"
+            ) { editPage ->
+            Column(modifier = Modifier.fillMaxWidth()) {
+            if (!editPage) {
                 // ==========================================
                 // AURA READER BOOK PROFILE: VIEW MODE
                 // ==========================================
@@ -1228,59 +1239,94 @@ fun BookProfileBottomSheet(
                     }
                 }
             }
+            }
+            }
         }
-        }
-    }
-
-    // Unsaved Changes Confirmation Dialog
-    if (showDiscardConfirmDialog) {
-        AlertDialog(
-            onDismissRequest = { showDiscardConfirmDialog = false },
-            title = { Text(strings.unsavedChangesTitle) },
-            text = { Text(strings.unsavedChangesDesc) },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        saveAll()
-                        showDiscardConfirmDialog = false
-                        isEditMode = false
-                        pendingDismissAction?.invoke()
-                        pendingDismissAction = null
-                    }
-                ) {
-                    Text(strings.saveAction)
-                }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(
-                        onClick = {
-                            // Discard unsaved changes and reset
-                            title = book.title
-                            author = book.author
-                            series = book.series.orEmpty()
-                            seriesNumber = book.seriesNumber?.toString().orEmpty()
-                            genres = book.genres
-                            description = book.description.orEmpty()
+            // Lifted confirmation card inside the sheet (Mornye 5.6.1 sheet_lift)
+            androidx.compose.animation.AnimatedVisibility(
+                visible = showDiscardConfirmDialog,
+                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.92f),
+                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.92f),
+                modifier = Modifier.matchParentSize()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .clickable {
                             showDiscardConfirmDialog = false
-                            isEditMode = false
-                            pendingDismissAction?.invoke()
                             pendingDismissAction = null
                         }
+                        .padding(24.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = if (isDark) Color(0xFF1F1F24) else MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shadowElevation = 12.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = false) {}
                     ) {
-                        Text(strings.discardChanges)
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    TextButton(onClick = {
-                        showDiscardConfirmDialog = false
-                        pendingDismissAction = null
-                    }) {
-                        Text(strings.keepEditing)
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = strings.unsavedChangesTitle,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = titleColor
+                            )
+                            Text(
+                                text = strings.unsavedChangesDesc,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = subtitleColor
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(onClick = {
+                                    showDiscardConfirmDialog = false
+                                    pendingDismissAction = null
+                                }) {
+                                    Text(strings.keepEditing)
+                                }
+                                TextButton(
+                                    onClick = {
+                                        title = book.title
+                                        author = book.author
+                                        series = book.series.orEmpty()
+                                        seriesNumber = book.seriesNumber?.toString().orEmpty()
+                                        genres = book.genres
+                                        description = book.description.orEmpty()
+                                        showDiscardConfirmDialog = false
+                                        isEditMode = false
+                                        pendingDismissAction?.invoke()
+                                        pendingDismissAction = null
+                                    }
+                                ) {
+                                    Text(strings.discardChanges)
+                                }
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Button(
+                                    onClick = {
+                                        saveAll()
+                                        showDiscardConfirmDialog = false
+                                        isEditMode = false
+                                        pendingDismissAction?.invoke()
+                                        pendingDismissAction = null
+                                    }
+                                ) {
+                                    Text(strings.saveAction)
+                                }
+                            }
+                        }
                     }
                 }
-            },
-            shape = RoundedCornerShape(20.dp)
-        )
+            }
+        }
     }
 
     // Add Genre Dialog

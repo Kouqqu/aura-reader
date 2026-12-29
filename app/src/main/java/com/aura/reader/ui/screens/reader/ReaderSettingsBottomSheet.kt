@@ -322,29 +322,23 @@ fun ReaderSettingsBottomSheet(
         OutlinedTextFieldDefaults.colors()
     }
 
+    val stackMod = com.aura.reader.ui.components.rememberSheetStackModifier()
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         dragHandle = {
-            if (isGlass) {
-                Box(
-                    modifier = Modifier
-                        .padding(vertical = 12.dp)
-                        .size(width = 36.dp, height = 4.5.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isThemeDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.15f)
-                        )
-                )
-            } else {
-                BottomSheetDefaults.DragHandle()
-            }
+            com.aura.reader.ui.components.BendingDragHandle(
+                isGlass = isGlass,
+                isDark = isThemeDark
+            )
         },
         containerColor = sheetBgColor,
         scrimColor = Color.Black.copy(alpha = if (isEInk) 0.15f else 0.25f),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .sheetTopClearance(),
+            .sheetTopClearance()
+            .then(stackMod),
         contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         SyncBottomSheetSystemBars(isThemeDark = isThemeDark)

@@ -366,7 +366,7 @@ fun CurrentlyReadingHeroCard(
                                     modifier = Modifier.size(15.dp).padding(end = 3.dp)
                                 )
                             }
-                            Text(
+                            com.aura.reader.ui.components.RollingCountText(
                                 text = "$progressPercent%",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,

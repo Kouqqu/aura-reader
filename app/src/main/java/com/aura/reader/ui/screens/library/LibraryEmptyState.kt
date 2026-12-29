@@ -43,69 +43,17 @@ fun EmptyLibraryView(
     onOpenSample: () -> Unit
 ) {
     val strings = LocalAppStrings.current
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(96.dp)
-                .background(
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    shape = RoundedCornerShape(28.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Outlined.MenuBook,
-                contentDescription = null,
-                modifier = Modifier.size(48.dp),
-                tint = MaterialTheme.colorScheme.onSecondaryContainer
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = strings.emptyLibraryTitle,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = strings.emptyLibrarySubtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-
-        Spacer(modifier = Modifier.height(28.dp))
-
-        Button(
-            onClick = onAddBooks,
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(strings.addBooks)
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedButton(
-            onClick = onOpenSample,
-            shape = RoundedCornerShape(12.dp)
-        ) {
-            Icon(Icons.Rounded.AutoStories, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(strings.openSampleBook)
-        }
-    }
+    com.aura.reader.ui.components.ExpressiveStatusPlaceholder(
+        icon = Icons.AutoMirrored.Outlined.MenuBook,
+        title = strings.emptyLibraryTitle,
+        reason = strings.emptyLibrarySubtitle,
+        primaryActionLabel = strings.addBooks,
+        primaryActionIcon = Icons.Rounded.Add,
+        onPrimaryAction = onAddBooks,
+        secondaryActionLabel = strings.openSampleBook,
+        secondaryActionIcon = Icons.Rounded.AutoStories,
+        onSecondaryAction = onOpenSample
+    )
 }
 @Composable
 fun AuraLogoIcon(

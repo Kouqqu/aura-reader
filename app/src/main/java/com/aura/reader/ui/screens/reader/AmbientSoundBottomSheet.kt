@@ -7,6 +7,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,23 +86,28 @@ fun AmbientSoundBottomSheet(
         Color(0xFFFBFBFD)
     }
 
+    val stackMod = com.aura.reader.ui.components.rememberSheetStackModifier()
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = sheetBg,
         scrimColor = Color.Black.copy(alpha = 0.55f),
         dragHandle = {
-            BottomSheetDefaults.DragHandle(
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+            com.aura.reader.ui.components.BendingDragHandle(
+                isGlass = isGlass,
+                isDark = isDark
             )
         },
         modifier = Modifier
-            .sheetTopClearance(),
+            .sheetTopClearance()
+            .then(stackMod),
         contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 20.dp)
@@ -315,44 +322,12 @@ fun AmbientSoundBottomSheet(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val timerOptions = listOf(0 to strings.sleepTimerOff, 15 to "15m", 30 to "30m", 45 to "45m", 60 to "60m")
-                        timerOptions.forEach { (mins, label) ->
-                            val selected = sleepTimerMinutes == mins
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = if (selected) {
-                                    MaterialTheme.colorScheme.primary.copy(alpha = if (isDark) 0.22f else 0.14f)
-                                } else {
-                                    if (isDark) Color(0xFF1E1E22) else if (isSepia) Color(0xFFEFE4D2) else Color(0xFFF0F1F5)
-                                },
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else Color.Transparent
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .clickable { AmbientSoundPlayer.setSleepTimer(mins) }
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    com.aura.reader.ui.components.SleepTimerFlower(
+                        selectedMinutes = sleepTimerMinutes,
+                        remainingSec = sleepTimerRemainingSec,
+                        offLabel = strings.sleepTimerOff,
+                        onSelectMinutes = { mins -> AmbientSoundPlayer.setSleepTimer(mins) }
+                    )
                 }
             }
         }

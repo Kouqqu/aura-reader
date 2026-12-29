@@ -79,14 +79,16 @@ fun SaveQuoteBottomSheet(
     var quoteText by remember { mutableStateOf(initialText.trim()) }
     var selectedColor by remember { mutableLongStateOf(HIGHLIGHT_PALETTE[0]) }
 
+    val stackMod = com.aura.reader.ui.components.rememberSheetStackModifier()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+        dragHandle = { com.aura.reader.ui.components.BendingDragHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .sheetTopClearance(),
+            .sheetTopClearance()
+            .then(stackMod),
         contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         SyncBottomSheetSystemBars()

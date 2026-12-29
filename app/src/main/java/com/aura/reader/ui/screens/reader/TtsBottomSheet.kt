@@ -117,14 +117,17 @@ fun TtsBottomSheet(
     val strings = LocalAppStrings.current
     var isVoiceDropdownExpanded by remember { mutableStateOf(false) }
 
+    val stackMod = com.aura.reader.ui.components.rememberSheetStackModifier()
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        dragHandle = null,
+        dragHandle = { com.aura.reader.ui.components.BendingDragHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         modifier = Modifier
-            .sheetTopClearance(),
+            .sheetTopClearance()
+            .then(stackMod),
         contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         SyncBottomSheetSystemBars()

@@ -159,6 +159,10 @@ fun SettingsInterfacePage(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 if (!appSettings.eInkModeEnabled) {
+                    DesignStyleLivePreviewStrip(
+                        currentStyle = appSettings.appDesignStyle,
+                        modifier = Modifier.padding(bottom = 10.dp)
+                    )
                     SettingsDesignStyleSection(
                         appDesignStyle = appSettings.appDesignStyle,
                         isThemeDark = isThemeDark,
@@ -167,6 +171,8 @@ fun SettingsInterfacePage(
 
                     Spacer(modifier = Modifier.height(16.dp))
                 }
+
+                val circularReveal = com.aura.reader.ui.components.LocalCircularRevealController.current
 
                 SettingsThemeSection(
                     currentTheme = appSettings.themeMode,
@@ -194,8 +200,20 @@ fun SettingsInterfacePage(
                         burstOrigin = origin
                         burstColors = colors
                         burstTriggerKey = System.currentTimeMillis()
-                        onUpdateSettings { it.copy(themeMode = mode) }
+                        val applyTheme = { onUpdateSettings { it.copy(themeMode = mode) } }
+                        if (circularReveal != null) {
+                            circularReveal.trigger(origin, applyTheme)
+                        } else {
+                            applyTheme()
+                        }
                     }
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                AppIconPickerSection(
+                    colorPreset = appSettings.colorPreset,
+                    isGlass = isGlass
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))

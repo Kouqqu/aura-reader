@@ -3,6 +3,21 @@
 This file records why the build stack looks the way it does, so that a future
 session (human or assistant) does not have to rediscover it.
 
+Last updated: 2026-12-29, release `2.4.2-beta.12` (`versionCode 278`).
+`2.4.2-beta.12` changed no dependencies:
+- Added Mornye-inspired Material 3 Expressive motion & interaction system:
+  - `DeviceMotionProfile.kt`: hardware processor tier (`PhoneChip` reading `/sys/devices/system/cpu/cpuN/cpufreq/cpuinfo_max_freq` & ARMv8.2 flags) and `DeviceMotionTier` (`LOW`/`MID`/`HIGH`/`FLAGSHIP`) wired into `MainActivity.kt` and `NavGraph.kt` (including 1-frame steady-start guard on `NavRoutes.READER`).
+  - `CircularRevealOverlay.kt`: bitmap-snapshot circular reveal from tapped theme pills in `SettingsPages.kt`.
+  - `RollingCountText.kt`: digit-by-digit vertically rolling numeric counters wired into `CurrentlyReadingHeroCard.kt`, `ReadingStatsBottomSheet.kt`, `TtsControlBar.kt`, and `CollectionPocket.kt`.
+  - `CompactExpressiveSnackbar.kt`: compact one-line snackbar with in-place crossfade, tonal action pill, and swipe-down dismiss wired into `LibraryScreen.kt`.
+  - `ExpressiveSheetHost.kt`: `BendingDragHandle`, `SheetStackController` / `rememberSheetStackModifier()`, and `ExpressiveModalBottomSheet` wired across bottom sheets (`BookProfileBottomSheet`, `CoverSearchBottomSheet`, `VocabularyBottomSheet`, `BookmarksAndQuotesBottomSheet`, `ChaptersBottomSheet`, `SaveQuoteBottomSheet`, `AmbientSoundBottomSheet`, `TtsBottomSheet`, `ReadingStatsBottomSheet`, `ReaderSettingsBottomSheet`, `LibraryDialogs`).
+  - `BookProfileBottomSheet.kt`: multi-step directional `sheet_flow` between View and Edit modes plus in-sheet lifted confirmation card for unsaved changes.
+  - `CollectionPocket.kt`: tactile collection pockets with peeking book covers and instant tap-to-toggle membership replacing the legacy `AlertDialog` in `LibraryDialogs.kt`, plus inline in-collection search in `LibraryScreen.kt`.
+  - `SleepTimerFlower.kt` & `AmbientSoundPlayer.kt`: 2-ring × 12-petal rotatable sleep timer dial (up to 120 min) with smooth 60-second quadratic fade-out in `AmbientSoundBottomSheet.kt`.
+  - `ReadingStatsBottomSheet.kt`: touch-scrubbing interactive weekly activity chart with delta-vs-average pill and 3-slide Aura Rewind story card.
+  - `SettingsLivePreviews.kt`, `AppIconSwitcher.kt`, `AndroidManifest.xml`: live Canvas style mini-preview and 5 dynamic launcher icons (`DEFAULT`, `INDIGO`, `EMERALD`, `ROSE`, `AMBER`) with "Match theme" action via `<activity-alias>`.
+  - `DockSnowCap.kt` & `ExpressiveStatusPlaceholder.kt`: brushable winter snow drift on `MorphingBottomDock.kt`, unified empty/error placeholder in `LibraryEmptyState.kt`, and expressive update bottom sheet with inline progress in `LibraryDialogs.kt`.
+
 Last updated: 2026-12-23, release `2.4.2-beta.11` (`versionCode 277`).
 `2.4.2-beta.11` changed no dependencies:
 - Fixed stepped `KyantLiquidSlider` drag stalling (`KyantLiquidSlider.kt`): tracked an unsnapped `rawDragValue` accumulator during drag so small per-frame deltas cross step thresholds instead of snapping back (fixes font size and TTS pitch sliders in Liquid Glass).

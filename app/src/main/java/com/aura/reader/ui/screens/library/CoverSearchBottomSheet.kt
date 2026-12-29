@@ -144,13 +144,16 @@ fun CoverSearchBottomSheet(
         }
     }
 
+    val stackMod = com.aura.reader.ui.components.rememberSheetStackModifier()
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        dragHandle = { com.aura.reader.ui.components.BendingDragHandle() },
         containerColor = MaterialTheme.colorScheme.surface,
         tonalElevation = 8.dp,
         modifier = Modifier
-            .sheetTopClearance(),
+            .sheetTopClearance()
+            .then(stackMod),
         contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
